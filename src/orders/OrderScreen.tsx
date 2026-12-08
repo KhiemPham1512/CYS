@@ -464,28 +464,40 @@ export function OrderScreen({ branchId, branchName }: Props) {
               onPress={() => setEditingItemId(item.id)}
               accessibilityRole="button"
             >
-              <View style={styles.rowTop}>
-                <Text style={styles.name}>
-                  {item.name}
-                  {item.name_zh ? ` · ${item.name_zh}` : ""}
-                </Text>
-                {validQty !== undefined && (
-                  <Text style={styles.orderPill}>
-                    Đặt {formatItemQty(item, validQty)}
+              <Text style={styles.name}>
+                {item.name}
+                {item.name_zh ? ` · ${item.name_zh}` : ""}
+              </Text>
+              {/* Trái: số để so (xếp dọc); giữa: số đặt, cột lớn dễ thấy. */}
+              <View style={styles.rowBody}>
+                <View style={styles.stats}>
+                  {[
+                    ["Tồn kho", formatItemQty(item, stock)],
+                    ["Đang về", formatItemQty(item, coming)],
+                    [
+                      "Dự tính",
+                      formatItemQty(item, projectedQty(stock, coming)),
+                    ],
+                  ].map(([label, value]) => (
+                    <View key={label} style={styles.stat}>
+                      <Text style={styles.statLabel}>{label}</Text>
+                      <Text style={styles.statValue}>{value}</Text>
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.orderCol}>
+                  <Text style={styles.statLabel}>Đặt</Text>
+                  <Text
+                    style={[
+                      styles.orderQty,
+                      validQty === undefined && styles.orderEmpty,
+                    ]}
+                  >
+                    {validQty === undefined
+                      ? "—"
+                      : formatItemQty(item, validQty)}
                   </Text>
-                )}
-              </View>
-              <View style={styles.stats}>
-                {[
-                  ["Tồn kho", formatItemQty(item, stock)],
-                  ["Đang về", formatItemQty(item, coming)],
-                  ["Dự tính", formatItemQty(item, projectedQty(stock, coming))],
-                ].map(([label, value]) => (
-                  <View key={label} style={styles.stat}>
-                    <Text style={styles.statLabel}>{label}</Text>
-                    <Text style={styles.statValue}>{value}</Text>
-                  </View>
-                ))}
+                </View>
               </View>
               {fieldError && (
                 <Text style={styles.fieldError}>{fieldError}</Text>
@@ -622,33 +634,36 @@ const styles = themedStyles((c: Palette) => ({
     backgroundColor: c.surface,
     gap: 8,
   },
-  rowTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  name: { flex: 1, fontSize: 16, fontWeight: "600", color: c.ink },
-  orderPill: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: c.onAccent,
-    backgroundColor: c.accentDeep,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    overflow: "hidden",
-  },
-  stats: { flexDirection: "row", gap: 8 },
-  stat: {
+  name: { fontSize: 16, fontWeight: "600", color: c.ink },
+  rowBody: { flexDirection: "row", alignItems: "center", gap: 12 },
+  stats: {
     flex: 1,
+    maxWidth: 280, // web rộng: nhãn không cách xa số
     backgroundColor: c.bg,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
+    gap: 2,
   },
-  statLabel: { fontSize: 11, color: c.muted },
-  statValue: { fontSize: 14, fontWeight: "600", color: c.ink },
+  stat: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  statLabel: { fontSize: 13, color: c.muted },
+  statValue: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: c.ink,
+    fontVariant: ["tabular-nums"],
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  orderCol: { flex: 1, alignItems: "center", justifyContent: "center" },
+  orderQty: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: c.accentDeep,
+    fontVariant: ["tabular-nums"],
+    textAlign: "center",
+  },
+  orderEmpty: { color: c.muted, fontWeight: "400" },
   meta: { fontSize: 13, color: c.muted, paddingHorizontal: 16 },
   fieldError: { color: c.red, fontSize: 14 },
   error: { color: c.red, fontSize: 14, textAlign: "center" },

@@ -87,6 +87,24 @@ describe("businessDay (Ngày của đơn)", () => {
       "2026-12-01"
     );
   });
+  // 10:59Z = 17h59, 11:00Z = 18h00, 16:59Z = 23h59, 17:00Z = 0h hôm sau.
+  it("hôm không Kiểm kho: đặt từ 18h vẫn là đơn ngày mai", () => {
+    expect(businessDay("2026-11-21T10:59:00Z", [])).toBe("2026-11-21");
+    expect(businessDay("2026-11-21T11:00:00Z", [])).toBe("2026-11-22");
+    expect(businessDay("2026-11-21T14:30:00Z", [])).toBe("2026-11-22");
+    expect(businessDay("2026-11-21T16:59:00Z", [])).toBe("2026-11-22");
+  });
+  it("qua 0h là ngày mới: đặt lúc 0h là đơn hôm đó", () => {
+    expect(businessDay("2026-11-21T17:00:00Z", [])).toBe("2026-11-22");
+    expect(businessDay("2026-11-21T17:00:00Z", countedTonight)).toBe(
+      "2026-11-22"
+    );
+  });
+  it("đã Kiểm kho rồi mà đặt sau 18h: vẫn chỉ là ngày mai (không cộng hai lần)", () => {
+    expect(businessDay("2026-11-21T14:00:00Z", countedTonight)).toBe(
+      "2026-11-22"
+    );
+  });
 });
 
 describe("đơn theo ngày: không cộng dồn đơn ngày mai vào hôm nay", () => {
@@ -121,9 +139,9 @@ describe("đơn theo ngày: không cộng dồn đơn ngày mai vào hôm nay", 
 });
 
 describe("pendingBlocks (Nhận hàng tách theo ngày của đơn)", () => {
-  // 21:00 giờ VN ngày 22 và ngày 23/11/2026
-  const d22 = "2026-11-22T14:00:00Z";
-  const d23 = "2026-11-23T14:00:00Z";
+  // 10:00 giờ VN (trước 18h, chưa Kiểm kho: đơn hôm đó) ngày 22 và ngày 23/11/2026
+  const d22 = "2026-11-22T03:00:00Z";
+  const d23 = "2026-11-23T03:00:00Z";
   const orders = [
     { id: "o22", group_id: "g1", placed_at: d22 },
     { id: "o23", group_id: "g1", placed_at: d23 },
@@ -159,7 +177,7 @@ describe("pendingBlocks (Nhận hàng tách theo ngày của đơn)", () => {
   it("hai đơn cùng ngày, cùng Nhóm, cùng món thì gộp, đơn cũ nhất trước", () => {
     const blocks = pendingBlocks(
       [
-        { id: "x2", group_id: "g1", placed_at: "2026-11-22T14:30:00Z" },
+        { id: "x2", group_id: "g1", placed_at: "2026-11-22T03:30:00Z" },
         { id: "x1", group_id: "g1", placed_at: d22 },
       ],
       [line("b", "x2", "i1", 3), line("a", "x1", "i1", 2)],
@@ -190,7 +208,7 @@ describe("pendingBlocks (Nhận hàng tách theo ngày của đơn)", () => {
       orders,
       [line("a", "o22", "i1", 2)],
       new Set(),
-      ["2026-11-22T13:30:00Z"] // Kiểm kho 20:30 giờ VN, trước khi đặt 21:00
+      ["2026-11-22T02:00:00Z"] // Kiểm kho 9:00 giờ VN, trước khi đặt 10:00
     );
     expect(blocks[0].day).toBe("2026-11-23");
   });
@@ -198,8 +216,8 @@ describe("pendingBlocks (Nhận hàng tách theo ngày của đơn)", () => {
 
 describe("incomingByDay (Hàng đang về theo ngày của đơn)", () => {
   const orders = [
-    { id: "o22", group_id: "g1", placed_at: "2026-11-22T14:00:00Z" },
-    { id: "o23", group_id: "g2", placed_at: "2026-11-23T14:00:00Z" },
+    { id: "o22", group_id: "g1", placed_at: "2026-11-22T03:00:00Z" },
+    { id: "o23", group_id: "g2", placed_at: "2026-11-23T03:00:00Z" },
   ];
   const lines = [
     { id: "a", order_id: "o22", item_id: "i1", qty: 2 },
@@ -233,9 +251,9 @@ describe("incomingByDay (Hàng đang về theo ngày của đơn)", () => {
 
 describe("receivedBlocks (Nhận hàng gần đây, để gỡ nhận nhầm)", () => {
   const orders = [
-    { id: "o22", group_id: "g1", placed_at: "2026-11-22T14:00:00Z" },
-    { id: "o23", group_id: "g1", placed_at: "2026-11-23T14:00:00Z" },
-    { id: "o23b", group_id: "g2", placed_at: "2026-11-23T14:00:00Z" },
+    { id: "o22", group_id: "g1", placed_at: "2026-11-22T03:00:00Z" },
+    { id: "o23", group_id: "g1", placed_at: "2026-11-23T03:00:00Z" },
+    { id: "o23b", group_id: "g2", placed_at: "2026-11-23T03:00:00Z" },
   ];
   const lines = [
     { id: "a", order_id: "o22", item_id: "i1", qty: 2 },

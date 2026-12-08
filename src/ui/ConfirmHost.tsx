@@ -23,17 +23,14 @@ export function ConfirmHost() {
     open.current = null;
     setRequest(null);
   };
+  // Chỉ mount khi đang hỏi: trên web mỗi Modal gắn lớp của nó vào cuối body lúc mount, mount sớm thì bị Modal mở sau (vd. hộp sửa dòng Nhận hàng) đè lên.
+  if (!request) return null;
   return (
-    <Modal
-      visible={request !== null}
-      transparent
-      animationType="fade"
-      onRequestClose={close}
-    >
+    <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
-          <Text style={styles.title}>{request?.title}</Text>
-          {request?.message ? (
+          <Text style={styles.title}>{request.title}</Text>
+          {request.message ? (
             <Text style={styles.message}>{request.message}</Text>
           ) : null}
           <View style={styles.row}>
@@ -47,7 +44,7 @@ export function ConfirmHost() {
             <Pressable
               style={[
                 styles.btn,
-                request?.destructive ? styles.danger : styles.ok,
+                request.destructive ? styles.danger : styles.ok,
               ]}
               onPress={() => {
                 const run = open.current?.onConfirm;
@@ -56,7 +53,7 @@ export function ConfirmHost() {
               }}
               accessibilityRole="button"
             >
-              <Text style={styles.okText}>{request?.confirmText}</Text>
+              <Text style={styles.okText}>{request.confirmText}</Text>
             </Pressable>
           </View>
         </View>
