@@ -218,6 +218,18 @@ export type Database = {
         Update: { ended_at?: string | null };
         Relationships: [];
       };
+      shift_messages: {
+        Row: {
+          id: string;
+          branch_id: string;
+          body: string;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: { branch_id: string; body: string };
+        Update: never; // không sửa tin; Quản trị quán chỉ xóa
+        Relationships: [];
+      };
       supplier_owed: {
         Row: {
           id: string;

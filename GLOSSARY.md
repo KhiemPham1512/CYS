@@ -105,6 +105,14 @@ _Tránh_: xuất kho, tiêu thụ, lấy hàng
 Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ngày ghi; Tồn kho thực tế được hoàn lại và lần hủy vẫn được lưu lại. Sửa một Ghi dùng là hủy rồi ghi số mới.
 _Tránh_: xóa Ghi dùng, hoàn tác
 
+**Bàn giao ca**:
+Dòng thời gian chung của một Chi nhánh để ca sau biết ca trước đã làm gì: các Ghi dùng (đã Hủy thì không hiện), các đơn vị Đang dùng tự Hết vì khui đơn vị mới (người làm là "Hệ thống") và các Tin nhắn bàn giao, xếp theo giờ, chia theo ngày. Mặc định xem 3 ngày gần nhất. Mỗi Người dùng có số việc chưa đọc: việc của người khác hoặc Hệ thống từ lần cuối mình mở xem.
+_Tránh_: nhật ký ca, chat nhóm
+
+**Tin nhắn bàn giao**:
+Lời nhắn một Người dùng gửi vào Bàn giao ca của Chi nhánh mình (tối đa 1000 ký tự). Gửi rồi không ai sửa được; chỉ Quản trị quán xóa được (dọn tin nhầm/rác).
+_Tránh_: ghi chú ca, bình luận
+
 **Điều chỉnh tồn kho**:
 Lần một Người dùng đặt lại Tồn kho thực tế của một Nguyên vật liệu về số thực tế, có thể kèm lý do. Ngày sản xuất của các Lô được giữ: phần tăng vào phần chưa có Ngày sản xuất, phần giảm trừ Lô có Ngày sản xuất sớm nhất trước (Kiểm kho cũng vậy). Nút trên màn Tồn kho đang tạm ẩn (12/2026): đổi số qua Kiểm kho.
 _Tránh_: sửa kho, cân kho
