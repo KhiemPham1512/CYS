@@ -242,10 +242,8 @@ export function ExportScreen({ branchId, branchName }: Props) {
   const shareShot = async (s: { name: string; uri: string }) => {
     try {
       await shareOrDownload(dataUriToFile(s.uri, s.name));
-    } catch (e) {
-      setMessage(
-        `Không lưu được ảnh: ${e instanceof Error ? e.message : String(e)}`
-      );
+    } catch {
+      setMessage("Không lưu được ảnh. Kiểm tra quyền Thư viện rồi thử lại.");
     }
   };
 
@@ -297,10 +295,8 @@ export function ExportScreen({ branchId, branchName }: Props) {
             ? `Đã lưu ${groups.length} ảnh vào Thư viện.`
             : "Đã lưu ảnh vào Thư viện."
         );
-    } catch (e) {
-      setMessage(
-        `Không lưu được ảnh: ${e instanceof Error ? e.message : String(e)}`
-      );
+    } catch {
+      setMessage("Không lưu được ảnh. Kiểm tra quyền Thư viện rồi thử lại.");
     } finally {
       if (all) setTarget(null);
       setBusy(false);

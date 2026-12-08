@@ -116,6 +116,9 @@ export function describeChange(e: AuditEntry): string[] {
   if (e.table_name === "branch_reset") {
     return ["Xóa dữ liệu phát sinh của Chi nhánh"];
   }
+  if (e.table_name === "password_reset") {
+    return ["Đặt lại mật khẩu tài khoản"];
+  }
   if (e.table_name === "branches" && e.action === "insert") {
     return [`Tạo Chi nhánh: ${show(e.new_data?.branch_name)}`];
   }

@@ -30,6 +30,7 @@ import { Loading } from "./src/ui/Loading";
 import type { Session } from "@supabase/supabase-js";
 import { BlurTargetView } from "expo-blur";
 import { supabase } from "./src/lib/supabase";
+import { signOutAndClear } from "./src/lib/localData";
 import { useOnline } from "./src/lib/useOnline";
 import { useLockWatch } from "./src/lib/useLockWatch";
 import type { HubKey, MainTabKey } from "./src/navigation/tabs";
@@ -97,7 +98,7 @@ function Root() {
   const online = useOnline();
   const onLocked = useCallback(() => {
     setNotice(NO_ACCESS_MESSAGE);
-    void supabase.auth.signOut({ scope: "local" }); // đã bị cấm: chỉ xóa phiên trên máy
+    void signOutAndClear("local"); // đã bị cấm: chỉ xóa phiên trên máy
   }, []);
   const finishSplash = useCallback(() => setSplashDone(true), []);
 
@@ -536,7 +537,7 @@ function HomeScreen({
             isAdmin={isAdmin}
             branchName={branch.branch_name}
             online={online}
-            onSignOut={() => supabase.auth.signOut()}
+            onSignOut={() => void signOutAndClear()}
             onOpenAdmin={
               webChoice === "app"
                 ? () => {
@@ -550,7 +551,7 @@ function HomeScreen({
       case "readOrder":
         return <ReadOrderScreen userId={userId} branchId={id} />;
       case "catalog":
-        return <CatalogScreen branchId={id} />;
+        return <CatalogScreen branchId={id} isAdmin={isAdmin} />;
       case "dev":
         return (
           <DevScreen
@@ -572,7 +573,7 @@ function HomeScreen({
       <ModeChooser
         branchName={branch.branch_name}
         onPick={setWebChoice}
-        onSignOut={() => supabase.auth.signOut()}
+        onSignOut={() => void signOutAndClear()}
       />
     );
   if (branch && webView === "console")
@@ -594,7 +595,7 @@ function HomeScreen({
           setAppBranch(b);
         }}
         onBack={() => setWebChoice(null)}
-        onSignOut={() => supabase.auth.signOut()}
+        onSignOut={() => void signOutAndClear()}
       />
     );
 
@@ -678,7 +679,7 @@ function HomeScreen({
       )}
       <Pressable
         style={styles.linkButton}
-        onPress={() => supabase.auth.signOut()}
+        onPress={() => void signOutAndClear()}
         accessibilityRole="button"
       >
         <Text style={styles.link}>Đăng xuất</Text>

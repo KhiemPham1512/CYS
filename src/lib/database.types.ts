@@ -350,6 +350,18 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      // Chỉ service_role (Edge Function admin-users) gọi được.
+      admin_member_write: {
+        Args: {
+          p_actor: string;
+          p_op: "create" | "update" | "password";
+          p_branch: string;
+          p_user: string;
+          p_is_admin?: boolean | null;
+          p_is_locked?: boolean | null;
+        };
+        Returns: undefined;
+      };
       undo_receipts: {
         Args: { p_receipts: string[] };
         Returns: undefined;

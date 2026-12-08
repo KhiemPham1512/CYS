@@ -1,5 +1,12 @@
 # Vitest trên Windows lỗi khi ổ đĩa viết thường (d:\ vs D:\) → chuyển về đường dẫn chuẩn.
 cd "$(node -p "require('fs').realpathSync.native('.')")"
+# Chặn khóa/token trong phần đã stage (gitleaks ở PATH hoặc D:\Tools\gitleaks).
+GITLEAKS=$(command -v gitleaks || echo /d/Tools/gitleaks/gitleaks.exe)
+if [ -x "$GITLEAKS" ]; then
+  "$GITLEAKS" git --pre-commit --staged --redact --no-banner || exit 1
+else
+  echo "Cảnh báo: chưa cài gitleaks, bỏ qua quét khóa." >&2
+fi
 npx lint-staged
 npm run typecheck
 npm test

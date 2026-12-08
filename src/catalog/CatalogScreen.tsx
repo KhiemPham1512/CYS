@@ -22,6 +22,7 @@ import { buildSections } from "./sections";
 
 type Props = {
   branchId: string;
+  isAdmin: boolean;
 };
 
 type SectionData = {
@@ -29,11 +30,12 @@ type SectionData = {
   data: Tables<"items">[];
 };
 
-export function CatalogScreen({ branchId }: Props) {
+export function CatalogScreen({ branchId, isAdmin }: Props) {
   const wide = useWindowDimensions().width >= WIDE_LAYOUT;
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [readOnly, setReadOnly] = useState(false);
+  const canEdit = isAdmin && !readOnly;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -88,7 +90,7 @@ export function CatalogScreen({ branchId }: Props) {
   }
 
   function openEdit(item: Tables<"items">) {
-    if (readOnly) return;
+    if (!canEdit) return;
     setEditingItem(item);
     setFormVisible(true);
   }
@@ -148,7 +150,7 @@ export function CatalogScreen({ branchId }: Props) {
             />
             <Text style={styles.switchText}>Hiện món đã ẩn</Text>
           </View>
-          {!readOnly && (
+          {canEdit && (
             <Pressable
               style={styles.addButton}
               onPress={openCreate}
@@ -159,9 +161,11 @@ export function CatalogScreen({ branchId }: Props) {
           )}
         </View>
       </View>
-      {readOnly && (
+      {(readOnly || !isAdmin) && (
         <Text style={styles.readOnlyNote}>
-          Danh mục quán này theo quán gốc. Sửa ở quán gốc, quán này tự cập nhật.
+          {readOnly
+            ? "Danh mục quán này theo quán gốc. Sửa ở quán gốc, quán này tự cập nhật."
+            : "Chỉ Quản trị quán thêm hoặc sửa Danh mục."}
         </Text>
       )}
 
@@ -199,12 +203,12 @@ export function CatalogScreen({ branchId }: Props) {
                     key={item.id}
                     style={({ pressed }) => [
                       styles.tr,
-                      !readOnly && pressed && styles.rowPressed,
+                      canEdit && pressed && styles.rowPressed,
                     ]}
                     onPress={() => openEdit(item)}
-                    accessibilityRole={readOnly ? undefined : "button"}
+                    accessibilityRole={canEdit ? "button" : undefined}
                     accessibilityLabel={
-                      readOnly ? undefined : `Sửa món ${item.name}`
+                      canEdit ? `Sửa món ${item.name}` : undefined
                     }
                   >
                     <Text style={[styles.itemName, styles.colName]}>
@@ -251,8 +255,8 @@ export function CatalogScreen({ branchId }: Props) {
             <Pressable
               style={styles.itemRow}
               onPress={() => openEdit(item)}
-              disabled={readOnly}
-              accessibilityRole={readOnly ? undefined : "button"}
+              disabled={!canEdit}
+              accessibilityRole={canEdit ? "button" : undefined}
             >
               <View style={styles.itemMain}>
                 <Text style={styles.itemName}>
@@ -280,7 +284,7 @@ export function CatalogScreen({ branchId }: Props) {
         />
       )}
 
-      {!readOnly && (
+      {canEdit && (
         <ItemForm
           visible={formVisible}
           groups={groups}

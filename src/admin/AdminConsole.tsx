@@ -174,7 +174,7 @@ export function AdminConsole({
             role={owner ? "owner" : "branch_admin"}
           />
         )}
-        {page === "catalog" && <CatalogScreen branchId={branchId} />}
+        {page === "catalog" && <CatalogScreen branchId={branchId} isAdmin />}
         {page === "bulk" && <BulkEditScreen branchId={branchId} />}
         {page === "system" && branches && (
           <SystemScreen

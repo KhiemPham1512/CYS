@@ -106,6 +106,10 @@ describe("validateImages", () => {
       validateImages([{ mime: "image/png", data: "A".repeat(8_000_001) }]).ok
     ).toBe(false);
   });
+  it("chặn phần tử không phải object (body tự gửi qua REST)", () => {
+    expect(validateImages([null as never]).ok).toBe(false);
+    expect(validateImages(["x" as never]).ok).toBe(false);
+  });
 });
 
 describe("buildPrompt", () => {

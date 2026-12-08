@@ -137,10 +137,12 @@ Deno.serve(async (req) => {
         ? fail(409, "Email đã được dùng")
         : fail(500, "Không tạo được Người dùng. Thử lại sau.");
     }
-    const { error: memberError } = await admin.from("members").insert({
-      branch_id: branchId,
-      user_id: created.user.id,
-      is_admin: request.is_admin,
+    const { error: memberError } = await admin.rpc("admin_member_write", {
+      p_actor: user.id,
+      p_op: "create",
+      p_branch: branchId,
+      p_user: created.user.id,
+      p_is_admin: request.is_admin,
     });
     if (memberError) {
       const { error: undoError } = await admin.auth.admin.deleteUser(
@@ -188,11 +190,13 @@ Deno.serve(async (req) => {
   const targetBranch: string = target.branch_id;
 
   if (request.action === "set_admin") {
-    const { error } = await admin
-      .from("members")
-      .update({ is_admin: request.is_admin })
-      .eq("branch_id", targetBranch)
-      .eq("user_id", request.user_id);
+    const { error } = await admin.rpc("admin_member_write", {
+      p_actor: user.id,
+      p_op: "update",
+      p_branch: targetBranch,
+      p_user: request.user_id,
+      p_is_admin: request.is_admin,
+    });
     if (error) return fail(409, messageForDbError(error));
     return json(200, { data: null });
   }
@@ -207,15 +211,26 @@ Deno.serve(async (req) => {
       console.error("set_password", request.user_id, error.message);
       return fail(500, "Không đặt lại được mật khẩu. Thử lại sau.");
     }
+    const { error: auditError } = await admin.rpc("admin_member_write", {
+      p_actor: user.id,
+      p_op: "password",
+      p_branch: targetBranch,
+      p_user: request.user_id,
+    });
+    if (auditError) {
+      console.error("audit set_password", request.user_id, auditError.message);
+    }
     return json(200, { data: null });
   }
 
   // set_locked: đổi dữ liệu trước (trigger chặn khóa Quản trị cuối), rồi cấm/mở đăng nhập.
-  const { error: lockError } = await admin
-    .from("members")
-    .update({ is_locked: request.locked })
-    .eq("branch_id", targetBranch)
-    .eq("user_id", request.user_id);
+  const { error: lockError } = await admin.rpc("admin_member_write", {
+    p_actor: user.id,
+    p_op: "update",
+    p_branch: targetBranch,
+    p_user: request.user_id,
+    p_is_locked: request.locked,
+  });
   if (lockError) return fail(409, messageForDbError(lockError));
   // Ban áp dụng cho cả hệ thống Auth: đúng vì mỗi Người dùng thuộc đúng một Chi nhánh (unique members.user_id).
   const { error: banError } = await admin.auth.admin.updateUserById(
@@ -223,11 +238,13 @@ Deno.serve(async (req) => {
     { ban_duration: request.locked ? BAN_FOREVER : UNBAN }
   );
   if (banError) {
-    const { error: undoError } = await admin
-      .from("members")
-      .update({ is_locked: target.is_locked })
-      .eq("branch_id", targetBranch)
-      .eq("user_id", request.user_id);
+    const { error: undoError } = await admin.rpc("admin_member_write", {
+      p_actor: user.id,
+      p_op: "update",
+      p_branch: targetBranch,
+      p_user: request.user_id,
+      p_is_locked: target.is_locked,
+    });
     if (undoError) {
       console.error(
         "Hoàn tác khóa lỗi, members và ban lệch nhau",
