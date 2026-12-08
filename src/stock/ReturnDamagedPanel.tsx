@@ -7,7 +7,7 @@ import { Text } from "../ui/Text";
 import type { Tables } from "../lib/database.types";
 import { planReturn } from "../orders/receiving";
 import { returnDamaged } from "../orders/receivingApi";
-import { formatDayMonth, formatMfg, usesMfgDate } from "./expiry";
+import { lotKey, lotLabel } from "./expiry";
 import type { Lot } from "./ledger";
 import { formatQty, parseQty } from "./qty";
 
@@ -16,14 +16,6 @@ type Props = {
   lots: Lot[];
   online: boolean;
 };
-
-const lotKey = (lot: Lot) => lot.mfgDate ?? `u:${lot.enteredOn ?? ""}`;
-const lotLabel = (lot: Lot, item: Tables<"items">) =>
-  !usesMfgDate(item)
-    ? `Vào kho ${formatDayMonth(lot.enteredOn ?? lot.mfgDate ?? "")}` // món không có hạn: không nói NSX
-    : lot.mfgDate
-      ? `NSX ${formatMfg(lot.mfgDate, item)}`
-      : `Chưa có NSX${lot.enteredOn ? ` (vào kho ${formatDayMonth(lot.enteredOn)})` : ""}`;
 
 // Trả hàng hư sau khi đã vào kho: chọn Lô, nhập số; kho trừ đúng Lô và số đó sang Chờ nhà cung cấp.
 export function ReturnDamagedPanel({ item, lots, online }: Props) {

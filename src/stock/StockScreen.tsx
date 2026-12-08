@@ -40,7 +40,14 @@ import {
   totalQty,
   type Lot,
 } from "./ledger";
-import { expiredLots, formatDayMonth, formatMfg, usesMfgDate } from "./expiry";
+import {
+  expiredLots,
+  formatDayMonth,
+  formatMfg,
+  lotKey,
+  lotLabel,
+  usesMfgDate,
+} from "./expiry";
 import { ReturnDamagedPanel } from "./ReturnDamagedPanel";
 import { filterByFlag, stockSummary, type StockFlag } from "./summary";
 import {
@@ -60,6 +67,9 @@ type SectionData = {
   group: Tables<"item_groups">;
   data: Tables<"items">[];
 };
+
+// shortcut: tạm ẩn Điều chỉnh tồn kho (user chốt 08/12, số lượng đổi qua Kiểm kho); bật lại khi user cần sửa số ngay trong Tồn kho.
+const ADJUST_ENABLED = false;
 
 const enteredLabel = (lot: Lot) =>
   lot.enteredOn ? ` (vào kho ${formatDayMonth(lot.enteredOn)})` : "";
@@ -89,7 +99,7 @@ export function StockScreen({ branchId }: Props) {
   const [adjustError, setAdjustError] = useState<string | null>(null);
   const [savingAdjust, setSavingAdjust] = useState(false);
 
-  const [mfgChunk, setMfgChunk] = useState<string | null>(null);
+  const [mfgLotKey, setMfgLotKey] = useState<string | null>(null);
   const [mfgQtyInput, setMfgQtyInput] = useState("");
   const [mfgQtyError, setMfgQtyError] = useState<string | null>(null);
   const [mfgDateInput, setMfgDateInput] = useState("");
@@ -191,13 +201,13 @@ export function StockScreen({ branchId }: Props) {
     return lotsByItem.get(selectedItem.id) ?? [];
   }, [lotsByItem, selectedItem]);
 
-  // Phần chưa có Ngày sản xuất, mỗi phần là một đợt vào kho; Thêm Ngày sản xuất cho từng đợt.
-  const undatedLots = useMemo(
-    () => selectedLots.filter((l) => l.mfgDate === null && l.qty > 0),
+  // Lô để ghi Ngày sản xuất: Lô chưa có ngày (mỗi đợt vào kho) thì thêm, Lô đã có ngày thì sửa khi ghi nhầm.
+  const mfgLots = useMemo(
+    () => selectedLots.filter((l) => l.qty > 0),
     [selectedLots]
   );
-  const unassignedLot =
-    undatedLots.find((l) => l.enteredOn === mfgChunk) ?? undatedLots[0] ?? null;
+  const mfgLot =
+    mfgLots.find((l) => lotKey(l) === mfgLotKey) ?? mfgLots[0] ?? null;
 
   // Gõ "+2" / "-1" thì hiện số sau khi lưu để người dùng chắc chắn trước khi bấm.
   const adjustPreview = useMemo(() => {
@@ -222,17 +232,17 @@ export function StockScreen({ branchId }: Props) {
   }, [mfgDateInput]);
 
   function openItem(item: Tables<"items">) {
-    const lots = lotsByItem.get(item.id) ?? [];
-    const unallocated = lots.find((l) => l.mfgDate === null && l.qty > 0);
+    const lots = (lotsByItem.get(item.id) ?? []).filter((l) => l.qty > 0);
+    const first = lots.find((l) => l.mfgDate === null) ?? lots[0];
     setSelectedItem(item);
-    setMfgChunk(unallocated?.enteredOn ?? null);
-    setMode("adjust");
+    setMfgLotKey(first ? lotKey(first) : null);
+    setMode(ADJUST_ENABLED ? "adjust" : usesMfgDate(item) ? "mfg" : "return");
     setAdjustInput("");
     setAdjustNote("");
     setAdjustError(null);
     setMfgQtyInput(
-      unallocated
-        ? formatSheetQty(unallocated.qty, {
+      first
+        ? formatSheetQty(first.qty, {
             caseSize: item.case_size,
             byPercent: item.record_by_percent,
           })
@@ -291,7 +301,7 @@ export function StockScreen({ branchId }: Props) {
   }
 
   async function handleAssignMfg() {
-    if (!selectedItem || !unassignedLot || !online || busy.current) return;
+    if (!selectedItem || !mfgLot || !online || busy.current) return;
     const parsedQty = parseQty(mfgQtyInput, {
       caseSize: selectedItem.case_size,
       byPercent: selectedItem.record_by_percent,
@@ -305,14 +315,14 @@ export function StockScreen({ branchId }: Props) {
     } else if (parsedQty.value <= 0) {
       setMfgQtyError("Số lượng không hợp lệ");
       hasErr = true;
-    } else if (parsedQty.value > unassignedLot.qty) {
+    } else if (parsedQty.value > mfgLot.qty) {
       setMfgQtyError(
-        `Đợt này chỉ còn ${formatQty(unassignedLot.qty, {
+        `Lô này chỉ còn ${formatQty(mfgLot.qty, {
           caseSize: selectedItem.case_size,
           unit: selectedItem.unit,
           byPercent: selectedItem.record_by_percent,
           splitCases: false,
-        })} chưa có Ngày sản xuất`
+        })}`
       );
       hasErr = true;
     } else {
@@ -321,6 +331,9 @@ export function StockScreen({ branchId }: Props) {
 
     if (!parsedDate.ok) {
       setMfgDateError(parsedDate.error);
+      hasErr = true;
+    } else if (parsedDate.value === mfgLot.mfgDate) {
+      setMfgDateError("Ngày sản xuất không đổi");
       hasErr = true;
     } else {
       setMfgDateError(null);
@@ -335,7 +348,7 @@ export function StockScreen({ branchId }: Props) {
       selectedItem.id,
       parsedQty.value,
       parsedDate.value,
-      unassignedLot.enteredOn ?? null
+      mfgLot
     );
     busy.current = false;
     setSavingMfg(false);
@@ -623,12 +636,14 @@ export function StockScreen({ branchId }: Props) {
                     {(
                       [
                         ["adjust", "Điều chỉnh tồn kho"],
-                        ["mfg", "Thêm Ngày sản xuất"],
+                        ["mfg", "Ngày sản xuất"],
                         ["return", "Trả hàng hư"],
                       ] as const
                     )
                       .filter(
-                        ([key]) => key !== "mfg" || usesMfgDate(selectedItem)
+                        ([key]) =>
+                          (key !== "mfg" || usesMfgDate(selectedItem)) &&
+                          (key !== "adjust" || ADJUST_ENABLED)
                       )
                       .map(([key, label]) => {
                         const selected = mode === key;
@@ -716,29 +731,32 @@ export function StockScreen({ branchId }: Props) {
                     </View>
                   )}
 
-                  {mode === "mfg" && !unassignedLot && (
+                  {mode === "mfg" && !mfgLot && (
                     <Text style={styles.metaText}>
-                      Toàn bộ Tồn kho thực tế đã có Ngày sản xuất.
+                      Chưa có tồn kho để ghi Ngày sản xuất.
                     </Text>
                   )}
 
-                  {mode === "mfg" && unassignedLot && (
+                  {mode === "mfg" && mfgLot && (
                     <View style={styles.cardSection}>
                       <Text style={styles.metaText}>
-                        Chọn đợt hàng chưa có Ngày sản xuất:
+                        {mfgLot.mfgDate
+                          ? "Ghi nhầm Ngày sản xuất thì nhập ngày đúng. Số lượng điền sẵn cả Lô; sửa nhỏ lại nếu chỉ một phần bị nhầm."
+                          : "Chọn Lô rồi nhập Ngày sản xuất."}
                       </Text>
                       <View style={styles.chipRow}>
-                        {undatedLots.map((lot) => {
-                          const selected = lot === unassignedLot;
+                        {mfgLots.map((lot) => {
+                          const selected = lot === mfgLot;
                           return (
                             <Pressable
-                              key={lot.enteredOn ?? "none"}
+                              key={lotKey(lot)}
                               style={[
                                 styles.chip,
                                 selected && styles.tabSelected,
                               ]}
                               onPress={() => {
-                                setMfgChunk(lot.enteredOn ?? null);
+                                setMfgLotKey(lotKey(lot));
+                                setMfgDateError(null);
                                 setMfgQtyInput(
                                   formatSheetQty(lot.qty, {
                                     caseSize: selectedItem.case_size,
@@ -756,15 +774,13 @@ export function StockScreen({ branchId }: Props) {
                                   selected && styles.tabTextSelected,
                                 ]}
                               >
+                                {lotLabel(lot, selectedItem)}:{" "}
                                 {formatQty(lot.qty, {
                                   caseSize: selectedItem.case_size,
                                   unit: selectedItem.unit,
                                   byPercent: selectedItem.record_by_percent,
                                   splitCases: false,
                                 })}
-                                {lot.enteredOn
-                                  ? ` — vào kho ${formatDayMonth(lot.enteredOn)}`
-                                  : ""}
                               </Text>
                             </Pressable>
                           );
@@ -784,7 +800,11 @@ export function StockScreen({ branchId }: Props) {
                       )}
                       <TextInput
                         style={styles.input}
-                        placeholder="Ngày sản xuất (ví dụ: 28 hoặc 28/10)"
+                        placeholder={
+                          mfgLot.mfgDate
+                            ? "Ngày sản xuất đúng (ví dụ: 28 hoặc 28/10)"
+                            : "Ngày sản xuất (ví dụ: 28 hoặc 28/10)"
+                        }
                         value={mfgDateInput}
                         onChangeText={(t) => {
                           setMfgDateInput(t);
@@ -794,6 +814,12 @@ export function StockScreen({ branchId }: Props) {
                       {parsedDatePreview && parsedDatePreview.ok && (
                         <Text style={styles.datePreview}>
                           Ngày sản xuất: {formatDate(parsedDatePreview.value)}
+                          {mfgLot.mfgDate !== parsedDatePreview.value &&
+                          mfgLots.some(
+                            (l) => l.mfgDate === parsedDatePreview.value
+                          )
+                            ? " · gộp vào Lô đang có cùng ngày"
+                            : ""}
                         </Text>
                       )}
                       {mfgDateError && (

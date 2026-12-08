@@ -33,6 +33,7 @@ function mv(
     batch_id: null,
     created_at: "2026-11-17T05:00:00Z",
     entered_on: null,
+    from_mfg_date: null,
     id: `id-${overrides.seq}`,
     voids_id: null,
     created_by: "user-1",
@@ -98,6 +99,40 @@ describe("stockLots", () => {
       { mfgDate: "2026-10-20", qty: 5 },
     ]);
     expect(totalQty(lots)).toBe(10);
+  });
+
+  it("Sửa NSX: chuyển cả Lô hoặc một phần sang ngày mới, gộp nếu ngày mới đã có, quá số chỉ lấy phần còn", () => {
+    const base: Movement[] = [
+      mv({ seq: 1, kind: "count", qty: 10 }),
+      mv({ seq: 2, kind: "assign_mfg", qty: 6, mfg_date: "2026-10-01" }),
+      mv({ seq: 3, kind: "assign_mfg", qty: 4, mfg_date: "2026-10-09" }),
+    ];
+    const fix = (seq: number, qty: number, from: string, to: string) =>
+      mv({ seq, kind: "assign_mfg", qty, mfg_date: to, from_mfg_date: from });
+
+    expect(stockLots([...base, fix(4, 6, "2026-10-01", "2026-10-02")])).toEqual(
+      [
+        { mfgDate: "2026-10-02", qty: 6 },
+        { mfgDate: "2026-10-09", qty: 4 },
+      ]
+    );
+    expect(stockLots([...base, fix(4, 2, "2026-10-01", "2026-10-09")])).toEqual(
+      [
+        { mfgDate: "2026-10-01", qty: 4 },
+        { mfgDate: "2026-10-09", qty: 6 },
+      ]
+    );
+    // Lô nguồn chỉ còn 4 (ghi dùng đã trừ) nên chuyển 4; Lô không có thì không đổi gì.
+    const after = stockLots([
+      ...base,
+      mv({ seq: 4, kind: "use", qty: 2 }),
+      fix(5, 99, "2026-10-01", "2026-10-03"),
+      fix(6, 1, "2026-09-30", "2026-10-03"),
+    ]);
+    expect(after).toEqual([
+      { mfgDate: "2026-10-03", qty: 4 },
+      { mfgDate: "2026-10-09", qty: 4 },
+    ]);
   });
 
   it("sắp xếp hai Lô theo ngày tăng dần và Lô null ở cuối", () => {

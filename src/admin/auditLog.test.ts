@@ -145,6 +145,28 @@ describe("describeChange", () => {
         })
       )
     ).toEqual(["Kiểm kho: 7 (sổ 9)"]);
+    expect(
+      describeChange(
+        entry({
+          table_name: "stock_movements",
+          action: "assign_mfg",
+          new_data: { qty: 3, mfg_date: "2026-10-28" },
+        })
+      )
+    ).toEqual(["Thêm Ngày sản xuất: 3"]);
+    expect(
+      describeChange(
+        entry({
+          table_name: "stock_movements",
+          action: "assign_mfg",
+          new_data: {
+            qty: 3,
+            mfg_date: "2026-10-28",
+            from_mfg_date: "2026-10-18",
+          },
+        })
+      )
+    ).toEqual(["Sửa Ngày sản xuất 18/10 → 28/10: 3"]);
   });
 
   it("đổi dữ liệu in trên tờ: một dòng 'đã đổi' (không phơi nội dung), kể cả khi chỉ đổi cột này", () => {

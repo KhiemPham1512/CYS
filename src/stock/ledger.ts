@@ -13,6 +13,7 @@ export type Movement = Pick<
   | "batch_id"
   | "created_at"
   | "entered_on"
+  | "from_mfg_date"
   | "id"
   | "voids_id"
   | "created_by"
@@ -131,7 +132,13 @@ export function stockLots(movements: Movement[]): Lot[] {
       if ((map.get(key) ?? 0) <= 0) map.delete(key);
     } else if (m.kind === "assign_mfg" && m.mfg_date && m.qty > 0) {
       let moved: number;
-      if (m.entered_on) {
+      if (m.from_mfg_date) {
+        // Sửa Ngày sản xuất: chuyển từ Lô ngày cũ sang ngày mới, không quá số Lô đang có.
+        moved = Math.min(m.qty, dated.get(m.from_mfg_date) ?? 0);
+        add(dated, m.from_mfg_date, -moved);
+        if ((dated.get(m.from_mfg_date) ?? 0) <= 0)
+          dated.delete(m.from_mfg_date);
+      } else if (m.entered_on) {
         moved = Math.min(m.qty, undated.get(m.entered_on) ?? 0);
         add(undated, m.entered_on, -moved);
         if ((undated.get(m.entered_on) ?? 0) <= 0) undated.delete(m.entered_on);
