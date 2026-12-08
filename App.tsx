@@ -510,7 +510,7 @@ function HomeScreen({
       case "stock":
         return <StockScreen branchId={id} />;
       case "use":
-        return <UseScreen branchId={id} userId={userId} />;
+        return <UseScreen branchId={id} userId={userId} isAdmin={isAdmin} />;
       case "order":
         return <OrderScreen branchId={id} branchName={branch.branch_name} />;
       case "receive":

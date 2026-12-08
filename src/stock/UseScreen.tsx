@@ -32,10 +32,11 @@ import {
   type Movement,
 } from "./ledger";
 import { formatStockQty, parseQty, round4 } from "./qty";
+import { ShiftButton } from "../shift/ShiftChat";
 
-type Props = { branchId: string; userId: string };
+type Props = { branchId: string; userId: string; isAdmin: boolean };
 
-export function UseScreen({ branchId, userId }: Props) {
+export function UseScreen({ branchId, userId, isAdmin }: Props) {
   const online = useOnline();
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [groupOrder, setGroupOrder] = useState<Map<string, number>>(new Map());
@@ -277,12 +278,21 @@ export function UseScreen({ branchId, userId }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.toolbar}>
-        <TextInput
-          style={styles.input}
-          placeholder="Tìm món (gõ không dấu được)"
-          value={query}
-          onChangeText={setQuery}
-        />
+        <View style={styles.searchRow}>
+          <TextInput
+            style={[styles.input, styles.search]}
+            placeholder="Tìm món (gõ không dấu được)"
+            value={query}
+            onChangeText={setQuery}
+          />
+          <ShiftButton
+            branchId={branchId}
+            userId={userId}
+            isAdmin={isAdmin}
+            online={online}
+            items={itemsById}
+          />
+        </View>
         {!online && <Text style={styles.error}>Mất mạng — không lưu được</Text>}
         {saveError && <Text style={styles.error}>{saveError}</Text>}
       </View>
@@ -429,6 +439,8 @@ const styles = themedStyles((c: Palette) => ({
     paddingBottom: 8,
     gap: 8,
   },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  search: { flex: 1 },
   scrollContent: { padding: 16, paddingTop: 6, gap: 8, paddingBottom: 24 },
   input: {
     borderWidth: 1,

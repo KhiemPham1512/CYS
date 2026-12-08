@@ -235,7 +235,7 @@ const PINK: Record<IconKey, Node[]> = {
 
 // Icon nhỏ dùng chung hai chủ đề (đăng nhập, menu).
 export type GlyphKey =
-  "mail" | "lock" | "eye" | "chev" | "logout" | "building" | "wifi";
+  "mail" | "lock" | "eye" | "chev" | "logout" | "building" | "wifi" | "chat";
 const GLYPHS: Record<GlyphKey, Node[]> = {
   mail: [
     ["rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }],
@@ -270,6 +270,7 @@ const GLYPHS: Record<GlyphKey, Node[]> = {
     p("M5 12.859a10 10 0 0 1 14 0"),
     p("M8.5 16.429a5 5 0 0 1 7 0"),
   ],
+  chat: [p("M7.9 20A9 9 0 1 0 4 16.1L2 22Z")],
 };
 
 function draw(nodes: Node[], color: string) {

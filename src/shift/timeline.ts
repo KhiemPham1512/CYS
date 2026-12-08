@@ -103,3 +103,74 @@ export function countUnread(
     (e) => Date.parse(e.at) > seen && (e.kind === "replaced" || e.userId !== me)
   ).length;
 }
+
+// Nhãn mốc ngày trong khung Bàn giao ca; ngày dạng yyyy-mm-dd (giờ VN).
+export function dayLabel(day: string, today: string): string {
+  const diff = (Date.parse(today) - Date.parse(day)) / DAY_MS;
+  if (diff === 0) return "Hôm nay";
+  if (diff === 1) return "Hôm qua";
+  const [y, m, d] = day.split("-");
+  return day.slice(0, 4) === today.slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${y}`;
+}
+
+const RUN_GAP_MS = 10 * 60 * 1000;
+const SYSTEM_GAP_MS = 5 * 60 * 1000;
+
+// Dòng hiển thị trong khung: việc của người, hoặc một nhãn Hệ thống gộp nhiều đơn vị tự Hết.
+export type SystemRun = {
+  kind: "system";
+  id: string;
+  at: string;
+  itemIds: string[];
+};
+export type ChatRow = Exclude<ShiftEvent, { kind: "replaced" }> | SystemRun;
+
+// Kiểm kho có thể khui mới hàng chục món cùng lúc: gộp dòng Hệ thống liền nhau trong 5 phút (tính từ dòng đầu).
+export function chatRows(events: ShiftEvent[]): ChatRow[] {
+  const rows: ChatRow[] = [];
+  for (const e of events) {
+    if (e.kind !== "replaced") {
+      rows.push(e);
+      continue;
+    }
+    const last = rows[rows.length - 1];
+    if (
+      last?.kind === "system" &&
+      Date.parse(e.at) - Date.parse(last.at) <= SYSTEM_GAP_MS
+    )
+      last.itemIds.push(e.itemId);
+    else rows.push({ kind: "system", id: e.id, at: e.at, itemIds: [e.itemId] });
+  }
+  return rows;
+}
+
+// Như Messenger: việc liền nhau của cùng một người (cách ≤ 10 phút) chỉ hiện tên/ảnh một lần.
+export function startsRun(
+  prev: ChatRow | ShiftEvent | undefined,
+  e: ChatRow | ShiftEvent
+): boolean {
+  if (e.kind === "replaced" || e.kind === "system") return false;
+  return (
+    !prev ||
+    prev.kind === "replaced" ||
+    prev.kind === "system" ||
+    prev.userId !== e.userId ||
+    Date.parse(e.at) - Date.parse(prev.at) > RUN_GAP_MS
+  );
+}
+
+// Chữ của nhãn Hệ thống: "Sữa: đơn vị cũ tự Hết…" hoặc khi gộp nhiều "5 đơn vị cũ tự Hết…: Sữa, Kem ×3".
+export function systemText(
+  itemIds: string[],
+  itemName: (id: string) => string
+): string {
+  const reason = "tự Hết vì đã khui đơn vị mới";
+  if (itemIds.length === 1)
+    return `${itemName(itemIds[0])}: đơn vị cũ ${reason}`;
+  const counts = new Map<string, number>();
+  for (const id of itemIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const list = [...counts]
+    .map(([id, n]) => (n > 1 ? `${itemName(id)} ×${n}` : itemName(id)))
+    .join(", ");
+  return `${itemIds.length} đơn vị cũ ${reason}: ${list}`;
+}
