@@ -203,3 +203,15 @@ export function openedByCount(
       return it ? tracksInUse(it) : false;
     });
 }
+
+// Khóa và nhãn của một Lô khi chọn Lô (Trả hàng hư, Ngày sản xuất).
+export const lotKey = (lot: Lot) => lot.mfgDate ?? `u:${lot.enteredOn ?? ""}`;
+export const lotLabel = (
+  lot: Lot,
+  item: ExpiryItem & Pick<Tables<"items">, "track_mfg_date">
+) =>
+  !usesMfgDate(item)
+    ? `Vào kho ${formatDayMonth(lot.enteredOn ?? lot.mfgDate ?? "")}` // món không có hạn: không nói NSX
+    : lot.mfgDate
+      ? `NSX ${formatMfg(lot.mfgDate, item)}`
+      : `Chưa có NSX${lot.enteredOn ? ` (vào kho ${formatDayMonth(lot.enteredOn)})` : ""}`;

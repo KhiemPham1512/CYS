@@ -253,6 +253,7 @@ export type Database = {
           created_by: string;
           entered_on: string | null;
           expected_qty: number | null;
+          from_mfg_date: string | null;
           id: string;
           item_id: string;
           kind: MovementKind;
@@ -270,6 +271,7 @@ export type Database = {
           branch_id: string;
           entered_on?: string | null;
           expected_qty?: number | null;
+          from_mfg_date?: string | null;
           item_id: string;
           kind: MovementKind;
           mfg_date?: string | null;

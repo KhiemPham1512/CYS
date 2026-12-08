@@ -1,4 +1,5 @@
 import { VN_OFFSET_MS } from "../stock/ledger";
+import { formatDayMonth } from "../stock/expiry";
 export type AuditEntry = {
   table_name: string; // items | item_groups | branch_settings | members | stock_movements
   action: string; // insert | update | delete, hoặc loại biến động kho (use, count, ...)
@@ -85,6 +86,13 @@ export function describeChange(e: AuditEntry): string[] {
       return ["Quay lại sổ kho: hủy 1 dòng"];
     }
     const qty = e.new_data?.qty;
+    const from = e.new_data?.from_mfg_date;
+    if (e.action === "assign_mfg" && typeof from === "string") {
+      const to = String(e.new_data?.mfg_date ?? "");
+      return [
+        `Sửa Ngày sản xuất ${formatDayMonth(from)} → ${formatDayMonth(to)}: ${show(qty)}`,
+      ];
+    }
     const label = STOCK_LABEL[e.action] ?? e.action;
     const expected = e.new_data?.expected_qty;
     const tail =

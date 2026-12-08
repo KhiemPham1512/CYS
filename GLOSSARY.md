@@ -37,7 +37,7 @@ Khoảng thời gian một Nguyên vật liệu dùng được kể từ Ngày s
 _Tránh_: HSD, shelf life
 
 **Lô**:
-Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước.
+Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
 _Tránh_: batch, mẻ
 
 **Chưa kiểm**:
@@ -106,7 +106,7 @@ Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ng�
 _Tránh_: xóa Ghi dùng, hoàn tác
 
 **Điều chỉnh tồn kho**:
-Lần một Người dùng đặt lại Tồn kho thực tế của một Nguyên vật liệu về số thực tế, có thể kèm lý do. Ngày sản xuất của các Lô được giữ: phần tăng vào phần chưa có Ngày sản xuất, phần giảm trừ Lô có Ngày sản xuất sớm nhất trước (Kiểm kho cũng vậy).
+Lần một Người dùng đặt lại Tồn kho thực tế của một Nguyên vật liệu về số thực tế, có thể kèm lý do. Ngày sản xuất của các Lô được giữ: phần tăng vào phần chưa có Ngày sản xuất, phần giảm trừ Lô có Ngày sản xuất sớm nhất trước (Kiểm kho cũng vậy). Nút trên màn Tồn kho đang tạm ẩn (12/2026): đổi số qua Kiểm kho.
 _Tránh_: sửa kho, cân kho
 
 **Kiểm kho**:
@@ -162,7 +162,7 @@ Chế độ dành riêng cho Quản trị, bật bằng cách bấm 10 lần và
 _Tránh_: dev mode, debug mode, chế độ thử nghiệm
 
 **Quay lại sổ kho**:
-Thao tác trong Chế độ phát triển giúp Quản trị hủy các dòng Kiểm kho, Điều chỉnh tồn kho, Thêm Ngày sản xuất và Ghi dùng từ một mốc giờ đã chọn (có thể lọc chỉ của một Người dùng), không gồm Nhận hàng và Trả hàng hư; vì sổ kho chỉ ghi thêm nên lần quay lại này có thể khôi phục được.
+Thao tác trong Chế độ phát triển giúp Quản trị hủy các dòng Kiểm kho, Điều chỉnh tồn kho, Thêm/Sửa Ngày sản xuất và Ghi dùng từ một mốc giờ đã chọn (có thể lọc chỉ của một Người dùng), không gồm Nhận hàng và Trả hàng hư; vì sổ kho chỉ ghi thêm nên lần quay lại này có thể khôi phục được.
 _Tránh_: rollback, hoàn tác kho, tua lại kho
 
 **Xóa dữ liệu phát sinh**:

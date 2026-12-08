@@ -2,6 +2,7 @@ import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables, TablesInsert } from "../lib/database.types";
 import { supabase } from "../lib/supabase";
 import { syncMovements, type MovementCache } from "./movementCache";
+import type { Lot } from "./ledger";
 
 const PAGE = 1000; // giới hạn dòng mỗi lần của PostgREST
 
@@ -117,12 +118,13 @@ export async function saveAdjust(
   return { error: null };
 }
 
+// Ghi Ngày sản xuất cho một phần của Lô: Lô chưa có ngày (theo ngày vào kho) thì thêm, Lô đã có ngày thì sửa sang ngày mới.
 export async function assignMfg(
   branchId: string,
   itemId: string,
   qty: number,
   mfgDate: string,
-  enteredOn: string | null
+  lot: Lot
 ): Promise<{ error: string | null }> {
   const { error } = await supabase.from("stock_movements").insert({
     branch_id: branchId,
@@ -130,7 +132,8 @@ export async function assignMfg(
     kind: "assign_mfg",
     qty,
     mfg_date: mfgDate,
-    entered_on: enteredOn,
+    entered_on: lot.mfgDate ? null : (lot.enteredOn ?? null),
+    from_mfg_date: lot.mfgDate,
   });
 
   if (error) {
