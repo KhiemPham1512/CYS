@@ -603,7 +603,7 @@ function HomeScreen({
     return (
       <View style={styles.homeContainer}>
         <BlurTargetView ref={blurTarget} style={styles.content}>
-          {/* Hub mở: nội dung sau thành một ảnh cố định, khỏi vẽ lại hàng trăm lệnh mỗi khung (A22 tụt 30 ms/khung). */}
+          {/* Hub mở: nội dung sau thành một ảnh cố định, khỏi vẽ lại hàng trăm lệnh mỗi khung. */}
           <View
             style={styles.content}
             collapsable={false}

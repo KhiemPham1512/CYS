@@ -39,7 +39,7 @@ const FLOW_MS = 3000;
 // Mỗi dải lóe tia điện một lần trong một vòng, các dải lệch giờ nhau.
 const SPARK_MS = 10000;
 // Hạt trên mỗi dải: pha xuất phát, tốc độ (số lần đi hết dải mỗi vòng), độ lượn ngang, cỡ.
-// Ít hạt vì mỗi hạt là một view cập nhật mỗi khung: 9 hạt × 7 dải làm máy yếu (A22) tụt ~25 ms/khung.
+// Ít hạt vì mỗi hạt là một view cập nhật mỗi khung: 9 hạt × 7 dải làm máy yếu (A22, 90 Hz) không kịp khung.
 const PARTICLES = [
   { at: 0, speed: 1, sway: 3, size: 3.2 },
   { at: 0.17, speed: 2, sway: -2, size: 2 },
