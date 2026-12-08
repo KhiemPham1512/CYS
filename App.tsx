@@ -316,6 +316,9 @@ function Enter({
 
 type HomeView = "stock" | "use" | "catalog" | "menu" | HubKey | "dev";
 
+// shortcut: Chế độ phát triển tạm ẩn (user chốt 08/12), code DevScreen giữ nguyên; bật lại khi làm lại tính năng.
+const DEV_MODE_ENABLED = false;
+
 // Màn tự cập nhật theo thời gian thực: giữ lại khi chuyển tab. Màn khác dựng mới mỗi lần mở.
 const KEEP_ALIVE = new Set<HomeView>([
   "stock",
@@ -433,7 +436,7 @@ function HomeScreen({
   });
 
   const onLogoPress = () => {
-    if (!isAdmin || view !== "stock") return;
+    if (!DEV_MODE_ENABLED || !isAdmin || view !== "stock") return;
     const now = Date.now();
     if (
       devTapRef.current.count === 0 ||
