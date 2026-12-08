@@ -6,7 +6,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
   ('00000000-0000-0000-0000-00000000000c', 'locked@example.test'),
   ('00000000-0000-0000-0000-00000000000d', 'admin@example.test'),
-  ('00000000-0000-0000-0000-00000000000e', 'e@example.test');
+  ('00000000-0000-0000-0000-00000000000e', 'e@example.test'),
+  ('00000000-0000-0000-0000-00000000000f', 'locked-admin@example.test');
 insert into public.branches (id) values
   ('00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000b1');
@@ -14,6 +15,7 @@ insert into public.members (branch_id, user_id, is_admin, is_locked) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a', false, false),
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000c', false, true),
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000d', true, false),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000f', true, true),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000e', true, false);
 
 set local role authenticated;
@@ -48,6 +50,11 @@ do $$ begin
     assert false, 'tin quá 1000 ký tự bị chặn';
   exception when check_violation then null;
   end;
+  begin
+    insert into public.shift_messages (branch_id, body) values ('00000000-0000-0000-0000-0000000000a1', 'x' || repeat(' ', 1000));
+    assert false, 'khoảng trắng thừa vẫn tính vào 1000 ký tự';
+  exception when check_violation then null;
+  end;
 
   begin
     update public.shift_messages set body = 'sửa';
@@ -71,6 +78,13 @@ do $$ begin
   end;
 end $$;
 
+-- Quản trị quán bị khóa: không đọc, không xóa.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f"}', true);
+do $$ begin
+  assert (select count(*) from public.shift_messages) = 0, 'quản trị bị khóa không đọc được';
+  delete from public.shift_messages;
+end $$;
+
 -- Quản trị quán khác (B): không đọc, không xóa tin của A.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e"}', true);
 do $$ begin
@@ -81,7 +95,7 @@ end $$;
 -- Quản trị quán A: đọc và xóa được.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
 do $$ begin
-  assert (select count(*) from public.shift_messages) = 1, 'quản trị quán khác không xóa được; quản trị A đọc được';
+  assert (select count(*) from public.shift_messages) = 1, 'quản trị bị khóa và quán khác không xóa được; quản trị A đọc được';
   delete from public.shift_messages;
   assert (select count(*) from public.shift_messages) = 0, 'quản trị quán xóa được tin';
 end $$;

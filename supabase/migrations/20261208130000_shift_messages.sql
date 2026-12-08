@@ -4,7 +4,7 @@
 create table public.shift_messages (
   id uuid primary key default gen_random_uuid(),
   branch_id uuid not null references public.branches (id) on delete cascade,
-  body text not null check (char_length(btrim(body)) between 1 and 1000),
+  body text not null check (char_length(body) <= 1000 and btrim(body) <> ''),
   created_by uuid not null default auth.uid() references auth.users (id),
   created_at timestamptz not null default now()
 );

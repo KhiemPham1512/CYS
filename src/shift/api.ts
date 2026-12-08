@@ -8,7 +8,7 @@ export const MAX_MESSAGE = 1000;
 const LIMIT = 1000; // giới hạn dòng mỗi lần của PostgREST
 
 // Dòng thời gian Bàn giao ca trong [since, until). Ghi dùng bị hủy luôn cùng ngày nên khoảng theo ngày đủ cặp use/void.
-// shortcut: mỗi bảng tối đa 1000 dòng mỗi khoảng; quán đông hơn thì chia khoảng nhỏ hơn hoặc tải theo trang.
+// shortcut: mỗi bảng tối đa 1000 dòng mới nhất mỗi khoảng; quán đông hơn thì chia khoảng nhỏ hơn hoặc tải theo trang.
 export async function loadShiftEvents(
   branchId: string,
   since: string,
@@ -23,6 +23,7 @@ export async function loadShiftEvents(
       .in("kind", ["use", "void"])
       .gte("created_at", since)
       .lt("created_at", end)
+      .order("created_at", { ascending: false })
       .limit(LIMIT),
     supabase
       .from("in_use")
@@ -31,6 +32,7 @@ export async function loadShiftEvents(
       .eq("ended_reason", "replaced")
       .gte("ended_at", since)
       .lt("ended_at", end)
+      .order("ended_at", { ascending: false })
       .limit(LIMIT),
     supabase
       .from("shift_messages")
@@ -38,6 +40,7 @@ export async function loadShiftEvents(
       .eq("branch_id", branchId)
       .gte("created_at", since)
       .lt("created_at", end)
+      .order("created_at", { ascending: false })
       .limit(LIMIT),
   ]);
   const error = movements.error ?? inUse.error ?? messages.error;
