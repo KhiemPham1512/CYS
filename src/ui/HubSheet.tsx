@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { BlurView } from "expo-blur";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from "react";
 import {
   Animated,
+  AppState,
   Easing,
   Pressable,
   StyleSheet,
@@ -11,377 +20,581 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { HUB_SECTIONS, type HubKey } from "../navigation/tabs";
 import { useTheme } from "../theme/ThemeContext";
+import type { ThemeName } from "../theme/themes";
+import {
+  HUB_CENTER_FROM_BOTTOM,
+  HUB_ICON,
+  fanSpots,
+  rayBetween,
+  type Ray,
+} from "./hubLayout";
 import { Icon } from "./icons";
 import { fontFamily, useReduceMotion } from "./motion";
 
-// Bảng chức năng trượt từ dưới lên, nền mờ phía sau. Số đỏ = việc đang chờ.
-// Hồng nơ: bảng nảy mềm, ô nở ra từ nút Hub như cánh hoa, trái tim nhỏ bay lên.
-// Xanh trắng: bảng trượt dứt khoát, ô lần lượt trượt vào như xếp lên kệ, một vệt sáng quét xuống.
+const ITEMS = HUB_SECTIONS.flatMap((s) => s.items);
+const STRIP_H = 24;
+// Một vòng chảy = hạt chậm đi hết dải (hạt nhanh đi hai lần).
+const FLOW_MS = 3000;
+// Mỗi dải lóe tia điện một lần trong một vòng, các dải lệch giờ nhau.
+const SPARK_MS = 10000;
+// Hạt trên mỗi dải: pha xuất phát, tốc độ (số lần đi hết dải mỗi vòng), độ lượn ngang, cỡ.
+const PARTICLES = [
+  { at: 0, speed: 1, sway: 3, size: 3.2 },
+  { at: 0.11, speed: 2, sway: -2, size: 2 },
+  { at: 0.23, speed: 1, sway: -4, size: 2.6 },
+  { at: 0.34, speed: 2, sway: 2.5, size: 1.6 },
+  { at: 0.45, speed: 1, sway: 1.5, size: 2.4 },
+  { at: 0.57, speed: 1, sway: 3.5, size: 2.2 },
+  { at: 0.68, speed: 2, sway: -3, size: 1.8 },
+  { at: 0.8, speed: 1, sway: -2.5, size: 2.8 },
+  { at: 0.91, speed: 1, sway: 2, size: 2 },
+];
+const STAGGER = 90;
+const REVEAL_MS = 320;
+// Hiệu ứng đứng yên tự dừng cho đỡ pin.
+const IDLE_MS = 20000;
+
+// Bảng chức năng dạng quạt trên nút Hub, nền phía sau mờ nhẹ. Mở: dải nối chạy lần lượt từ Hub
+// tới từng ô và rõ dần; đứng yên: hạt sáng (Hồng nơ: trái tim) chạy ra, thỉnh thoảng lóe tia điện (Hồng nơ: vệt lấp lánh).
+// Số đỏ = việc đang chờ.
 export function HubSheet({
   open,
   badges,
   onPick,
   onClose,
+  blurTarget,
 }: {
   open: boolean;
   badges: Partial<Record<HubKey, number>>;
   onPick: (key: HubKey) => void;
   onClose: () => void;
+  blurTarget: RefObject<ComponentRef<typeof View> | null>; // nội dung phía sau cần làm mờ (Android)
 }) {
   const { theme, palette } = useTheme();
   const reduce = useReduceMotion();
-  const { bottom } = useSafeAreaInsets(); // nằm trên TabBar, TabBar đã đẩy lên theo thanh điều hướng
-  const progress = useRef(new Animated.Value(0)).current;
+  const { bottom } = useSafeAreaInsets(); // TabBar đã đẩy lên theo thanh điều hướng
+  const fade = useRef(new Animated.Value(0)).current;
+  const reveal = useRef(ITEMS.map(() => new Animated.Value(0))).current;
+  const flow = useRef(new Animated.Value(0)).current;
+  const spark = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(open);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setMounted(true);
-      if (reduce) progress.setValue(1);
-      else if (theme === "pink")
-        Animated.spring(progress, {
-          toValue: 1,
-          friction: 14,
-          tension: 170,
+    if (!open) {
+      const fadeOut = (delay: number) =>
+        Animated.timing(fade, {
+          toValue: 0,
+          duration: reduce ? 1 : 180,
+          delay,
           useNativeDriver: true,
-        }).start();
-      else
-        Animated.timing(progress, {
-          toValue: 1,
-          duration: 220,
-          easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-          useNativeDriver: true,
-        }).start();
-    } else {
-      Animated.timing(progress, {
-        toValue: 0,
-        duration: reduce ? 1 : 150,
-        useNativeDriver: true,
-      }).start(({ finished }) => finished && setMounted(false));
+        });
+      // Đóng: dải rút ngược về Hub, ô mở sau thu trước, rồi nền tắt.
+      const out = reduce
+        ? fadeOut(0)
+        : Animated.parallel([
+            Animated.stagger(
+              35,
+              [...reveal].reverse().map((v) =>
+                Animated.timing(v, {
+                  toValue: 0,
+                  duration: 200,
+                  easing: Easing.in(Easing.quad),
+                  useNativeDriver: true,
+                })
+              )
+            ),
+            fadeOut(260),
+          ]);
+      out.start(({ finished }) => finished && setMounted(false));
+      return () => out.stop();
     }
-  }, [open, reduce, theme, progress]);
+    setMounted(true);
+    Animated.timing(fade, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+    if (reduce) {
+      reveal.forEach((v) => v.setValue(1));
+      return;
+    }
+    reveal.forEach((v) => v.setValue(0));
+    flow.setValue(0);
+    spark.setValue(0);
+    const loop = (v: Animated.Value, ms: number) =>
+      Animated.loop(
+        Animated.timing(v, {
+          toValue: 1,
+          duration: ms,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+        { iterations: Math.max(1, Math.round(IDLE_MS / ms)) }
+      );
+    let anims = [
+      Animated.stagger(
+        STAGGER,
+        reveal.map((v) =>
+          Animated.timing(v, {
+            toValue: 1,
+            duration: REVEAL_MS,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: true,
+          })
+        )
+      ),
+      loop(flow, FLOW_MS),
+      loop(spark, SPARK_MS),
+    ];
+    anims.forEach((a) => a.start());
+    const sub = AppState.addEventListener("change", (s) => {
+      anims.forEach((a) => a.stop());
+      if (s !== "active") return;
+      // Quay lại app khi Hub còn mở: ô hiện đủ, hạt chạy tiếp thêm một lượt giới hạn.
+      reveal.forEach((v) => v.setValue(1));
+      anims = [loop(flow, FLOW_MS), loop(spark, SPARK_MS)];
+      anims.forEach((a) => a.start());
+    });
+    return () => {
+      sub.remove();
+      anims.forEach((a) => a.stop());
+    };
+  }, [open, reduce, fade, reveal, flow, spark]);
 
   if (!mounted) return null;
-  const slide = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [reduce ? 0 : 360, 0],
-  });
+  const hub = size && {
+    x: size.w / 2,
+    y: size.h - bottom - HUB_CENTER_FROM_BOTTOM,
+  };
+  const spots = size && hub ? fanSpots(size.w, hub, ITEMS.length) : [];
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          { opacity: progress, backgroundColor: "rgba(30,20,30,0.38)" },
-        ]}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Đóng chức năng"
-        />
-      </Animated.View>
-      {theme === "pink" && open && !reduce && <Hearts />}
-      <Animated.View
-        accessibilityViewIsModal
-        style={[
-          styles.sheet,
-          {
-            bottom: styles.sheet.bottom + bottom,
-            backgroundColor: palette.surface,
-            borderRadius: theme === "pink" ? 30 : 26,
-            opacity: reduce ? progress : 1,
-            transform: [{ translateY: slide }],
-          },
-        ]}
-      >
-        {theme === "blue" && !reduce && (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, { opacity: fade }]}
+      pointerEvents={open ? "box-none" : "none"}
+      onLayout={(e) =>
+        setSize({
+          w: e.nativeEvent.layout.width,
+          h: e.nativeEvent.layout.height,
+        })
+      }
+      accessibilityViewIsModal
+    >
+      <BlurView
+        blurTarget={blurTarget}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        intensity={15}
+        tint="default"
+        style={StyleSheet.absoluteFill}
+      />
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Đóng chức năng"
+      />
+      {hub &&
+        !reduce && // giảm chuyển động: chỉ có ô, không vẽ hạt
+        spots.map((s, i) => (
+          <Strip
+            key={`strip-${ITEMS[i].key}`}
+            ray={rayBetween(hub, s)}
+            theme={theme}
+            color={palette.accent}
+            reveal={reveal[i]}
+            flow={flow}
+            spark={spark}
+            index={i}
+          />
+        ))}
+      {spots.map((s, i) => {
+        const item = ITEMS[i];
+        const badge = badges[item.key];
+        const show = reveal[i].interpolate({
+          inputRange: [0.7, 1],
+          outputRange: [0, 1],
+          extrapolate: "clamp",
+        });
+        return (
           <Animated.View
-            pointerEvents="none"
+            key={item.key}
             style={[
-              styles.sweep,
+              styles.tile,
               {
-                opacity: progress.interpolate({
-                  inputRange: [0, 0.15, 0.85, 1],
-                  outputRange: [0, 1, 0.3, 0],
-                }),
+                left: s.x - TILE_W / 2,
+                top: s.y - HUB_ICON / 2,
+                opacity: show,
                 transform: [
                   {
-                    translateY: progress.interpolate({
+                    scale: show.interpolate({
                       inputRange: [0, 1],
-                      outputRange: [-20, 280],
+                      outputRange: [0.85, 1],
                     }),
                   },
                 ],
               },
             ]}
+          >
+            <Pressable
+              style={({ pressed }) => [
+                styles.press,
+                {
+                  opacity: item.soon ? 0.55 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
+                },
+              ]}
+              onPress={() => onPick(item.key)}
+              disabled={item.soon}
+              accessibilityRole="button"
+              accessibilityLabel={
+                item.soon
+                  ? `${item.label} (sắp có)`
+                  : badge
+                    ? `${item.label}, ${badge} việc chờ`
+                    : item.label
+              }
+              accessibilityState={{ disabled: !!item.soon }}
+            >
+              <View
+                style={[
+                  styles.box,
+                  {
+                    backgroundColor: palette.accentSoft,
+                    borderColor: palette.line,
+                    borderRadius: theme === "pink" ? 22 : 16,
+                  },
+                ]}
+              >
+                <Icon
+                  name={item.key}
+                  theme={theme}
+                  color={palette.accentDeep}
+                  size={26}
+                />
+                {!!badge && (
+                  <View
+                    style={[
+                      styles.badge,
+                      {
+                        backgroundColor: palette.red,
+                        borderColor: palette.surface,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.badgeText}>{badge}</Text>
+                  </View>
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.label,
+                  { color: palette.ink, textShadowColor: palette.surface }, // quầng sáng giữ chữ dễ đọc trên nền mờ
+                ]}
+                numberOfLines={2}
+              >
+                {item.label}
+              </Text>
+              {item.soon && (
+                <Text style={[styles.soon, { color: palette.muted }]}>
+                  Sắp có
+                </Text>
+              )}
+            </Pressable>
+          </Animated.View>
+        );
+      })}
+    </Animated.View>
+  );
+}
+
+// Một dải nối: khung xoay theo hướng ô và cắt phần thừa; lớp trong trượt ra từ Hub (rõ dần).
+// Không vẽ đường liền: chỉ có hạt sáng mờ (Hồng nơ: trái tim nhỏ dựng đứng) chạy từ Hub ra,
+// to nhỏ, nhanh chậm, lượn nhẹ khác nhau; thỉnh thoảng một tia điện mảnh (Hồng nơ: vệt lấp lánh) lóe dọc dải.
+function Strip({
+  ray,
+  theme,
+  color,
+  reveal,
+  flow,
+  spark,
+  index,
+}: {
+  ray: Ray;
+  theme: ThemeName;
+  color: string;
+  reveal: Animated.Value;
+  flow: Animated.Value;
+  spark: Animated.Value;
+  index: number;
+}) {
+  const len = Math.max(0, ray.len);
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: ray.x,
+        top: ray.y - STRIP_H / 2,
+        width: len,
+        height: STRIP_H,
+        overflow: "hidden",
+        transformOrigin: "0% 50%",
+        transform: [{ rotate: `${ray.angle}deg` }],
+      }}
+    >
+      <Animated.View
+        style={{
+          width: len,
+          height: STRIP_H,
+          opacity: reveal,
+          transform: [
+            {
+              translateX: reveal.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-len, 0],
+              }),
+            },
+          ],
+        }}
+      >
+        {theme === "pink" ? (
+          <Glitter len={len} color={color} at={sparkAt(spark, index)} />
+        ) : (
+          <Bolt
+            len={len}
+            color={color}
+            seed={index}
+            at={sparkAt(spark, index)}
           />
         )}
-        <View style={[styles.handle, { backgroundColor: palette.line }]} />
-        <Text style={[styles.title, { color: palette.ink }]}>Chức năng</Text>
-        {HUB_SECTIONS.map((section, si) => (
-          <View key={section.title} style={styles.section}>
-            <Text style={[styles.group, { color: palette.muted }]}>
-              {section.title.toUpperCase()}
-            </Text>
-            <View style={styles.grid}>
-              {section.items.map((item, i) => (
-                <Tile
-                  key={item.key}
-                  index={si * 4 + i}
-                  col={i}
-                  row={si}
-                  progress={progress}
-                  reduce={reduce}
-                  label={item.label}
-                  iconKey={item.key}
-                  soon={item.soon}
-                  badge={badges[item.key]}
-                  alt={si === 1}
-                  onPress={() => onPick(item.key)}
-                />
-              ))}
-            </View>
-          </View>
+        {PARTICLES.map((p, k) => (
+          <Particle
+            key={k}
+            p={p}
+            len={len}
+            theme={theme}
+            color={color}
+            upright={-ray.angle}
+            phase={Animated.modulo(
+              Animated.add(
+                Animated.multiply(flow, p.speed),
+                (p.at + index * 0.13) % 1
+              ),
+              1
+            )}
+          />
         ))}
       </Animated.View>
     </View>
   );
 }
 
-// Vài trái tim nhỏ bay lên từ nút Hub (chủ đề Hồng nơ).
-function Hearts() {
-  const { palette } = useTheme();
-  const { bottom } = useSafeAreaInsets();
-  const hearts = useRef(
-    [0, 1, 2, 3, 4].map((i) => ({
-      v: new Animated.Value(0),
-      dx: (i - 2) * 24 + (i % 2 ? 10 : -10),
-      rot: (i - 2) * 8,
-    }))
-  ).current;
-  useEffect(() => {
-    const anims = hearts.map((h, i) =>
-      Animated.sequence([
-        Animated.delay(i * 40 + 60),
-        Animated.timing(h.v, {
-          toValue: 1,
-          duration: 600,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    anims.forEach((a) => a.start());
-    return () => anims.forEach((a) => a.stop());
-  }, [hearts]);
-  return (
-    <View
-      style={[styles.hearts, { bottom: styles.hearts.bottom + bottom }]}
-      pointerEvents="none"
-    >
-      {hearts.map((h, i) => (
-        <Animated.View
-          key={i}
-          style={{
-            position: "absolute",
-            opacity: h.v.interpolate({
-              inputRange: [0, 0.2, 1],
-              outputRange: [0, 1, 0],
-            }),
-            transform: [
-              {
-                translateX: h.v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, h.dx],
-                }),
-              },
-              {
-                translateY: h.v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, -150],
-                }),
-              },
-              {
-                scale: h.v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.5, 1.1],
-                }),
-              },
-              {
-                rotate: h.v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0deg", `${h.rot}deg`],
-                }),
-              },
-            ],
-          }}
-        >
-          <Svg width={14} height={14} viewBox="0 0 24 24">
-            <Path
-              d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2 0 3.7 1.1 5.4 3 1.7-1.9 3.4-3 5.4-3 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z"
-              fill={palette.accent}
-            />
-          </Svg>
-        </Animated.View>
-      ))}
-    </View>
-  );
-}
-
-function Tile({
-  index,
-  col,
-  row,
-  progress,
-  reduce,
-  label,
-  iconKey,
-  soon,
-  badge,
-  alt,
-  onPress,
+function Particle({
+  p,
+  len,
+  theme,
+  color,
+  upright,
+  phase,
 }: {
-  index: number;
-  col: number;
-  row: number;
-  progress: Animated.Value;
-  reduce: boolean;
-  label: string;
-  iconKey: HubKey;
-  soon?: boolean;
-  badge?: number;
-  alt: boolean;
-  onPress: () => void;
+  p: (typeof PARTICLES)[number];
+  len: number;
+  theme: ThemeName;
+  color: string;
+  upright: number;
+  phase: Animated.AnimatedInterpolation<number>;
 }) {
-  const { theme, palette } = useTheme();
-  // Mỗi ô vào trễ hơn ô trước một chút (theo tiến độ mở bảng).
-  const start = Math.min(0.55, 0.12 + index * 0.05);
-  const t = reduce
-    ? 1
-    : progress.interpolate({
-        inputRange: [start, Math.min(1, start + 0.45)],
-        outputRange: [0, 1],
-        extrapolate: "clamp",
-      });
-  const at = (from: number | string, to: number | string) =>
-    typeof t === "number"
-      ? to
-      : t.interpolate({ inputRange: [0, 1], outputRange: [from, to] as never });
-  // Hồng: ô bay ra từ nút Hub (ở giữa dưới) về đúng chỗ, xoay nhẹ như cánh hoa nở.
-  // Xanh: ô trượt ngang vào như xếp lên kệ.
-  const enter =
-    theme === "pink"
-      ? {
-          opacity: at(0, 1),
-          transform: [
-            { translateX: at(-(col - 1.5) * 80, 0) },
-            { translateY: at(row === 0 ? 190 : 110, 0) },
-            { scale: at(0.2, 1) },
-            { rotate: at("-35deg", "0deg") },
-          ],
-        }
-      : {
-          opacity: at(0, 1),
-          transform: [{ translateX: at(-18, 0) }],
-        };
-  const boxBg = alt ? palette.bg : palette.accentSoft;
-  const tint = alt ? palette.ink : palette.accent;
+  const halo = p.size * 3.4;
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.tile,
-        {
-          opacity: soon ? 0.55 : 1,
-          transform: [{ scale: pressed ? 0.96 : 1 }],
-        },
-      ]}
-      onPress={onPress}
-      disabled={soon}
-      accessibilityRole="button"
-      accessibilityLabel={
-        soon
-          ? `${label} (sắp có)`
-          : badge
-            ? `${label}, ${badge} việc chờ`
-            : label
-      }
-      accessibilityState={{ disabled: !!soon }}
+    <Animated.View
+      style={{
+        position: "absolute",
+        left: -halo / 2,
+        top: STRIP_H / 2 - halo / 2,
+        width: halo,
+        height: halo,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: phase.interpolate({
+          inputRange: [0, 0.15, 0.7, 1],
+          outputRange: [0, 0.9, 0.7, 0],
+        }),
+        transform: [
+          {
+            translateX: phase.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, len],
+            }),
+          },
+          {
+            translateY: phase.interpolate({
+              inputRange: [0, 0.25, 0.5, 0.75, 1],
+              outputRange: [0, p.sway, 0, -p.sway, 0],
+            }),
+          },
+          { rotate: `${upright}deg` }, // trái tim luôn dựng đứng dù dải nghiêng
+        ],
+      }}
     >
-      <Animated.View style={reduce ? undefined : (enter as never)}>
+      <View
+        style={{
+          position: "absolute",
+          width: halo,
+          height: halo,
+          borderRadius: halo / 2,
+          backgroundColor: color,
+          opacity: 0.16,
+        }}
+      />
+      {theme === "pink" ? (
+        <Svg width={p.size * 3} height={p.size * 3} viewBox="0 0 24 24">
+          <Path d={HEART} fill={color} opacity={0.55} />
+        </Svg>
+      ) : (
         <View
-          style={[
-            styles.box,
-            {
-              backgroundColor: boxBg,
-              borderRadius: theme === "pink" ? 22 : 16,
-            },
-          ]}
-        >
-          <Icon name={iconKey} theme={theme} color={tint} size={26} />
-          {!!badge && (
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: palette.red, borderColor: palette.surface },
-              ]}
-            >
-              <Text style={styles.badgeText}>{badge}</Text>
-            </View>
-          )}
-        </View>
-      </Animated.View>
-      <Text style={[styles.label, { color: palette.ink }]} numberOfLines={2}>
-        {label}
-      </Text>
-      {soon && (
-        <Text style={[styles.soon, { color: palette.muted }]}>Sắp có</Text>
+          style={{
+            width: p.size,
+            height: p.size,
+            borderRadius: p.size / 2,
+            backgroundColor: color,
+          }}
+        />
       )}
-    </Pressable>
+    </Animated.View>
   );
 }
 
+// Lúc lóe riêng của từng dải: xáo thứ tự giữa các dải (i·3 mod 7) cho đỡ đều.
+const sparkAt = (spark: Animated.Value, index: number) =>
+  Animated.modulo(
+    Animated.add(spark, ((index * 3) % ITEMS.length) / ITEMS.length),
+    1
+  );
+
+// Hồng nơ thay tia điện bằng vệt lấp lánh: sao bốn cánh nhỏ lóe nối tiếp từ Hub tới ô (~0,4 s).
+function Glitter({
+  len,
+  color,
+  at,
+}: {
+  len: number;
+  color: string;
+  at: Animated.AnimatedInterpolation<number>;
+}) {
+  const n = Math.max(2, Math.round(len / 32));
+  const win = 0.04 / n; // cả vệt lóe trong 4% vòng
+  return Array.from({ length: n }, (_, k) => {
+    const t = k * win;
+    const s = k % 2 ? 10 : 14;
+    return (
+      <Animated.View
+        key={k}
+        style={{
+          position: "absolute",
+          left: ((k + 0.5) / n) * len - s / 2,
+          top: STRIP_H / 2 - s / 2 + (k % 2 ? 4 : -3),
+          opacity: at.interpolate({
+            inputRange: [0, t, t + win, t + win * 6, 1],
+            outputRange: [0, 0, 0.9, 0, 0],
+          }),
+          transform: [
+            {
+              scale: at.interpolate({
+                inputRange: [0, t, t + win, t + win * 6, 1],
+                outputRange: [0.3, 0.3, 1, 0.5, 0.3],
+              }),
+            },
+          ],
+        }}
+      >
+        <Svg width={s} height={s} viewBox="0 0 24 24">
+          <Path d={STAR} fill={color} />
+        </Svg>
+      </Animated.View>
+    );
+  });
+}
+
+// Tia điện: đường gãy khúc ngẫu nhiên cố định theo dải, chỉ hiện ~0,2 s (lóe, tắt, lóe lại) mỗi vòng.
+function Bolt({
+  len,
+  color,
+  seed,
+  at,
+}: {
+  len: number;
+  color: string;
+  seed: number;
+  at: Animated.AnimatedInterpolation<number>;
+}) {
+  const d = useMemo(() => {
+    const rand = (n: number) => {
+      const x = Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    const steps = Math.max(2, Math.round(len / 13));
+    let path = `M0 ${STRIP_H / 2}`;
+    for (let k = 1; k <= steps; k++) {
+      const edge = Math.min(k, steps - k) / steps; // hai đầu ít giật hơn
+      const y = STRIP_H / 2 + (rand(k) - 0.5) * 14 * Math.min(1, edge * 4);
+      path += ` L${((k / steps) * len).toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return path;
+  }, [len, seed]);
+  return (
+    <Animated.View
+      style={{
+        position: "absolute",
+        opacity: at.interpolate({
+          inputRange: [0, 0.004, 0.008, 0.012, 0.02, 1],
+          outputRange: [0, 0.85, 0.15, 0.7, 0, 0],
+        }),
+      }}
+    >
+      <Svg width={len} height={STRIP_H}>
+        <Path
+          d={d}
+          stroke={color}
+          strokeWidth={4}
+          strokeOpacity={0.2}
+          strokeLinejoin="round"
+          fill="none"
+        />
+        <Path
+          d={d}
+          stroke={color}
+          strokeWidth={1.2}
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+const STAR =
+  "M12 0C13 9 15 11 24 12 15 13 13 15 12 24 11 15 9 13 0 12 9 11 11 9 12 0z";
+const HEART =
+  "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2 0 3.7 1.1 5.4 3 1.7-1.9 3.4-3 5.4-3 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z";
+
+const TILE_W = 84;
 const styles = StyleSheet.create({
-  sheet: {
-    position: "absolute",
-    left: 8,
-    right: 8,
-    bottom: 92,
-    padding: 16,
-    paddingTop: 10,
-    gap: 14,
-    elevation: 12,
-    overflow: "hidden",
-  },
-  sweep: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 18,
-    backgroundColor: "rgba(29,111,224,0.18)",
-  },
-  hearts: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 100,
-    height: 16,
-    alignItems: "center",
-  },
-  handle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2 },
-  title: { fontSize: 18, fontFamily: fontFamily.bold },
-  section: { gap: 10 },
-  group: { fontSize: 11, letterSpacing: 1.2, fontFamily: fontFamily.semi },
-  grid: { flexDirection: "row", justifyContent: "space-between" },
-  tile: { width: "24%", alignItems: "center", gap: 6 },
+  tile: { position: "absolute", width: TILE_W, alignItems: "center" },
+  press: { alignItems: "center", gap: 4, minHeight: 44 },
   box: {
-    width: 52,
-    height: 52,
+    width: HUB_ICON,
+    height: HUB_ICON,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
   },
-  label: { fontSize: 11.5, textAlign: "center", fontFamily: fontFamily.medium },
+  label: {
+    fontSize: 12,
+    textAlign: "center",
+    fontFamily: fontFamily.bold,
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 6,
+  },
   soon: { fontSize: 10, fontFamily: fontFamily.regular },
   badge: {
     position: "absolute",
