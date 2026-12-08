@@ -7,6 +7,7 @@ import {
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
+  type ComponentRef,
   useCallback,
   useEffect,
   useMemo,
@@ -27,6 +28,7 @@ import {
 } from "react-native";
 import { Loading } from "./src/ui/Loading";
 import type { Session } from "@supabase/supabase-js";
+import { BlurTargetView } from "expo-blur";
 import { supabase } from "./src/lib/supabase";
 import { useOnline } from "./src/lib/useOnline";
 import { useLockWatch } from "./src/lib/useLockWatch";
@@ -417,6 +419,7 @@ function HomeScreen({
   const go = (v: HomeView) => setNav((s) => navGo(s, { view: v, hub: false }));
   const replaceView = (v: HomeView) => setNav((s) => navReplace(s, v));
   const closeHub = () => setNav(navCloseHub);
+  const blurTarget = useRef<ComponentRef<typeof View>>(null); // phần Hub làm mờ phía sau
   // Đăng ký một lần khi mở Home: lớp trong màn (sửa hồ sơ...) đăng ký sau nên được hỏi trước.
   const navRef = useRef(nav);
   navRef.current = nav;
@@ -598,61 +601,64 @@ function HomeScreen({
   if (branch) {
     return (
       <View style={styles.homeContainer}>
-        <View style={styles.topBar}>
-          <View style={styles.topTitle}>
-            <Text style={styles.screenTitle} numberOfLines={1}>
-              {TITLES[view]}
-              {theme === "pink" && view === "stock" ? "  " : ""}
-            </Text>
-            <Text style={styles.branchSub} numberOfLines={1}>
-              {branch.branch_name}
-            </Text>
+        <BlurTargetView ref={blurTarget} style={styles.content}>
+          <View style={styles.topBar}>
+            <View style={styles.topTitle}>
+              <Text style={styles.screenTitle} numberOfLines={1}>
+                {TITLES[view]}
+                {theme === "pink" && view === "stock" ? "  " : ""}
+              </Text>
+              <Text style={styles.branchSub} numberOfLines={1}>
+                {branch.branch_name}
+              </Text>
+            </View>
+            {theme === "pink" && view === "stock" && (
+              <Bow color={palette.accent} width={26} />
+            )}
+            <Pressable
+              onPress={onLogoPress}
+              accessibilityRole="button"
+              accessibilityLabel="Logo"
+            >
+              <Logo theme={theme} size={34} />
+            </Pressable>
           </View>
-          {theme === "pink" && view === "stock" && (
-            <Bow color={palette.accent} width={26} />
+          {devMode && (
+            <Pressable
+              style={styles.devStrip}
+              onPress={() => go("dev")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.devStripText}>Chế độ phát triển</Text>
+            </Pressable>
           )}
-          <Pressable
-            onPress={onLogoPress}
-            accessibilityRole="button"
-            accessibilityLabel="Logo"
-          >
-            <Logo theme={theme} size={34} />
-          </Pressable>
-        </View>
-        {devMode && (
-          <Pressable
-            style={styles.devStrip}
-            onPress={() => go("dev")}
-            accessibilityRole="button"
-          >
-            <Text style={styles.devStripText}>Chế độ phát triển</Text>
-          </Pressable>
-        )}
-        {/* Màn đã mở được giữ lại (ẩn đi) để quay lại tức thì, không tải lại; chỉ màn có cập nhật thời gian thực. */}
-        {mounted.map((k) => (
-          <Pane
-            key={`${theme}-${branch.branch_id}-${k}`}
-            active={k === view}
-            style={styles.content}
-          >
-            {renderView(k)}
-          </Pane>
-        ))}
-        {!KEEP_ALIVE.has(view) && (
-          <Pane
-            key={`fresh-${theme}-${branch.branch_id}-${view}`}
-            active
-            style={styles.content}
-          >
-            {renderView(view)}
-          </Pane>
-        )}
+          {/* Màn đã mở được giữ lại (ẩn đi) để quay lại tức thì, không tải lại; chỉ màn có cập nhật thời gian thực. */}
+          {mounted.map((k) => (
+            <Pane
+              key={`${theme}-${branch.branch_id}-${k}`}
+              active={k === view}
+              style={styles.content}
+            >
+              {renderView(k)}
+            </Pane>
+          ))}
+          {!KEEP_ALIVE.has(view) && (
+            <Pane
+              key={`fresh-${theme}-${branch.branch_id}-${view}`}
+              active
+              style={styles.content}
+            >
+              {renderView(view)}
+            </Pane>
+          )}
+        </BlurTargetView>
         {/* shortcut: số đỏ trên Hub chưa nối dữ liệu (đơn chờ nhận, hạn sắp tới); làm ở PR từng màn. */}
         <HubSheet
           open={hubOpen}
           badges={{}}
           onPick={onHubPick}
           onClose={closeHub}
+          blurTarget={blurTarget}
         />
         <TabBar selected={selectedTab} hubOpen={hubOpen} onSelect={onTab} />
       </View>
