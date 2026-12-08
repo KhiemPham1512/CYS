@@ -64,7 +64,31 @@ export const daysLeft = (until: string, today: string) =>
   Math.round((toUtc(until) - toUtc(today)) / DAY_MS);
 
 // Gần hết: còn ≤ 3 ngày; món hạn tính theo tháng thì ≤ 7 ngày (user chốt 08/12/2026).
-export const soonWithin = (unit: ShelfLifeUnit) => (unit === "month" ? 7 : 3);
+const soonWithin = (unit: ShelfLifeUnit) => (unit === "month" ? 7 : 3);
+
+// Đỏ: quá hạn. Vàng: trong mốc Gần hết. null: còn xa hoặc không rõ hạn.
+export function expiryTone(
+  until: string | null,
+  unit: ShelfLifeUnit,
+  today: string
+): "red" | "amber" | null {
+  if (until === null) return null;
+  const d = daysLeft(until, today);
+  if (d < 0) return "red";
+  return d <= soonWithin(unit) ? "amber" : null;
+}
+
+// Đơn vị của quy tắc cho ra hạn Lô, để chọn mốc Gần hết: NSX + Thời hạn sử dụng theo tháng thì "month";
+// hạn từ ngày nhập (luôn theo ngày) về sớm hơn, hoặc Lô không có NSX, thì "day".
+export function lotExpiryUnit(lot: Lot, item: ExpiryItem): ShelfLifeUnit {
+  const mfgExpiry =
+    lot.mfgDate && item.shelf_life
+      ? lastDay(lot.mfgDate, item.shelf_life, item.shelf_life_unit)
+      : null;
+  return mfgExpiry !== null && mfgExpiry === lotExpiry(lot, item)
+    ? item.shelf_life_unit
+    : "day";
+}
 
 type Dated = { until: string | null; unit: ShelfLifeUnit };
 
@@ -79,12 +103,8 @@ export function expiryTabs<T extends Dated>(
     (a.until ?? "9999").localeCompare(b.until ?? "9999");
   const all = [...lots, ...inUse].sort(byUntil);
   return {
-    expired: all.filter((r) => r.until !== null && r.until < today),
-    soon: all.filter((r) => {
-      if (r.until === null) return false;
-      const d = daysLeft(r.until, today);
-      return d >= 0 && d <= soonWithin(r.unit);
-    }),
+    expired: all.filter((r) => expiryTone(r.until, r.unit, today) === "red"),
+    soon: all.filter((r) => expiryTone(r.until, r.unit, today) === "amber"),
     inUse: [...inUse].sort(byUntil),
   };
 }

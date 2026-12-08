@@ -8,6 +8,8 @@ import {
   formatMfg,
   expiryTabs,
   daysLabel,
+  expiryTone,
+  lotExpiryUnit,
   rangeText,
   inUseExpiry,
   lotExpiry,
@@ -127,6 +129,37 @@ describe("expiryTabs: Hết hạn · Gần hết · Đang dùng", () => {
       "khui còn xa",
       "khui không rõ hạn",
     ]);
+  });
+});
+
+describe("expiryTone: màu nhãn ngày", () => {
+  it("quá hạn đỏ, trong mốc Gần hết vàng, còn xa không màu", () => {
+    expect(expiryTone("2026-11-17", "day", "2026-11-18")).toBe("red");
+    expect(expiryTone("2026-11-21", "day", "2026-11-18")).toBe("amber");
+    expect(expiryTone("2026-11-22", "day", "2026-11-18")).toBe(null);
+    expect(expiryTone("2026-11-25", "month", "2026-11-18")).toBe("amber");
+    expect(expiryTone(null, "day", "2026-11-18")).toBe(null);
+  });
+});
+
+describe("lotExpiryUnit: đơn vị của quy tắc cho ra hạn Lô", () => {
+  const monthly = item({ shelf_life: 6, shelf_life_unit: "month" });
+  it("hạn theo NSX + tháng thì tháng", () => {
+    expect(lotExpiryUnit({ qty: 1, mfgDate: "2026-10-15" }, monthly)).toBe(
+      "month"
+    );
+  });
+  it("hạn từ ngày nhập về sớm hơn, hoặc Lô không có NSX, thì ngày", () => {
+    const both = { ...monthly, shelf_life_from_receipt_days: 10 };
+    expect(
+      lotExpiryUnit(
+        { qty: 1, mfgDate: "2026-10-15", enteredOn: "2026-11-01" },
+        both
+      )
+    ).toBe("day");
+    expect(
+      lotExpiryUnit({ qty: 1, mfgDate: null, enteredOn: "2026-11-01" }, both)
+    ).toBe("day");
   });
 });
 

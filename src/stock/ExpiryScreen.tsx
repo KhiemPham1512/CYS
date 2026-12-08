@@ -11,13 +11,12 @@ import type { ShelfLifeUnit, Tables } from "../lib/database.types";
 import { loadMovements, subscribeMovements } from "./api";
 import {
   daysLabel,
-  daysLeft,
   expiryTabs,
+  expiryTone,
   inUseExpiry,
-  lastDay,
   lotExpiry,
   rangeText,
-  soonWithin,
+  lotExpiryUnit,
 } from "./expiry";
 import { endInUse, loadInUse, subscribeInUse, type InUseRow } from "./inUseApi";
 import { localDate, stockByItem, totalQty } from "./ledger";
@@ -42,8 +41,7 @@ const TABS: { key: Tab; label: string; empty: string }[] = [
   {
     key: "soon",
     label: "Gần hết",
-    empty:
-      "Không có món nào sắp hết hạn (còn ≤ 3 ngày, món hạn tháng ≤ 7 ngày).",
+    empty: "Không có món nào sắp hết hạn.",
   },
   {
     key: "inUse",
@@ -112,17 +110,12 @@ export function ExpiryScreen({ branchId }: Props) {
         const until = lotExpiry(lot, item);
         const from = lot.mfgDate ?? lot.enteredOn;
         if (!until || !from) continue;
-        // Mốc Gần hết theo đơn vị của quy tắc cho ra hạn: NSX + hạn tháng thì 7 ngày, còn lại 3 ngày.
-        const byMfg =
-          lot.mfgDate && item.shelf_life
-            ? lastDay(lot.mfgDate, item.shelf_life, item.shelf_life_unit)
-            : null;
         lots.push({
           key: `${item.id}|${from}`,
           item,
           from,
           until,
-          unit: until === byMfg ? item.shelf_life_unit : "day",
+          unit: lotExpiryUnit(lot, item),
           label: lot.mfgDate ? "NSX" : "Vào kho",
           qty: formatStockQty(item, lot.qty),
         });
@@ -228,15 +221,7 @@ export function ExpiryScreen({ branchId }: Props) {
             <Text style={styles.empty}>{current?.empty}</Text>
           ) : (
             rows.map((r) => {
-              const d = r.until ? daysLeft(r.until, today) : null;
-              const tone =
-                d === null
-                  ? null
-                  : d < 0
-                    ? "red"
-                    : d <= soonWithin(r.unit)
-                      ? "amber"
-                      : null;
+              const tone = expiryTone(r.until, r.unit, today);
               // Món ghi theo %: phần lẻ của tồn kho là phần còn lại của đơn vị đang dùng.
               const stock = totalQty(lotsByItem.get(r.item.id) ?? []);
               const rest = round4(stock - Math.floor(stock));

@@ -1,5 +1,5 @@
 -- Đang dùng: mỗi món chỉ một đơn vị đang dùng. Khui mới (Ghi dùng, Kiểm kho đếm ít hơn) thì dòng cũ của cùng món
--- tự Hết với lý do 'replaced' (Nhật ký hiện "Hệ thống thay đổi"); Người dùng bấm "Hết" giữ 'manual'.
+-- tự Hết với lý do 'replaced' (để Nhật ký phân biệt với Người dùng bấm "Hết", lý do 'manual').
 alter table public.in_use
   add column ended_reason text not null default 'manual' check (ended_reason in ('manual', 'replaced'));
 
