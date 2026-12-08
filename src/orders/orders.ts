@@ -1,4 +1,4 @@
-import { localDate } from "../stock/ledger";
+import { localDate, localTime } from "../stock/ledger";
 import { round4 } from "../stock/qty";
 
 export type Order = { id: string; placed_at: string | null };
@@ -35,15 +35,19 @@ const nextDay = (day: string): string =>
     .toISOString()
     .slice(0, 10);
 
-// Ngày của đơn (giờ VN): đặt sau khi đã Kiểm kho trong ngày thì là đơn ngày mai.
+// Từ giờ này (giờ VN) đơn luôn là đơn ngày mai, kể cả hôm không Kiểm kho. Máy chủ: private.order_day.
+const EVENING_HOUR = 18;
+
+// Ngày của đơn (giờ VN): đặt sau khi đã Kiểm kho trong ngày, hoặc từ 18h, thì là đơn ngày mai.
 // countTimes = thời điểm các dòng Kiểm kho (created_at). Cũng dùng làm "ngày hiện tại" của ảnh Xuất (truyền giờ hiện tại).
 export function businessDay(at: string, countTimes: string[]): string {
   const day = localDate(at);
   const atMs = Date.parse(at);
+  const evening = Number(localTime(at).slice(0, 2)) >= EVENING_HOUR;
   const counted = countTimes.some(
     (t) => localDate(t) === day && Date.parse(t) < atMs
   );
-  return counted ? nextDay(day) : day;
+  return evening || counted ? nextDay(day) : day;
 }
 
 type DatedOrder = Order & { placed_at: string };

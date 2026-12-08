@@ -25,11 +25,16 @@ insert into public.purchase_order_lines (id, order_id, branch_id, item_id, qty) 
 -- Ngày của đơn: đặt sau Kiểm kho trong ngày thì là đơn ngày mai.
 do $$ begin
   assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 01:00:00+00') = '2026-11-27', 'chưa Kiểm kho: cùng ngày';
+  -- Từ 18h giờ VN (11:00Z) là đơn ngày mai dù chưa Kiểm kho; qua 0h (17:00Z) là ngày mới.
+  assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 10:59:00+00') = '2026-11-27', 'chưa Kiểm kho, 17h59: hôm nay';
+  assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 11:00:00+00') = '2026-11-28', 'chưa Kiểm kho, 18h: ngày mai';
+  assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 16:59:00+00') = '2026-11-28', 'chưa Kiểm kho, 23h59: ngày mai';
+  assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 17:00:00+00') = '2026-11-28', '0h: ngày mới';
   insert into public.stock_movements (branch_id, item_id, kind, qty, created_by, created_at) values
     ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'count', 1,
      '00000000-0000-0000-0000-00000000000a', '2026-11-27 13:00:00+00');
   assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 14:00:00+00') = '2026-11-28', 'đặt sau Kiểm kho: ngày mai';
-  assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 12:00:00+00') = '2026-11-27', 'đặt trước Kiểm kho: hôm nay';
+  assert private.order_day('00000000-0000-0000-0000-0000000000a1', '2026-11-27 10:00:00+00') = '2026-11-27', 'đặt trước Kiểm kho: hôm nay';
   delete from public.stock_movements where created_at = '2026-11-27 13:00:00+00';
 end $$;
 

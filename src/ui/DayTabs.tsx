@@ -4,9 +4,7 @@ import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "./Text";
 
-// Ngày đang mở: ngày đã chọn nếu còn trong danh sách, không thì ngày cũ nhất (days đã xếp cũ trước).
-export const activeDayOf = (days: string[], picked: string | null) =>
-  picked && days.includes(picked) ? picked : days[0];
+export { activeDayOf } from "./activeDay";
 
 // Dải tab "Đơn ngày dd/mm" (Nhận hàng, chip Đang về ở Tồn kho).
 export function DayTabs({

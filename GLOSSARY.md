@@ -118,7 +118,7 @@ Danh sách Nguyên vật liệu và số lượng quản lý muốn đặt, lậ
 _Tránh_: đề xuất đặt hàng, phiếu đặt, order
 
 **Ngày của đơn**:
-Ngày mà một Đơn đặt hàng thuộc về: đặt trước khi Kiểm kho trong ngày thì là đơn hôm nay, đặt sau khi đã Kiểm kho thì là đơn ngày mai. Ảnh của ngày D gồm Đặt hàng = các đơn ngày D, Tồn kho = Hàng đang về của các đơn trước ngày D cộng Tồn kho thực tế.
+Ngày mà một Đơn đặt hàng thuộc về (giờ VN): đặt trước 18h và trước khi Kiểm kho trong ngày thì là đơn hôm nay; đặt sau khi đã Kiểm kho, hoặc từ 18h trở đi (kể cả hôm không Kiểm kho), thì là đơn ngày mai. Ảnh của ngày D gồm Đặt hàng = các đơn ngày D, Tồn kho = Hàng đang về của các đơn trước ngày D cộng Tồn kho thực tế.
 _Tránh_: ngày đặt (giờ bấm), ngày giao
 
 **Người đặt hàng**:

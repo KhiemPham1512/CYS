@@ -13,7 +13,10 @@ import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { formatItemQty } from "../stock/qty";
 import { loadOrders, type OrderLineRow, type OrderRow } from "../orders/api";
-import { incomingByItem } from "../orders/orders";
+import { incomingByDay, pendingBlocks } from "../orders/orders";
+import { loadMovements } from "../stock/api";
+import { countTimes as getCountTimes } from "../stock/ledger";
+import { DayTabs, activeDayOf } from "../ui/DayTabs";
 import { loadReceivingData } from "../orders/receivingApi";
 import { sheetStrings } from "../orders/exportSheet";
 import {
@@ -55,6 +58,8 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
   const [receivedLineIds, setReceivedLineIds] = useState<Set<string>>(
     () => new Set()
   );
+  const [countTimes, setCountTimes] = useState<string[]>([]);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [aliases, setAliases] = useState<Record<string, string>>({});
   const [readOnly, setReadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,10 +103,11 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     const request = ++latestRequest.current;
     setLoadError(false);
     try {
-      const [catalog, ord, rec, al, ro] = await Promise.all([
+      const [catalog, ord, rec, movs, al, ro] = await Promise.all([
         loadCatalog(branchId),
         loadOrders(branchId),
         loadReceivingData(branchId),
+        loadMovements(branchId),
         loadAliases(branchId),
         loadCatalogReadOnly(branchId),
       ]);
@@ -111,6 +117,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
       setOrders(ord.orders);
       setLines(ord.lines);
       setReceivedLineIds(rec.receivedLineIds);
+      setCountTimes(getCountTimes(movs));
       setAliases(al);
       setReadOnly(ro);
     } catch {
@@ -125,13 +132,20 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     void fetchData();
   }, [fetchData]);
 
-  // Đơn nhà cung cấp gửi chung nhiều Nhóm: so với đơn đã đặt của mọi Nhóm, khớp tên trong toàn bộ món.
+  // Ảnh NCC là đơn của một ngày: chỉ so với hàng chưa nhận của MỘT Ngày của đơn (mặc định mới nhất), không cộng đơn ngày khác.
+  // Đơn NCC gửi chung nhiều Nhóm: trong ngày đó so với mọi Nhóm, khớp tên trong toàn bộ món.
+  const blocks = useMemo(
+    () => pendingBlocks(orders, lines, receivedLineIds, countTimes),
+    [orders, lines, receivedLineIds, countTimes]
+  );
+  const days = useMemo(() => [...new Set(blocks.map((b) => b.day))], [blocks]);
+  const activeDay = activeDayOf(days, pickedDay, true);
   const placedGroupNames = useMemo(() => {
     const ids = new Set(
-      orders.filter((o) => o.placed_at !== null).map((o) => o.group_id)
+      blocks.filter((b) => b.day === activeDay).map((b) => b.groupId)
     );
     return groups.filter((g) => ids.has(g.id)).map((g) => g.name);
-  }, [groups, orders]);
+  }, [groups, blocks, activeDay]);
 
   const itemsById = useMemo(
     () => new Map(items.map((i) => [i.id, i])),
@@ -167,14 +181,28 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
 
   const review = useMemo(() => {
     if (!read) return null;
-    const placed = orders.filter((o) => o.placed_at !== null);
     return reviewSupplierOrder({
       images: read,
       items: matchItems,
       aliases,
-      ordered: incomingByItem(placed, lines, receivedLineIds), // chỉ phần chưa nhận hàng
+      // chỉ phần chưa nhận hàng của ngày đang chọn
+      ordered:
+        (activeDay &&
+          incomingByDay(orders, lines, receivedLineIds, countTimes).get(
+            activeDay
+          )) ||
+        new Map(),
     });
-  }, [read, orders, lines, receivedLineIds, matchItems, aliases]);
+  }, [
+    read,
+    orders,
+    lines,
+    receivedLineIds,
+    countTimes,
+    activeDay,
+    matchItems,
+    aliases,
+  ]);
 
   async function pickImages() {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -299,43 +327,49 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
         </Text>
         {placedGroupNames.length === 0 ? (
           <Text style={styles.note}>
-            Chưa có đơn nào đã đặt để đối chiếu. Đặt hàng trước ở mục Đặt hàng.
+            Không còn hàng chờ nhận để đối chiếu. Đặt hàng trước ở mục Đặt hàng.
           </Text>
         ) : (
-          <View style={styles.pad}>
-            <Text style={styles.meta}>
-              Đối chiếu với đơn đã đặt của: {placedGroupNames.join(", ")}.
-            </Text>
-            <Text style={styles.meta}>
-              Ảnh gửi để đọc bảng sản phẩm; app dặn bỏ qua số điện thoại, địa
-              chỉ, giá. Hãy cắt bớt phần đó nếu thấy cần.
-            </Text>
-            <Pressable
-              style={[styles.secondary, reading && styles.disabled]}
-              disabled={reading}
-              onPress={() => void pickImages()}
-              accessibilityRole="button"
-            >
-              <Text style={styles.secondaryText}>
-                {picked.length > 0
-                  ? `Đã chọn ${picked.length} ảnh · chọn lại`
-                  : "Chọn ảnh"}
+          <>
+            {days.length > 1 && (
+              <DayTabs days={days} active={activeDay} onPick={setPickedDay} />
+            )}
+            <View style={styles.pad}>
+              <Text style={styles.meta}>
+                Đối chiếu với đơn đã đặt của: {placedGroupNames.join(", ")}.
               </Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.primary,
-                (!online || reading || picked.length === 0) && styles.disabled,
-              ]}
-              disabled={!online || reading || picked.length === 0}
-              onPress={() => void readAll()}
-              accessibilityRole="button"
-            >
-              <Text style={styles.primaryText}>
-                {reading ? "Đang đọc ảnh..." : "Đọc ảnh và đối chiếu"}
+              <Text style={styles.meta}>
+                Ảnh gửi để đọc bảng sản phẩm; app dặn bỏ qua số điện thoại, địa
+                chỉ, giá. Hãy cắt bớt phần đó nếu thấy cần.
               </Text>
-            </Pressable>
-          </View>
+              <Pressable
+                style={[styles.secondary, reading && styles.disabled]}
+                disabled={reading}
+                onPress={() => void pickImages()}
+                accessibilityRole="button"
+              >
+                <Text style={styles.secondaryText}>
+                  {picked.length > 0
+                    ? `Đã chọn ${picked.length} ảnh · chọn lại`
+                    : "Chọn ảnh"}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.primary,
+                  (!online || reading || picked.length === 0) &&
+                    styles.disabled,
+                ]}
+                disabled={!online || reading || picked.length === 0}
+                onPress={() => void readAll()}
+                accessibilityRole="button"
+              >
+                <Text style={styles.primaryText}>
+                  {reading ? "Đang đọc ảnh..." : "Đọc ảnh và đối chiếu"}
+                </Text>
+              </Pressable>
+            </View>
+          </>
         )}
 
         {review && (
