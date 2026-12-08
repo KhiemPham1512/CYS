@@ -265,6 +265,32 @@ describe("describeChange", () => {
       )
     ).toEqual(["Gỡ nhận hàng: 6"]);
   });
+
+  it("đặt lại mật khẩu tài khoản", () => {
+    expect(
+      describeChange(
+        entry({
+          table_name: "password_reset",
+          action: "update",
+          old_data: null,
+          new_data: { user_id: "u1" },
+        })
+      )
+    ).toEqual(["Đặt lại mật khẩu tài khoản"]);
+  });
+
+  it("khóa tài khoản thành viên chỉ nêu trường đổi", () => {
+    expect(
+      describeChange(
+        entry({
+          table_name: "members",
+          action: "update",
+          old_data: { is_locked: false },
+          new_data: { is_locked: true },
+        })
+      )
+    ).toEqual(["Khóa tài khoản: Không → Có"]);
+  });
 });
 
 describe("describeChange: nhiều Chi nhánh", () => {

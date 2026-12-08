@@ -5,7 +5,9 @@ begin;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@example.test'),
   ('00000000-0000-0000-0000-00000000000b', 'staff@example.test'),
-  ('00000000-0000-0000-0000-00000000000e', 'other@example.test');
+  ('00000000-0000-0000-0000-00000000000e', 'other@example.test'),
+  ('00000000-0000-0000-0000-0000000000f0', 'owner@example.test');
+insert into private.owners (user_id) values ('00000000-0000-0000-0000-0000000000f0');
 insert into public.branches (id) values
   ('00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000b1');
@@ -84,7 +86,16 @@ do $$ begin
   assert public.rollback_stock('00000000-0000-0000-0000-0000000000a1', '2026-11-05'::timestamptz, '00000000-0000-0000-0000-00000000000b') = 1, 'chỉ dòng của nhân viên b';
 end $$;
 
--- Xóa dữ liệu phát sinh: sai tên Chi nhánh bị chặn; đúng tên thì xóa, giữ Danh mục và thành viên, không đụng Chi nhánh B.
+-- Xóa dữ liệu phát sinh chỉ cho cấp cao (S8): Quản trị quán bị chặn.
+do $$ begin
+  begin
+    perform public.reset_branch_activity('00000000-0000-0000-0000-0000000000a1', 'Chi nhánh thử');
+    assert false, 'Quản trị quán không được xóa dữ liệu phát sinh';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- Cấp cao: sai tên Chi nhánh bị chặn; đúng tên thì xóa, giữ Danh mục, thành viên và Nhật ký, không đụng Chi nhánh B.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f0"}', true);
 do $$ begin
   begin
     perform public.reset_branch_activity('00000000-0000-0000-0000-0000000000a1', 'sai tên');
@@ -98,8 +109,9 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
-  -- Bảng nhật ký client không đọc được; kiểm bằng quyền dịch vụ: sau xóa chỉ còn đúng một dòng 'branch_reset' do Quản trị a ghi.
-  assert (select count(*) from public.audit_log where branch_id = '00000000-0000-0000-0000-0000000000a1' and table_name = 'branch_reset' and actor = '00000000-0000-0000-0000-00000000000a') = 1, 'nhật ký xóa';
+  -- Bảng nhật ký client không đọc được; kiểm bằng quyền dịch vụ: có dòng 'branch_reset' do cấp cao ghi, Nhật ký cũ còn nguyên.
+  assert (select count(*) from public.audit_log where branch_id = '00000000-0000-0000-0000-0000000000a1' and table_name = 'branch_reset' and actor = '00000000-0000-0000-0000-0000000000f0') = 1, 'nhật ký xóa';
+  assert (select count(*) from public.audit_log where branch_id = '00000000-0000-0000-0000-0000000000a1' and table_name = 'stock_rollback') > 0, 'Nhật ký quay lại sổ vẫn còn sau khi xóa';
   assert (select count(*) from public.stock_movements where branch_id = '00000000-0000-0000-0000-0000000000b1') = 1, 'Chi nhánh B không bị đụng';
 end $$;
 

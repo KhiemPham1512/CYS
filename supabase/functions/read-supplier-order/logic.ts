@@ -21,7 +21,7 @@ export function validateImages(
   if (images.length > MAX_IMAGES)
     return { ok: false, error: `Tối đa ${MAX_IMAGES} ảnh mỗi lần` };
   for (const img of images) {
-    if (!MIMES.has(img.mime))
+    if (!img || typeof img !== "object" || !MIMES.has(img.mime))
       return { ok: false, error: "Chỉ nhận ảnh PNG, JPEG hoặc WebP" };
     if (typeof img.data !== "string" || img.data.length > MAX_BASE64)
       return { ok: false, error: "Ảnh quá lớn" };

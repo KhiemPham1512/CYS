@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { supabase } from "../lib/supabase";
+import { signOutAndClear } from "../lib/localData";
 import { isOwner, listBranches, type Branch } from "../branches/api";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
@@ -62,7 +62,7 @@ export function AdminWebGate({
       onBranchesChanged={loadBranches}
       userId={userId}
       email={email}
-      onSignOut={() => supabase.auth.signOut()}
+      onSignOut={() => void signOutAndClear()}
       onOpenApp={onOpenApp}
     />
   );

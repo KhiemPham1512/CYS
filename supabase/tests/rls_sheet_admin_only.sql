@@ -20,28 +20,20 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 update public.items set sheet = '{"zh":"中"}' where id = '00000000-0000-0000-0000-0000000000a3';
 update public.item_groups set sheet = '{"label":"X"}' where id = '00000000-0000-0000-0000-0000000000a2';
 
--- Thành viên thường: không đổi được sheet, vẫn đổi được cột khác.
+-- Thành viên thường (S8: Danh mục chỉ Quản trị sửa): mọi lệnh sửa không có hiệu lực, thêm món bị chặn.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
-update public.items set unit = 'Gói' where id = '00000000-0000-0000-0000-0000000000a3';
+update public.items set unit = 'Gói', sheet = '{"zh":"乙"}' where id = '00000000-0000-0000-0000-0000000000a3';
+update public.item_groups set sheet = '{"label":"Y"}' where id = '00000000-0000-0000-0000-0000000000a2';
 do $$ begin
-  begin
-    update public.items set sheet = '{"zh":"乙"}' where id = '00000000-0000-0000-0000-0000000000a3';
-    assert false, 'người thường không sửa được sheet của món';
-  exception when insufficient_privilege then null;
-  end;
-  begin
-    update public.item_groups set sheet = '{"label":"Y"}' where id = '00000000-0000-0000-0000-0000000000a2';
-    assert false, 'người thường không sửa được sheet của Nhóm';
-  exception when insufficient_privilege then null;
-  end;
   begin
     insert into public.items (branch_id, group_id, name, unit, sheet)
       values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', 'Món B', 'Hộp', '{"zh":"丙"}');
     assert false, 'người thường không thêm món kèm sheet';
   exception when insufficient_privilege then null;
   end;
-  assert (select sheet ->> 'zh' from public.items where id = '00000000-0000-0000-0000-0000000000a3') = '中', 'sheet giữ nguyên';
-  assert (select unit from public.items where id = '00000000-0000-0000-0000-0000000000a3') = 'Gói', 'cột khác vẫn sửa được';
+  assert (select sheet ->> 'zh' from public.items where id = '00000000-0000-0000-0000-0000000000a3') = '中', 'sheet món giữ nguyên';
+  assert (select unit from public.items where id = '00000000-0000-0000-0000-0000000000a3') = 'Hộp', 'người thường không sửa được món';
+  assert (select sheet ->> 'label' from public.item_groups where id = '00000000-0000-0000-0000-0000000000a2') = 'X', 'sheet Nhóm giữ nguyên';
 end $$;
 
 rollback;

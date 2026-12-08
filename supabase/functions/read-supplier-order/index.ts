@@ -47,6 +47,10 @@ Deno.serve(async (req) => {
   } = await userClient.auth.getUser();
   if (!user) return fail(401, "Chưa đăng nhập");
 
+  // 6 ảnh × 8 MB base64 + phần thừa JSON; chặn trước khi đọc body vào bộ nhớ.
+  // shortcut: body không có Content-Length (chunked) không bị chặn ở đây; đổi sang đọc stream có đếm nếu bị lạm dụng.
+  if (Number(req.headers.get("Content-Length") ?? 0) > 50_000_000)
+    return fail(413, "Ảnh quá lớn");
   const body = (await req.json().catch(() => null)) as {
     branch_id?: string;
     images?: ImageInput[];
