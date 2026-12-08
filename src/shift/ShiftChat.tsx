@@ -264,10 +264,7 @@ function ShiftChat({
                           head={startsRun(g.rows[i - 1], r)}
                           mine={r.userId === me}
                           person={people.get(r.userId)}
-                          item={
-                            r.kind === "use" ? items.get(r.itemId) : undefined
-                          }
-                          itemName={r.kind === "use" ? itemName(r.itemId) : ""}
+                          items={items}
                           onDelete={
                             isAdmin && r.kind === "message"
                               ? () => askDelete(r)
@@ -336,23 +333,21 @@ function EventRow({
   head,
   mine,
   person,
-  item,
-  itemName,
+  items,
   onDelete,
 }: {
   e: Exclude<ChatRow, { kind: "system" }>;
   head: boolean;
   mine: boolean;
   person?: ShiftPerson;
-  item?: Tables<"items">;
-  itemName: string;
+  items: Map<string, Tables<"items">>;
   onDelete?: () => void;
 }) {
   const name = person?.name ?? "Người dùng";
   return (
     <View style={[styles.row, mine && styles.rowMine, head && styles.rowHead]}>
       {!mine &&
-        (head ? <Avatar person={person} /> : <View style={styles.avatar} />)}
+        (head ? <Avatar person={person} /> : <View style={styles.avatarGap} />)}
       <View style={[styles.col, mine && styles.colMine]}>
         {head && (
           <Text style={styles.meta} numberOfLines={1}>
@@ -374,10 +369,27 @@ function EventRow({
             <Text style={mine ? styles.bodyMine : styles.body}>{e.body}</Text>
           </Pressable>
         ) : (
-          <View style={styles.activity}>
-            <Text style={styles.activityText}>
-              Ghi dùng {itemName}: {formatStockQty(item, e.qty)}
-            </Text>
+          // Thẻ Ghi dùng: tên món trái, số lượng đậm phải, đọc lướt theo cột.
+          <View
+            style={[
+              styles.uses,
+              head && (mine ? styles.tailMine : styles.tailOther),
+            ]}
+          >
+            <Text style={styles.usesLabel}>Ghi dùng</Text>
+            {e.lines.map((l, i) => (
+              <View
+                key={l.itemId}
+                style={[styles.useLine, i > 0 && styles.useLineRule]}
+              >
+                <Text style={styles.useName}>
+                  {items.get(l.itemId)?.name ?? "Món đã xóa"}
+                </Text>
+                <Text style={styles.useQty}>
+                  {formatStockQty(items.get(l.itemId), l.qty)}
+                </Text>
+              </View>
+            ))}
           </View>
         )}
       </View>
@@ -483,13 +495,14 @@ const styles = themedStyles((c: Palette) => ({
     marginVertical: 6,
     paddingHorizontal: 24,
   },
-  row: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   rowMine: { justifyContent: "flex-end" },
   rowHead: { marginTop: 8 },
   col: { flexShrink: 1, maxWidth: "80%", alignItems: "flex-start", gap: 2 },
   colMine: { alignItems: "flex-end" },
   meta: { fontSize: 12, fontWeight: "600", color: c.muted, marginBottom: 2 },
-  avatar: { width: 32, height: 32, borderRadius: 16 },
+  avatar: { width: 32, height: 32, borderRadius: 16, marginTop: 18 }, // ngang thẻ đầu, ngay dưới tên
+  avatarGap: { width: 32 },
   avatarEmpty: {
     backgroundColor: c.accent,
     alignItems: "center",
@@ -507,13 +520,32 @@ const styles = themedStyles((c: Palette) => ({
   tailMine: { borderTopRightRadius: 4 },
   body: { fontSize: 16, color: c.ink, lineHeight: 22 },
   bodyMine: { fontSize: 16, color: c.onAccent, lineHeight: 22 },
-  activity: {
-    backgroundColor: c.accentSoft,
-    borderRadius: 8,
-    paddingHorizontal: 10,
+  uses: {
+    minWidth: 240,
+    maxWidth: "100%",
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
+  usesLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: c.accentDeep,
+    marginBottom: 2,
+  },
+  useLine: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 12,
     paddingVertical: 6,
   },
-  activityText: { fontSize: 14, color: c.accentDeep },
+  useLineRule: { borderTopWidth: 1, borderTopColor: c.line },
+  useName: { flex: 1, fontSize: 15, color: c.ink },
+  useQty: { fontSize: 15, fontWeight: "700", color: c.ink },
   composer: {
     paddingHorizontal: 12,
     paddingTop: 10,

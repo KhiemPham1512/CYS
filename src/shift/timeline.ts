@@ -1,5 +1,6 @@
 import type { Tables } from "../lib/database.types";
 import { localDate, VN_OFFSET_MS } from "../stock/ledger";
+import { round4 } from "../stock/qty";
 
 // Bàn giao ca: dòng thời gian của Chi nhánh gộp từ bảng sẵn có (không lưu sự kiện riêng).
 export type ShiftEvent =
@@ -116,25 +117,56 @@ export function dayLabel(day: string, today: string): string {
 const RUN_GAP_MS = 10 * 60 * 1000;
 const SYSTEM_GAP_MS = 5 * 60 * 1000;
 
-// Dòng hiển thị trong khung: việc của người, hoặc một nhãn Hệ thống gộp nhiều đơn vị tự Hết.
+// Dòng hiển thị trong khung: tin nhắn, thẻ Ghi dùng gộp, hoặc nhãn Hệ thống gộp nhiều đơn vị tự Hết.
 export type SystemRun = {
   kind: "system";
   id: string;
   at: string;
   itemIds: string[];
 };
-export type ChatRow = Exclude<ShiftEvent, { kind: "replaced" }> | SystemRun;
+export type UseBatch = {
+  kind: "uses";
+  id: string;
+  at: string; // việc đầu (giờ hiện trên thẻ)
+  lastAt: string; // việc cuối (để nối thẻ/nhóm sau)
+  userId: string;
+  lines: { itemId: string; qty: number }[];
+};
+export type ChatRow =
+  Extract<ShiftEvent, { kind: "message" }> | SystemRun | UseBatch;
 
-// Kiểm kho có thể khui mới hàng chục món cùng lúc: gộp dòng Hệ thống liền nhau trong 5 phút (tính từ dòng đầu).
+const endOf = (r: ChatRow | ShiftEvent) =>
+  r.kind === "uses" ? r.lastAt : r.at;
+const gap = (prev: ChatRow | ShiftEvent, at: string) =>
+  Date.parse(at) - Date.parse(endOf(prev));
+
+// Gộp để dễ đọc: Ghi dùng liền nhau của một người (cách ≤ 10 phút) thành một thẻ, cùng món cộng dồn;
+// Kiểm kho có thể khui mới hàng chục món cùng lúc nên dòng Hệ thống liền nhau trong 5 phút (từ dòng đầu) thành một nhãn.
 export function chatRows(events: ShiftEvent[]): ChatRow[] {
   const rows: ChatRow[] = [];
   for (const e of events) {
-    if (e.kind !== "replaced") {
-      rows.push(e);
-      continue;
-    }
     const last = rows[rows.length - 1];
-    if (
+    if (e.kind === "message") rows.push(e);
+    else if (e.kind === "use") {
+      if (
+        last?.kind === "uses" &&
+        last.userId === e.userId &&
+        gap(last, e.at) <= RUN_GAP_MS
+      ) {
+        const line = last.lines.find((l) => l.itemId === e.itemId);
+        if (line) line.qty = round4(line.qty + e.qty);
+        else last.lines.push({ itemId: e.itemId, qty: e.qty });
+        last.lastAt = e.at;
+      } else
+        rows.push({
+          kind: "uses",
+          id: e.id,
+          at: e.at,
+          lastAt: e.at,
+          userId: e.userId,
+          lines: [{ itemId: e.itemId, qty: e.qty }],
+        });
+    } else if (
       last?.kind === "system" &&
       Date.parse(e.at) - Date.parse(last.at) <= SYSTEM_GAP_MS
     )
@@ -155,22 +187,19 @@ export function startsRun(
     prev.kind === "replaced" ||
     prev.kind === "system" ||
     prev.userId !== e.userId ||
-    Date.parse(e.at) - Date.parse(prev.at) > RUN_GAP_MS
+    gap(prev, e.at) > RUN_GAP_MS
   );
 }
 
-// Chữ của nhãn Hệ thống: "Sữa: đơn vị cũ tự Hết…" hoặc khi gộp nhiều "5 đơn vị cũ tự Hết…: Sữa, Kem ×3".
+// Chữ ngắn của nhãn Hệ thống: "Tự Hết vì khui mới: Sữa, Kem ×3" (món lặp ghi ×n).
 export function systemText(
   itemIds: string[],
   itemName: (id: string) => string
 ): string {
-  const reason = "tự Hết vì đã khui đơn vị mới";
-  if (itemIds.length === 1)
-    return `${itemName(itemIds[0])}: đơn vị cũ ${reason}`;
   const counts = new Map<string, number>();
   for (const id of itemIds) counts.set(id, (counts.get(id) ?? 0) + 1);
   const list = [...counts]
     .map(([id, n]) => (n > 1 ? `${itemName(id)} ×${n}` : itemName(id)))
     .join(", ");
-  return `${itemIds.length} đơn vị cũ ${reason}: ${list}`;
+  return `Tự Hết vì khui mới: ${list}`;
 }
