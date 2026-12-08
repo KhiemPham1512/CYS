@@ -1,42 +1,67 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { debounce } from "../lib/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { TextInput } from "../ui/TextInput";
+import { Animated, Pressable, ScrollView, View } from "react-native";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
 import { Loading } from "../ui/Loading";
+import { useReduceMotion } from "../ui/motion";
 import { loadCatalog } from "../catalog/api";
-import type { Tables } from "../lib/database.types";
+import type { ShelfLifeUnit, Tables } from "../lib/database.types";
 import { loadMovements, subscribeMovements } from "./api";
-import { formatDate } from "./date";
-import { expiryAlerts, inUseExpiry, lotExpiry } from "./expiry";
+import {
+  daysLabel,
+  expiryTabs,
+  expiryTone,
+  inUseExpiry,
+  lotExpiry,
+  rangeText,
+  lotExpiryUnit,
+} from "./expiry";
 import { endInUse, loadInUse, subscribeInUse, type InUseRow } from "./inUseApi";
 import { localDate, stockByItem, totalQty } from "./ledger";
 import { formatStockQty, round4 } from "./qty";
 
 type Props = { branchId: string };
 
-const THRESHOLD_KEY = "cys.expiry-threshold";
-const DEFAULT_THRESHOLD = 3;
-
-type LotRow = {
+type Row = {
   key: string;
-  expiry: string;
   item: Tables<"items">;
-  qty: number;
+  from: string; // ngày khui, hoặc NSX/ngày vào kho của Lô
+  until: string | null;
+  unit: ShelfLifeUnit;
+  inUseId?: string; // dòng Đang dùng thì có nút "Hết"
+  label: "Khui" | "NSX" | "Vào kho";
+  qty?: string; // số lượng của Lô
 };
 
-// Hạn dùng: Lô quá hạn, Lô sắp hết hạn (ngưỡng chỉnh được), và Đang dùng (món đã khui, hạn sau khui dài).
+type Tab = "expired" | "soon" | "inUse";
+const TABS: { key: Tab; label: string; empty: string }[] = [
+  { key: "expired", label: "Hết hạn", empty: "Không có món nào hết hạn." },
+  {
+    key: "soon",
+    label: "Gần hết",
+    empty: "Không có món nào sắp hết hạn.",
+  },
+  {
+    key: "inUse",
+    label: "Đang dùng",
+    empty:
+      "Chưa có món nào đang dùng. Ghi dùng món có hạn sau khui để theo dõi ở đây.",
+  },
+];
+
+// Hạn dùng: 3 tab Hết hạn · Gần hết · Đang dùng. Mỗi dòng một món: ngày bắt đầu → ngày hết, số ngày còn lại.
 export function ExpiryScreen({ branchId }: Props) {
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [movements, setMovements] = useState<Tables<"stock_movements">[]>([]);
   const [inUse, setInUse] = useState<InUseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [thresholdText, setThresholdText] = useState(String(DEFAULT_THRESHOLD));
   const [message, setMessage] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Tab | null>(null);
+  const reduceMotion = useReduceMotion();
+  const fade = useRef(new Animated.Value(1)).current;
 
   // Chỉ nhận kết quả của lần tải mới nhất; lần tải cũ về sau bị bỏ.
   const latestRequest = useRef(0);
@@ -63,11 +88,6 @@ export function ExpiryScreen({ branchId }: Props) {
   useEffect(() => {
     setLoading(true);
     void fetchData();
-    AsyncStorage.getItem(THRESHOLD_KEY)
-      .then((raw) => {
-        if (raw && /^\d+$/.test(raw)) setThresholdText(raw);
-      })
-      .catch(() => undefined);
     const reload = debounce(() => void fetchData());
     const unsubMov = subscribeMovements(branchId, reload);
     const unsubUse = subscribeInUse(branchId, reload);
@@ -79,52 +99,59 @@ export function ExpiryScreen({ branchId }: Props) {
   }, [branchId, fetchData]);
 
   const today = localDate(new Date().toISOString());
-  const threshold = /^\d+$/.test(thresholdText)
-    ? Number(thresholdText)
-    : DEFAULT_THRESHOLD; // ô trống/sai: dùng mặc định thay vì 0
-  const itemsById = useMemo(
-    () => new Map(items.map((i) => [i.id, i])),
-    [items]
-  );
   const lotsByItem = useMemo(() => stockByItem(movements), [movements]);
 
-  // Đang dùng của món có trong danh mục; xếp theo ngày khui, dòng mới nhất của mỗi món.
-  const shownInUse = useMemo(
-    () =>
-      inUse.flatMap((row) => {
-        const item = itemsById.get(row.item_id);
-        return item ? [{ row, item }] : [];
-      }),
-    [inUse, itemsById]
-  );
-  const newestByItem = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const { row } of shownInUse) m.set(row.item_id, row.id); // đã xếp theo opened_on tăng dần
-    return m;
-  }, [shownInUse]);
-
-  const alerts = useMemo(() => {
-    const rows: LotRow[] = [];
+  const tabs = useMemo(() => {
+    const itemsById = new Map(items.map((i) => [i.id, i]));
+    const lots: Row[] = [];
     for (const item of items) {
       if (item.is_hidden) continue;
       for (const lot of lotsByItem.get(item.id) ?? []) {
-        const expiry = lotExpiry(lot, item);
-        if (expiry)
-          rows.push({
-            key: `${item.id}|${lot.mfgDate ?? lot.enteredOn}`,
-            expiry,
-            item,
-            qty: lot.qty,
-          });
+        const until = lotExpiry(lot, item);
+        const from = lot.mfgDate ?? lot.enteredOn;
+        if (!until || !from) continue;
+        lots.push({
+          key: `${item.id}|${from}`,
+          item,
+          from,
+          until,
+          unit: lotExpiryUnit(lot, item),
+          label: lot.mfgDate ? "NSX" : "Vào kho",
+          qty: formatStockQty(item, lot.qty),
+        });
       }
     }
-    return expiryAlerts(rows, today, threshold);
-  }, [items, lotsByItem, today, threshold]);
+    const open: Row[] = inUse.flatMap((u) => {
+      const item = itemsById.get(u.item_id);
+      return item
+        ? [
+            {
+              key: u.id,
+              item,
+              from: u.opened_on,
+              until: inUseExpiry(u.opened_on, item),
+              unit: item.shelf_life_after_open_unit,
+              inUseId: u.id,
+              label: "Khui",
+            },
+          ]
+        : [];
+    });
+    return expiryTabs(lots, open, today);
+  }, [items, lotsByItem, inUse, today]);
 
-  const changeThreshold = (text: string) => {
-    setThresholdText(text);
-    if (/^\d+$/.test(text))
-      AsyncStorage.setItem(THRESHOLD_KEY, text).catch(() => undefined);
+  const tab: Tab =
+    picked ?? TABS.find((t) => tabs[t.key].length > 0)?.key ?? "expired";
+
+  const pick = (next: Tab) => {
+    if (next === tab) return;
+    setPicked(next);
+    fade.setValue(0);
+    Animated.timing(fade, {
+      toValue: 1,
+      duration: reduceMotion ? 120 : 200,
+      useNativeDriver: true,
+    }).start();
   };
 
   const end = async (id: string) => {
@@ -137,125 +164,170 @@ export function ExpiryScreen({ branchId }: Props) {
   if (error)
     return (
       <View style={styles.center}>
-        <Text style={styles.red}>Không tải được dữ liệu.</Text>
+        <Text style={styles.errorText}>Không tải được dữ liệu.</Text>
         <Pressable style={styles.button} onPress={() => void fetchData()}>
           <Text style={styles.buttonText}>Thử lại</Text>
         </Pressable>
       </View>
     );
 
-  const lotLine = (r: LotRow) =>
-    `${r.item.name} — ${formatStockQty(r.item, r.qty)} — hạn ${formatDate(r.expiry)}`;
+  const rows = tabs[tab];
+  const current = TABS.find((t) => t.key === tab);
 
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
-      <Text style={styles.heading}>Lô quá hạn ({alerts.expired.length})</Text>
-      {alerts.expired.length === 0 ? (
-        <Text style={styles.meta}>Không có.</Text>
-      ) : (
-        alerts.expired.map((r) => (
-          <Text key={r.key} style={[styles.row, styles.red]}>
-            {lotLine(r)}
-          </Text>
-        ))
-      )}
-
-      <View style={styles.thresholdRow}>
-        <Text style={styles.heading}>
-          Sắp hết hạn ({alerts.soon.length}) — trong
-        </Text>
-        <TextInput
-          style={styles.thresholdInput}
-          keyboardType="number-pad"
-          value={thresholdText}
-          onChangeText={changeThreshold}
-        />
-        <Text style={styles.heading}>ngày</Text>
-      </View>
-      {alerts.soon.length === 0 ? (
-        <Text style={styles.meta}>Không có.</Text>
-      ) : (
-        alerts.soon.map((r) => (
-          <Text key={r.key} style={[styles.row, styles.amber]}>
-            {lotLine(r)}
-          </Text>
-        ))
-      )}
-
-      <Text style={styles.heading}>Đang dùng ({shownInUse.length})</Text>
-      {message ? <Text style={styles.red}>{message}</Text> : null}
-      {shownInUse.length === 0 ? (
-        <Text style={styles.meta}>Chưa có món nào đang dùng.</Text>
-      ) : (
-        shownInUse.map(({ row: u, item }) => {
-          const until = inUseExpiry(u.opened_on, item);
-          const overdue = until !== null && until < today;
-          // Món ghi theo %: phần lẻ của tồn kho là phần còn lại của đơn vị đang dùng.
-          const stock = totalQty(lotsByItem.get(item.id) ?? []);
-          const rest = round4(stock - Math.floor(stock));
-          // Khui sẵn nhiều chai: chỉ hiện phần còn lại ở dòng khui mới nhất của món.
-          const isNewest = newestByItem.get(item.id) === u.id;
+    <View style={styles.screen}>
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map((t) => {
+          const on = t.key === tab;
           return (
-            <View key={u.id} style={styles.useRow}>
-              <View style={styles.useText}>
-                <Text style={[styles.row, overdue && styles.red]}>
-                  {item.name} — khui {formatDate(u.opened_on)}
-                  {until ? `, dùng được đến ${formatDate(until)}` : ""}
-                  {overdue ? " (quá hạn)" : ""}
-                </Text>
-                {item.record_by_percent && rest > 0 && isNewest ? (
-                  <Text style={styles.meta}>
-                    Còn lại: {Math.round(rest * 100)}%
-                  </Text>
-                ) : null}
-              </View>
-              <Pressable
-                style={styles.endButton}
-                onPress={() => void end(u.id)}
-                accessibilityRole="button"
+            <Pressable
+              key={t.key}
+              style={[styles.tab, on && styles.tabOn]}
+              onPress={() => pick(t.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+            >
+              <Text
+                style={[styles.tabText, on && styles.tabTextOn]}
+                numberOfLines={1}
               >
-                <Text style={styles.endText}>Hết</Text>
-              </Pressable>
-            </View>
+                {t.label} {tabs[t.key].length}
+              </Text>
+            </Pressable>
           );
-        })
-      )}
-    </ScrollView>
+        })}
+      </View>
+      {message ? <Text style={styles.errorText}>{message}</Text> : null}
+      <Animated.View
+        style={[
+          styles.fill,
+          {
+            opacity: fade,
+            transform: reduceMotion
+              ? []
+              : [
+                  {
+                    translateY: fade.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [8, 0],
+                    }),
+                  },
+                ],
+          },
+        ]}
+      >
+        <ScrollView contentContainerStyle={styles.list}>
+          {rows.length === 0 ? (
+            <Text style={styles.empty}>{current?.empty}</Text>
+          ) : (
+            rows.map((r) => {
+              const tone = expiryTone(r.until, r.unit, today);
+              // Món ghi theo %: phần lẻ của tồn kho là phần còn lại của đơn vị đang dùng.
+              const stock = totalQty(lotsByItem.get(r.item.id) ?? []);
+              const rest = round4(stock - Math.floor(stock));
+              return (
+                <View key={r.key} style={styles.row}>
+                  <View style={styles.rowText}>
+                    <Text style={styles.name} numberOfLines={2}>
+                      {r.item.name}
+                    </Text>
+                    <Text style={styles.meta}>
+                      {r.label} {r.until ? rangeText(r.from, r.until) : r.from}
+                      {r.qty ? ` · ${r.qty}` : ""}
+                      {r.inUseId && r.item.record_by_percent && rest > 0
+                        ? ` · còn ${Math.round(rest * 100)}%`
+                        : ""}
+                    </Text>
+                  </View>
+                  {r.until ? (
+                    <Text
+                      style={[
+                        styles.chip,
+                        tone === "red" && styles.chipRed,
+                        tone === "amber" && styles.chipAmber,
+                      ]}
+                    >
+                      {daysLabel(r.until, today)}
+                    </Text>
+                  ) : null}
+                  {r.inUseId ? (
+                    <Pressable
+                      style={styles.endButton}
+                      onPress={() => void end(r.inUseId!)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Hết ${r.item.name}`}
+                    >
+                      <Text style={styles.endText}>Hết</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = themedStyles((c: Palette) => ({
+  screen: { flex: 1 },
+  fill: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  pad: { padding: 16, gap: 8 },
-  heading: { fontSize: 16, fontWeight: "700", color: c.ink, marginTop: 8 },
-  meta: { fontSize: 13, color: c.muted },
-  row: { fontSize: 15, color: c.ink },
-  red: { color: c.red, fontWeight: "600" },
-  amber: { color: c.amber },
-  thresholdRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  thresholdInput: {
+  tabs: { flexDirection: "row", gap: 8, padding: 16, paddingBottom: 8 },
+  tab: {
+    flex: 1,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    minWidth: 48,
-    fontSize: 16,
-    textAlign: "center",
     backgroundColor: c.surface,
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  useRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  useText: { flex: 1 },
+  tabOn: { backgroundColor: c.accentDeep, borderColor: c.accentDeep },
+  tabText: { fontSize: 14, fontWeight: "600", color: c.ink },
+  tabTextOn: { color: c.onAccent },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  empty: { fontSize: 15, color: c.muted, paddingVertical: 16 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: c.line,
+  },
+  rowText: { flex: 1, gap: 2 },
+  name: { fontSize: 16, fontWeight: "600", color: c.ink },
+  meta: { fontSize: 14, color: c.muted },
+  chip: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: c.muted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    overflow: "hidden",
+  },
+  chipRed: { color: c.red, backgroundColor: c.redSoft },
+  chipAmber: { color: c.amber, backgroundColor: c.amberSoft },
   endButton: {
     borderWidth: 1,
     borderColor: c.accentDeep,
     borderRadius: 8,
-    paddingVertical: 8,
     paddingHorizontal: 14,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: "center",
   },
   endText: { color: c.accentDeep, fontWeight: "600", fontSize: 15 },
+  errorText: {
+    color: c.red,
+    fontWeight: "600",
+    paddingHorizontal: 16,
+    fontSize: 15,
+  },
   button: {
     backgroundColor: c.accentDeep,
     borderRadius: 8,

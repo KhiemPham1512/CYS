@@ -6,7 +6,11 @@ import {
   expiredLots,
   formatDayMonth,
   formatMfg,
-  expiryAlerts,
+  expiryTabs,
+  daysLabel,
+  expiryTone,
+  lotExpiryUnit,
+  rangeText,
   inUseExpiry,
   lotExpiry,
   tracksInUse,
@@ -84,24 +88,96 @@ describe("lotExpiry", () => {
   });
 });
 
-describe("expiryAlerts", () => {
-  const e = (id: string, expiry: string) => ({ id, expiry });
-  const rows = [
-    e("hết hôm qua", "2026-11-17"),
-    e("hôm nay", "2026-11-18"),
-    e("còn 3 ngày", "2026-11-21"),
-    e("còn 4 ngày", "2026-11-22"),
+describe("expiryTabs: Hết hạn · Gần hết · Đang dùng", () => {
+  const r = (
+    id: string,
+    until: string | null,
+    unit: "day" | "month" = "day"
+  ) => ({ id, until, unit });
+  const today = "2026-11-18";
+  const lots = [
+    r("lô còn 4 ngày", "2026-11-22"),
+    r("lô hết hôm qua", "2026-11-17"),
+    r("lô hạn tháng còn 7 ngày", "2026-11-25", "month"),
+    r("lô hạn tháng còn 8 ngày", "2026-11-26", "month"),
   ];
-  it("quá hạn là hạn < hôm nay; sắp hết là 0..ngưỡng ngày, xếp theo hạn", () => {
-    const r = expiryAlerts(rows, "2026-11-18", 3);
-    expect(r.expired.map((x) => x.id)).toEqual(["hết hôm qua"]);
-    expect(r.soon.map((x) => x.id)).toEqual(["hôm nay", "còn 3 ngày"]);
+  const inUse = [
+    r("khui còn 3 ngày", "2026-11-21"),
+    r("khui hết hôm nay", "2026-11-18"),
+    r("khui còn xa", "2026-12-30"),
+    r("khui không rõ hạn", null),
+    r("khui quá 2 ngày", "2026-11-16"),
+  ];
+  const t = expiryTabs(lots, inUse, today);
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+
+  it("Hết hạn gồm Lô và Đang dùng có hạn trước hôm nay, hạn gần nhất trước", () => {
+    expect(ids(t.expired)).toEqual(["khui quá 2 ngày", "lô hết hôm qua"]);
   });
-  it("ngưỡng chỉnh được", () => {
-    expect(expiryAlerts(rows, "2026-11-18", 4).soon).toHaveLength(3);
-    expect(expiryAlerts(rows, "2026-11-18", 0).soon.map((x) => x.id)).toEqual([
-      "hôm nay",
+  it("Gần hết: còn 0..3 ngày, món hạn tháng còn 0..7 ngày", () => {
+    expect(ids(t.soon)).toEqual([
+      "khui hết hôm nay",
+      "khui còn 3 ngày",
+      "lô hạn tháng còn 7 ngày",
     ]);
+  });
+  it("Đang dùng: mọi dòng đang mở, không rõ hạn xếp cuối", () => {
+    expect(ids(t.inUse)).toEqual([
+      "khui quá 2 ngày",
+      "khui hết hôm nay",
+      "khui còn 3 ngày",
+      "khui còn xa",
+      "khui không rõ hạn",
+    ]);
+  });
+});
+
+describe("expiryTone: màu nhãn ngày", () => {
+  it("quá hạn đỏ, trong mốc Gần hết vàng, còn xa không màu", () => {
+    expect(expiryTone("2026-11-17", "day", "2026-11-18")).toBe("red");
+    expect(expiryTone("2026-11-21", "day", "2026-11-18")).toBe("amber");
+    expect(expiryTone("2026-11-22", "day", "2026-11-18")).toBe(null);
+    expect(expiryTone("2026-11-25", "month", "2026-11-18")).toBe("amber");
+    expect(expiryTone(null, "day", "2026-11-18")).toBe(null);
+  });
+});
+
+describe("lotExpiryUnit: đơn vị của quy tắc cho ra hạn Lô", () => {
+  const monthly = item({ shelf_life: 6, shelf_life_unit: "month" });
+  it("hạn theo NSX + tháng thì tháng", () => {
+    expect(lotExpiryUnit({ qty: 1, mfgDate: "2026-10-15" }, monthly)).toBe(
+      "month"
+    );
+  });
+  it("hạn từ ngày nhập về sớm hơn, hoặc Lô không có NSX, thì ngày", () => {
+    const both = { ...monthly, shelf_life_from_receipt_days: 10 };
+    expect(
+      lotExpiryUnit(
+        { qty: 1, mfgDate: "2026-10-15", enteredOn: "2026-11-01" },
+        both
+      )
+    ).toBe("day");
+    expect(
+      lotExpiryUnit({ qty: 1, mfgDate: null, enteredOn: "2026-11-01" }, both)
+    ).toBe("day");
+  });
+});
+
+describe("daysLabel", () => {
+  it("quá hạn, hôm nay, còn n ngày", () => {
+    expect(daysLabel("2026-11-16", "2026-11-18")).toBe("Quá 2 ngày");
+    expect(daysLabel("2026-11-18", "2026-11-18")).toBe("Hết hôm nay");
+    expect(daysLabel("2026-11-21", "2026-11-18")).toBe("Còn 3 ngày");
+  });
+  it("đúng qua tháng và năm", () => {
+    expect(daysLabel("2027-01-02", "2026-12-30")).toBe("Còn 3 ngày");
+  });
+});
+
+describe("rangeText", () => {
+  it("dd/mm → dd/mm, thêm năm cho ngày hết khi sang năm khác", () => {
+    expect(rangeText("2026-12-01", "2026-12-05")).toBe("01/12 → 05/12");
+    expect(rangeText("2026-10-28", "2027-04-28")).toBe("28/10 → 28/04/2027");
   });
 });
 

@@ -23,7 +23,7 @@ insert into public.in_use (branch_id, item_id)
          ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3');
 
 do $$ begin
-  assert (select count(*) from public.in_use where ended_at is null) = 2, 'khui 2 chai trước được';
+  assert (select count(*) from public.in_use where ended_at is null) = 1, 'mỗi món một dòng đang dùng (20261208110000)';
   assert (select opened_on from public.in_use limit 1) = (now() at time zone 'Asia/Ho_Chi_Minh')::date, 'ngày khui do máy chủ đặt';
 
   -- Không tự đặt ngày khui.
@@ -34,12 +34,13 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 
-  -- "Hết" một dòng; không bỏ "Hết", không xóa.
-  update public.in_use set ended_at = now()
-    where id = (select id from public.in_use order by created_at limit 1);
-  assert (select count(*) from public.in_use where ended_at is null) = 1, 'còn 1 chai đang dùng';
+  -- "Hết"; không bỏ "Hết", không xóa.
+  update public.in_use set ended_at = now() where ended_at is null;
+  assert (select count(*) from public.in_use where ended_at is null) = 0, 'đã Hết';
   update public.in_use set ended_at = null where ended_at is not null;
-  assert (select count(*) from public.in_use where ended_at is null) = 1, 'không mở lại dòng đã hết';
+  assert (select count(*) from public.in_use where ended_at is null) = 0, 'không mở lại dòng đã hết';
+  insert into public.in_use (branch_id, item_id)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3');
   begin
     delete from public.in_use;
     assert false, 'không xóa';

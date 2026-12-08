@@ -60,20 +60,68 @@ export function lotExpiry(lot: Lot, item: ExpiryItem): string | null {
   return candidates.sort()[0] ?? null;
 }
 
-// Quá hạn: hạn trước hôm nay. Sắp hết: còn 0..threshold ngày. Cả hai xếp theo hạn gần nhất trước.
-export function expiryAlerts<T extends { expiry: string }>(
-  rows: T[],
-  today: string,
-  threshold: number
-): { expired: T[]; soon: T[] } {
-  const limit = addDuration(today, threshold, "day");
-  const byExpiry = (a: T, b: T) => a.expiry.localeCompare(b.expiry);
+export const daysLeft = (until: string, today: string) =>
+  Math.round((toUtc(until) - toUtc(today)) / DAY_MS);
+
+// Gần hết: còn ≤ 3 ngày; món hạn tính theo tháng thì ≤ 7 ngày (user chốt 08/12/2026).
+const soonWithin = (unit: ShelfLifeUnit) => (unit === "month" ? 7 : 3);
+
+// Đỏ: quá hạn. Vàng: trong mốc Gần hết. null: còn xa hoặc không rõ hạn.
+export function expiryTone(
+  until: string | null,
+  unit: ShelfLifeUnit,
+  today: string
+): "red" | "amber" | null {
+  if (until === null) return null;
+  const d = daysLeft(until, today);
+  if (d < 0) return "red";
+  return d <= soonWithin(unit) ? "amber" : null;
+}
+
+// Đơn vị của quy tắc cho ra hạn Lô, để chọn mốc Gần hết: NSX + Thời hạn sử dụng theo tháng thì "month";
+// hạn từ ngày nhập (luôn theo ngày) về sớm hơn, hoặc Lô không có NSX, thì "day".
+export function lotExpiryUnit(lot: Lot, item: ExpiryItem): ShelfLifeUnit {
+  const mfgExpiry =
+    lot.mfgDate && item.shelf_life
+      ? lastDay(lot.mfgDate, item.shelf_life, item.shelf_life_unit)
+      : null;
+  return mfgExpiry !== null && mfgExpiry === lotExpiry(lot, item)
+    ? item.shelf_life_unit
+    : "day";
+}
+
+type Dated = { until: string | null; unit: ShelfLifeUnit };
+
+// Ba tab của Hạn dùng. Hết hạn và Gần hết gồm cả Lô (theo NSX/ngày vào kho) lẫn Đang dùng; tab Đang dùng là mọi
+// dòng đang mở. Xếp theo hạn gần nhất trước, dòng không rõ hạn xếp cuối.
+export function expiryTabs<T extends Dated>(
+  lots: T[],
+  inUse: T[],
+  today: string
+): { expired: T[]; soon: T[]; inUse: T[] } {
+  const byUntil = (a: T, b: T) =>
+    (a.until ?? "9999").localeCompare(b.until ?? "9999");
+  const all = [...lots, ...inUse].sort(byUntil);
   return {
-    expired: rows.filter((r) => r.expiry < today).sort(byExpiry),
-    soon: rows
-      .filter((r) => r.expiry >= today && r.expiry <= limit)
-      .sort(byExpiry),
+    expired: all.filter((r) => expiryTone(r.until, r.unit, today) === "red"),
+    soon: all.filter((r) => expiryTone(r.until, r.unit, today) === "amber"),
+    inUse: [...inUse].sort(byUntil),
   };
+}
+
+export function daysLabel(until: string, today: string): string {
+  const d = daysLeft(until, today);
+  if (d < 0) return `Quá ${-d} ngày`;
+  return d === 0 ? "Hết hôm nay" : `Còn ${d} ngày`;
+}
+
+// "01/12 → 05/12"; ngày hết sang năm khác thì kèm năm.
+export function rangeText(from: string, until: string): string {
+  const end =
+    until.slice(0, 4) === from.slice(0, 4)
+      ? formatDayMonth(until)
+      : `${formatDayMonth(until)}/${until.slice(0, 4)}`;
+  return `${formatDayMonth(from)} → ${end}`;
 }
 
 // "28/10" (bỏ năm).
