@@ -106,7 +106,7 @@ Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ng�
 _Tránh_: xóa Ghi dùng, hoàn tác
 
 **Bàn giao ca**:
-Dòng thời gian chung của một Chi nhánh để ca sau biết ca trước đã làm gì: các Ghi dùng (đã Hủy thì không hiện), các đơn vị Đang dùng tự Hết vì khui đơn vị mới (người làm là "Hệ thống") và các Tin nhắn bàn giao, xếp theo giờ, chia theo ngày. Mặc định xem 3 ngày gần nhất. Mỗi Người dùng có số việc chưa đọc: việc của người khác hoặc Hệ thống từ lần cuối mình mở xem.
+Dòng thời gian chung của một Chi nhánh để ca sau biết ca trước đã làm gì: các Ghi dùng (đã Hủy thì không hiện), các đơn vị Đang dùng tự Hết vì khui đơn vị mới (người làm là "Hệ thống") và các Tin nhắn bàn giao, xếp theo giờ, chia theo ngày. Mặc định xem 3 ngày gần nhất, xem thêm từng 3 ngày. Mỗi Người dùng có số việc chưa đọc: việc của người khác hoặc Hệ thống từ lần cuối mình mở xem. Mỗi Chi nhánh một Bàn giao ca riêng: Nhân viên và Quản trị quán chỉ thấy của quán mình, Quản trị cấp cao xem được mọi quán. Mở từ nút trên đầu màn Ghi dùng.
 _Tránh_: nhật ký ca, chat nhóm
 
 **Tin nhắn bàn giao**:

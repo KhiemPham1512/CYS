@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTimeline,
+  chatRows,
   countUnread,
+  dayLabel,
   groupByDay,
+  startsRun,
+  systemText,
   windowStart,
   type ShiftEvent,
 } from "./timeline";
@@ -182,5 +186,170 @@ describe("countUnread", () => {
   });
   it("chưa có mốc đã xem thì mọi việc của người khác là chưa đọc", () => {
     expect(countUnread(events, null, A)).toBe(3);
+  });
+});
+
+describe("dayLabel", () => {
+  it("hôm nay, hôm qua, còn lại ngày/tháng", () => {
+    expect(dayLabel("2026-12-08", "2026-12-08")).toBe("Hôm nay");
+    expect(dayLabel("2026-12-07", "2026-12-08")).toBe("Hôm qua");
+    expect(dayLabel("2026-11-30", "2026-12-01")).toBe("Hôm qua");
+    expect(dayLabel("2026-12-05", "2026-12-08")).toBe("05/12");
+    expect(dayLabel("2025-12-31", "2026-12-08")).toBe("31/12/2025");
+  });
+});
+
+describe("startsRun", () => {
+  const msg = (id: string, userId: string, at: string): ShiftEvent => ({
+    kind: "message",
+    id,
+    at,
+    userId,
+    body: "x",
+  });
+  const sys: ShiftEvent = {
+    kind: "replaced",
+    id: "s",
+    at: "2026-12-08T03:01:00Z",
+    itemId: "x",
+  };
+
+  it("hiện tên/ảnh ở việc đầu, khi đổi người, sau nhãn Hệ thống hoặc cách hơn 10 phút", () => {
+    const a1 = msg("1", A, "2026-12-08T03:00:00Z");
+    expect(startsRun(undefined, a1)).toBe(true);
+    expect(startsRun(a1, msg("2", A, "2026-12-08T03:10:00Z"))).toBe(false);
+    expect(startsRun(a1, msg("3", A, "2026-12-08T03:10:01Z"))).toBe(true);
+    expect(startsRun(a1, msg("4", B, "2026-12-08T03:01:00Z"))).toBe(true);
+    expect(startsRun(sys, msg("5", A, "2026-12-08T03:02:00Z"))).toBe(true);
+  });
+  it("nhãn Hệ thống không có tên/ảnh", () => {
+    expect(startsRun(undefined, sys)).toBe(false);
+  });
+});
+
+describe("chatRows", () => {
+  const rep = (id: string, at: string, itemId = "x"): ShiftEvent => ({
+    kind: "replaced",
+    id,
+    at,
+    itemId,
+  });
+  const msg: ShiftEvent = {
+    kind: "message",
+    id: "m",
+    at: "2026-12-08T03:03:00Z",
+    userId: A,
+    body: "x",
+  };
+
+  it("gộp các dòng Hệ thống liền nhau trong 5 phút thành một nhãn", () => {
+    const rows = chatRows([
+      rep("r1", "2026-12-08T03:00:00Z", "i1"),
+      rep("r2", "2026-12-08T03:00:00Z", "i2"),
+      rep("r3", "2026-12-08T03:05:00Z", "i1"),
+      rep("r4", "2026-12-08T03:05:01Z", "i3"),
+    ]);
+    expect(rows).toEqual([
+      {
+        kind: "system",
+        id: "r1",
+        at: "2026-12-08T03:00:00Z",
+        itemIds: ["i1", "i2", "i1"],
+      },
+      {
+        kind: "system",
+        id: "r4",
+        at: "2026-12-08T03:05:01Z",
+        itemIds: ["i3"],
+      },
+    ]);
+  });
+  it("việc của người xen giữa thì tách nhãn Hệ thống", () => {
+    const rows = chatRows([
+      rep("r1", "2026-12-08T03:00:00Z"),
+      msg,
+      rep("r2", "2026-12-08T03:04:00Z"),
+    ]);
+    expect(rows.map((r) => r.id)).toEqual(["r1", "m", "r2"]);
+  });
+  it("nhãn Hệ thống không có tên/ảnh; việc sau nó hiện lại tên/ảnh", () => {
+    const [sys] = chatRows([rep("r1", "2026-12-08T03:00:00Z")]);
+    expect(startsRun(undefined, sys)).toBe(false);
+    expect(startsRun(sys, msg)).toBe(true);
+  });
+});
+
+describe("systemText", () => {
+  const name = (id: string) => ({ a: "Sữa", b: "Kem" })[id] ?? "?";
+  it("một đơn vị: lý do + tên món", () => {
+    expect(systemText(["a"], name)).toBe("Tự Hết vì khui mới: Sữa");
+  });
+  it("nhiều đơn vị: danh sách món, món lặp ghi ×n theo thứ tự xuất hiện", () => {
+    expect(systemText(["b", "a", "b"], name)).toBe(
+      "Tự Hết vì khui mới: Kem ×2, Sữa"
+    );
+  });
+});
+
+describe("chatRows: gom Ghi dùng", () => {
+  const use = (
+    id: string,
+    at: string,
+    itemId: string,
+    qty: number,
+    userId = A
+  ): ShiftEvent => ({ kind: "use", id, at, userId, itemId, qty });
+
+  it("Ghi dùng liền nhau của một người thành một thẻ, cùng món cộng dồn theo thứ tự xuất hiện", () => {
+    const rows = chatRows([
+      use("u1", "2026-12-08T03:00:00Z", "tra", 1),
+      use("u2", "2026-12-08T03:02:00Z", "sua", 2),
+      use("u3", "2026-12-08T03:09:00Z", "tra", 0.1),
+      use("u4", "2026-12-08T03:18:00Z", "tra", 0.2), // cách lần trước ≤ 10 phút
+    ]);
+    expect(rows).toEqual([
+      {
+        kind: "uses",
+        id: "u1",
+        at: "2026-12-08T03:00:00Z",
+        lastAt: "2026-12-08T03:18:00Z",
+        userId: A,
+        lines: [
+          { itemId: "tra", qty: 1.3 },
+          { itemId: "sua", qty: 2 },
+        ],
+      },
+    ]);
+  });
+  it("đổi người, cách hơn 10 phút hoặc có tin nhắn xen giữa thì tách thẻ", () => {
+    const msg: ShiftEvent = {
+      kind: "message",
+      id: "m",
+      at: "2026-12-08T03:01:00Z",
+      userId: A,
+      body: "x",
+    };
+    const rows = chatRows([
+      use("u1", "2026-12-08T03:00:00Z", "tra", 1),
+      msg,
+      use("u2", "2026-12-08T03:02:00Z", "tra", 1),
+      use("u3", "2026-12-08T03:03:00Z", "tra", 1, B),
+      use("u4", "2026-12-08T03:14:00Z", "tra", 1, B),
+    ]);
+    expect(rows.map((r) => r.id)).toEqual(["u1", "m", "u2", "u3", "u4"]);
+  });
+  it("tên/ảnh: thẻ sau cùng người trong 10 phút (tính từ việc cuối của thẻ trước) không hiện lại", () => {
+    const [batch] = chatRows([
+      use("u1", "2026-12-08T03:00:00Z", "tra", 1),
+      use("u2", "2026-12-08T03:09:00Z", "tra", 1),
+    ]);
+    const msg: ShiftEvent = {
+      kind: "message",
+      id: "m",
+      at: "2026-12-08T03:15:00Z",
+      userId: A,
+      body: "x",
+    };
+    expect(startsRun(batch, msg)).toBe(false);
   });
 });
