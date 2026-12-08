@@ -50,8 +50,6 @@ const PARTICLES = [
 ];
 const STAGGER = 90;
 const REVEAL_MS = 320;
-// Hiệu ứng đứng yên tự dừng cho đỡ pin.
-const IDLE_MS = 20000;
 
 // Bảng chức năng dạng quạt trên nút Hub, nền phía sau mờ nhẹ. Mở: dải nối chạy lần lượt từ Hub
 // tới từng ô và rõ dần; đứng yên: hạt sáng (Hồng nơ: trái tim) chạy ra, thỉnh thoảng lóe tia điện (Hồng nơ: vệt lấp lánh).
@@ -128,9 +126,8 @@ export function HubSheet({
           duration: ms,
           easing: Easing.linear,
           useNativeDriver: true,
-        }),
-        { iterations: Math.max(1, Math.round(IDLE_MS / ms)) }
-      );
+        })
+      ); // chạy đến khi đóng Hub hoặc app ra nền (tắt màn hình cũng tính), không tự dừng giữa chừng
     let anims = [
       Animated.stagger(
         STAGGER,
@@ -150,7 +147,7 @@ export function HubSheet({
     const sub = AppState.addEventListener("change", (s) => {
       anims.forEach((a) => a.stop());
       if (s !== "active") return;
-      // Quay lại app khi Hub còn mở: ô hiện đủ, hạt chạy tiếp thêm một lượt giới hạn.
+      // Quay lại app khi Hub còn mở: ô hiện đủ, hạt chạy tiếp.
       reveal.forEach((v) => v.setValue(1));
       anims = [loop(flow, FLOW_MS), loop(spark, SPARK_MS)];
       anims.forEach((a) => a.start());
