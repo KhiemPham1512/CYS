@@ -17,7 +17,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { HUB_SECTIONS, type HubKey } from "../navigation/tabs";
 import { useTheme } from "../theme/ThemeContext";
 import type { ThemeName } from "../theme/themes";
@@ -31,6 +31,7 @@ import {
 import { Icon } from "./icons";
 import { fontFamily, useReduceMotion } from "./motion";
 
+const AnimatedSvg = Animated.createAnimatedComponent(Svg);
 const ITEMS = HUB_SECTIONS.flatMap((s) => s.items);
 const STRIP_H = 24;
 // Một vòng chảy = hạt chậm đi hết dải (hạt nhanh đi hai lần).
@@ -38,16 +39,14 @@ const FLOW_MS = 3000;
 // Mỗi dải lóe tia điện một lần trong một vòng, các dải lệch giờ nhau.
 const SPARK_MS = 10000;
 // Hạt trên mỗi dải: pha xuất phát, tốc độ (số lần đi hết dải mỗi vòng), độ lượn ngang, cỡ.
+// Ít hạt vì mỗi hạt là một view cập nhật mỗi khung: 9 hạt × 7 dải làm máy yếu (A22) tụt ~25 ms/khung.
 const PARTICLES = [
   { at: 0, speed: 1, sway: 3, size: 3.2 },
-  { at: 0.11, speed: 2, sway: -2, size: 2 },
-  { at: 0.23, speed: 1, sway: -4, size: 2.6 },
-  { at: 0.34, speed: 2, sway: 2.5, size: 1.6 },
-  { at: 0.45, speed: 1, sway: 1.5, size: 2.4 },
-  { at: 0.57, speed: 1, sway: 3.5, size: 2.2 },
-  { at: 0.68, speed: 2, sway: -3, size: 1.8 },
-  { at: 0.8, speed: 1, sway: -2.5, size: 2.8 },
-  { at: 0.91, speed: 1, sway: 2, size: 2 },
+  { at: 0.17, speed: 2, sway: -2, size: 2 },
+  { at: 0.33, speed: 1, sway: -4, size: 2.6 },
+  { at: 0.5, speed: 2, sway: 2.5, size: 1.8 },
+  { at: 0.67, speed: 1, sway: 3.5, size: 2.4 },
+  { at: 0.83, speed: 1, sway: -2.5, size: 2.8 },
 ];
 const STAGGER = 90;
 const REVEAL_MS = 320;
@@ -405,16 +404,16 @@ function Particle({
   phase: Animated.AnimatedInterpolation<number>;
 }) {
   const halo = p.size * 3.4;
+  // Hình SVG tự nhận chuyển động (không bọc thêm view): mỗi hạt một nút vẽ, quầng và hạt một lệnh vẽ.
   return (
-    <Animated.View
+    <AnimatedSvg
+      width={halo}
+      height={halo}
+      viewBox="0 0 24 24"
       style={{
         position: "absolute",
         left: -halo / 2,
         top: STRIP_H / 2 - halo / 2,
-        width: halo,
-        height: halo,
-        alignItems: "center",
-        justifyContent: "center",
         opacity: phase.interpolate({
           inputRange: [0, 0.15, 0.7, 1],
           outputRange: [0, 0.9, 0.7, 0],
@@ -436,31 +435,18 @@ function Particle({
         ],
       }}
     >
-      <View
-        style={{
-          position: "absolute",
-          width: halo,
-          height: halo,
-          borderRadius: halo / 2,
-          backgroundColor: color,
-          opacity: 0.16,
-        }}
-      />
+      <Circle cx={12} cy={12} r={12} fill={color} opacity={0.16} />
       {theme === "pink" ? (
-        <Svg width={p.size * 3} height={p.size * 3} viewBox="0 0 24 24">
-          <Path d={HEART} fill={color} opacity={0.55} />
-        </Svg>
-      ) : (
-        <View
-          style={{
-            width: p.size,
-            height: p.size,
-            borderRadius: p.size / 2,
-            backgroundColor: color,
-          }}
+        <Path
+          d={HEART}
+          fill={color}
+          opacity={0.55}
+          transform="translate(12 12) scale(0.88) translate(-12 -12)"
         />
+      ) : (
+        <Circle cx={12} cy={12} r={12 / 3.4} fill={color} />
       )}
-    </Animated.View>
+    </AnimatedSvg>
   );
 }
 
@@ -481,14 +467,17 @@ function Glitter({
   color: string;
   at: Animated.AnimatedInterpolation<number>;
 }) {
-  const n = Math.max(2, Math.round(len / 32));
+  const n = Math.max(2, Math.min(3, Math.round(len / 40))); // mỗi sao một view cập nhật mỗi khung
   const win = 0.04 / n; // cả vệt lóe trong 4% vòng
   return Array.from({ length: n }, (_, k) => {
     const t = k * win;
     const s = k % 2 ? 10 : 14;
     return (
-      <Animated.View
+      <AnimatedSvg
         key={k}
+        width={s}
+        height={s}
+        viewBox="0 0 24 24"
         style={{
           position: "absolute",
           left: ((k + 0.5) / n) * len - s / 2,
@@ -507,10 +496,8 @@ function Glitter({
           ],
         }}
       >
-        <Svg width={s} height={s} viewBox="0 0 24 24">
-          <Path d={STAR} fill={color} />
-        </Svg>
-      </Animated.View>
+        <Path d={STAR} fill={color} />
+      </AnimatedSvg>
     );
   });
 }

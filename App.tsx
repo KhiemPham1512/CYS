@@ -603,55 +603,62 @@ function HomeScreen({
     return (
       <View style={styles.homeContainer}>
         <BlurTargetView ref={blurTarget} style={styles.content}>
-          <View style={styles.topBar}>
-            <View style={styles.topTitle}>
-              <Text style={styles.screenTitle} numberOfLines={1}>
-                {TITLES[view]}
-                {theme === "pink" && view === "stock" ? "  " : ""}
-              </Text>
-              <Text style={styles.branchSub} numberOfLines={1}>
-                {branch.branch_name}
-              </Text>
+          {/* Hub mở: nội dung sau thành một ảnh cố định, khỏi vẽ lại hàng trăm lệnh mỗi khung (A22 tụt 30 ms/khung). */}
+          <View
+            style={styles.content}
+            collapsable={false}
+            renderToHardwareTextureAndroid={hubOpen}
+          >
+            <View style={styles.topBar}>
+              <View style={styles.topTitle}>
+                <Text style={styles.screenTitle} numberOfLines={1}>
+                  {TITLES[view]}
+                  {theme === "pink" && view === "stock" ? "  " : ""}
+                </Text>
+                <Text style={styles.branchSub} numberOfLines={1}>
+                  {branch.branch_name}
+                </Text>
+              </View>
+              {theme === "pink" && view === "stock" && (
+                <Bow color={palette.accent} width={26} />
+              )}
+              <Pressable
+                onPress={onLogoPress}
+                accessibilityRole="button"
+                accessibilityLabel="Logo"
+              >
+                <Logo theme={theme} size={34} />
+              </Pressable>
             </View>
-            {theme === "pink" && view === "stock" && (
-              <Bow color={palette.accent} width={26} />
+            {devMode && (
+              <Pressable
+                style={styles.devStrip}
+                onPress={() => go("dev")}
+                accessibilityRole="button"
+              >
+                <Text style={styles.devStripText}>Chế độ phát triển</Text>
+              </Pressable>
             )}
-            <Pressable
-              onPress={onLogoPress}
-              accessibilityRole="button"
-              accessibilityLabel="Logo"
-            >
-              <Logo theme={theme} size={34} />
-            </Pressable>
+            {/* Màn đã mở được giữ lại (ẩn đi) để quay lại tức thì, không tải lại; chỉ màn có cập nhật thời gian thực. */}
+            {mounted.map((k) => (
+              <Pane
+                key={`${theme}-${branch.branch_id}-${k}`}
+                active={k === view}
+                style={styles.content}
+              >
+                {renderView(k)}
+              </Pane>
+            ))}
+            {!KEEP_ALIVE.has(view) && (
+              <Pane
+                key={`fresh-${theme}-${branch.branch_id}-${view}`}
+                active
+                style={styles.content}
+              >
+                {renderView(view)}
+              </Pane>
+            )}
           </View>
-          {devMode && (
-            <Pressable
-              style={styles.devStrip}
-              onPress={() => go("dev")}
-              accessibilityRole="button"
-            >
-              <Text style={styles.devStripText}>Chế độ phát triển</Text>
-            </Pressable>
-          )}
-          {/* Màn đã mở được giữ lại (ẩn đi) để quay lại tức thì, không tải lại; chỉ màn có cập nhật thời gian thực. */}
-          {mounted.map((k) => (
-            <Pane
-              key={`${theme}-${branch.branch_id}-${k}`}
-              active={k === view}
-              style={styles.content}
-            >
-              {renderView(k)}
-            </Pane>
-          ))}
-          {!KEEP_ALIVE.has(view) && (
-            <Pane
-              key={`fresh-${theme}-${branch.branch_id}-${view}`}
-              active
-              style={styles.content}
-            >
-              {renderView(view)}
-            </Pane>
-          )}
         </BlurTargetView>
         {/* shortcut: số đỏ trên Hub chưa nối dữ liệu (đơn chờ nhận, hạn sắp tới); làm ở PR từng màn. */}
         <HubSheet
