@@ -16,7 +16,8 @@ export async function loadInUse(branchId: string): Promise<InUseRow[]> {
 }
 
 // Mỗi Ghi dùng món có hạn sau khui dài thêm một dòng Đang dùng (ngày khui = hôm nay do máy chủ đặt).
-// shortcut: một dòng cho mỗi lần Ghi dùng bất kể số lượng; hủy Ghi dùng không xóa dòng này (bấm "Hết").
+// Mỗi món chỉ một dòng đang mở: trigger ở DB tự Hết dòng cũ (ended_reason 'replaced', migration 20261208110000).
+// shortcut: hủy Ghi dùng không xóa dòng này (bấm "Hết").
 export async function openInUse(
   branchId: string,
   itemIds: string[]

@@ -210,6 +210,7 @@ export type Database = {
           item_id: string;
           opened_on: string;
           ended_at: string | null;
+          ended_reason: "manual" | "replaced"; // replaced: khui món mới nên hệ thống tự Hết
           created_by: string;
           created_at: string;
         };
