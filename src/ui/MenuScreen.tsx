@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  BackHandler,
   Image,
   Pressable,
   ScrollView,
@@ -53,6 +54,15 @@ export function MenuScreen({
     );
   }, [userId]);
   const initials = initialsOf(name, email);
+  // Đang sửa hồ sơ: nút quay lại hủy sửa, không rời màn.
+  useEffect(() => {
+    if (!editing) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setEditing(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing]);
 
   function startEdit() {
     setDraftName(name ?? "");

@@ -16,6 +16,7 @@ import {
 } from "react";
 import {
   Animated,
+  BackHandler,
   Easing,
   Platform,
   Pressable,
@@ -30,6 +31,14 @@ import { supabase } from "./src/lib/supabase";
 import { useOnline } from "./src/lib/useOnline";
 import { useLockWatch } from "./src/lib/useLockWatch";
 import type { HubKey, MainTabKey } from "./src/navigation/tabs";
+import {
+  navBack,
+  navCloseHub,
+  navGo,
+  navReplace,
+  navStart,
+  navToggleHub,
+} from "./src/navigation/history";
 import { ThemeProvider, useTheme } from "./src/theme/ThemeContext";
 import type { Palette } from "./src/theme/themes";
 import { Bow, Glyph, Logo } from "./src/ui/icons";
@@ -307,6 +316,9 @@ function Enter({
 
 type HomeView = "stock" | "use" | "catalog" | "menu" | HubKey | "dev";
 
+// shortcut: Chế độ phát triển tạm ẩn (user chốt 08/12), code DevScreen giữ nguyên; bật lại khi làm lại tính năng.
+const DEV_MODE_ENABLED = false;
+
 // Màn tự cập nhật theo thời gian thực: giữ lại khi chuyển tab. Màn khác dựng mới mỗi lần mở.
 const KEEP_ALIVE = new Set<HomeView>([
   "stock",
@@ -400,8 +412,23 @@ function HomeScreen({
   const [error, setError] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [webChoice, setWebChoice] = useState<WebMode | null>(null); // chỉ Quản trị trên web dùng
-  const [view, setView] = useState<HomeView>("stock");
-  const [hubOpen, setHubOpen] = useState(false);
+  const [nav, setNav] = useState(() => navStart<HomeView>("stock"));
+  const { view, hub: hubOpen } = nav.cur;
+  const go = (v: HomeView) => setNav((s) => navGo(s, { view: v, hub: false }));
+  const replaceView = (v: HomeView) => setNav((s) => navReplace(s, v));
+  const closeHub = () => setNav(navCloseHub);
+  // Đăng ký một lần khi mở Home: lớp trong màn (sửa hồ sơ...) đăng ký sau nên được hỏi trước.
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      const prev = navBack(navRef.current);
+      if (!prev) return false; // hết lịch sử: thoát app như cũ
+      setNav(prev);
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   const [devMode, setDevMode] = useState(false);
   const devTapRef = useRef<{ count: number; firstAt: number }>({
     count: 0,
@@ -409,7 +436,7 @@ function HomeScreen({
   });
 
   const onLogoPress = () => {
-    if (!isAdmin || view !== "stock") return;
+    if (!DEV_MODE_ENABLED || !isAdmin || view !== "stock") return;
     const now = Date.now();
     if (
       devTapRef.current.count === 0 ||
@@ -422,7 +449,7 @@ function HomeScreen({
     if (next >= 10) {
       devTapRef.current = { count: 0, firstAt: 0 };
       setDevMode(true);
-      setView("dev");
+      go("dev");
     } else {
       devTapRef.current.count = next;
     }
@@ -464,17 +491,11 @@ function HomeScreen({
       ? view
       : "hub";
   const onTab = (key: MainTabKey) => {
-    if (key === "hub") {
-      setHubOpen((o) => !o);
-      return;
-    }
-    setHubOpen(false);
-    setView(key);
+    if (key === "hub") setNav(navToggleHub);
+    else setNav((s) => navGo(navCloseHub(s), { view: key, hub: false }));
   };
-  const onHubPick = (key: HubKey) => {
-    setHubOpen(false);
-    setView(key);
-  };
+  // Không đóng Hub trước: lùi từ màn vừa chọn thì Hub mở lại như lúc chọn.
+  const onHubPick = (key: HubKey) => go(key);
 
   const [mounted, setMounted] = useState<HomeView[]>(["stock"]);
   useEffect(() => {
@@ -501,7 +522,9 @@ function HomeScreen({
       case "export":
         return <ExportScreen branchId={id} branchName={branch.branch_name} />;
       case "count":
-        return <CountScreen branchId={id} onDone={() => setView("stock")} />;
+        return (
+          <CountScreen branchId={id} onDone={() => replaceView("stock")} />
+        );
       case "menu":
         return (
           <MenuScreen
@@ -532,7 +555,7 @@ function HomeScreen({
             branchName={branch.branch_name}
             onExit={() => {
               setDevMode(false);
-              setView("stock");
+              replaceView("stock");
             }}
           />
         );
@@ -563,7 +586,7 @@ function HomeScreen({
       <BranchChooser
         branches={ownerBranches}
         onPick={(b) => {
-          setView("stock");
+          setNav(navStart<HomeView>("stock"));
           setMounted(["stock"]); // màn giữ lại của quán trước không dựng lại cho quán mới
           setAppBranch(b);
         }}
@@ -599,7 +622,7 @@ function HomeScreen({
         {devMode && (
           <Pressable
             style={styles.devStrip}
-            onPress={() => setView("dev")}
+            onPress={() => go("dev")}
             accessibilityRole="button"
           >
             <Text style={styles.devStripText}>Chế độ phát triển</Text>
@@ -629,7 +652,7 @@ function HomeScreen({
           open={hubOpen}
           badges={{}}
           onPick={onHubPick}
-          onClose={() => setHubOpen(false)}
+          onClose={closeHub}
         />
         <TabBar selected={selectedTab} hubOpen={hubOpen} onSelect={onTab} />
       </View>
