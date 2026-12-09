@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce } from "../lib/debounce";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
@@ -16,7 +17,6 @@ import { useOnline } from "../lib/useOnline";
 import {
   editUse,
   type WriteResult,
-  loadMemberNames,
   loadMovements,
   saveUses,
   subscribeMovements,
@@ -24,7 +24,6 @@ import {
 } from "./api";
 import {
   latestQtyText,
-  localTime,
   stockByItem,
   todaysUses,
   totalQty,
@@ -33,23 +32,22 @@ import {
 } from "./ledger";
 import { formatStockQty, parseQty, round4 } from "./qty";
 import { ShiftButton } from "../shift/ShiftChat";
+import { Glyph } from "../ui/icons";
+import { useTheme } from "../theme/ThemeContext";
 
 type Props = { branchId: string; userId: string; isAdmin: boolean };
 
 export function UseScreen({ branchId, userId, isAdmin }: Props) {
+  const { palette } = useTheme();
   const online = useOnline();
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [groupOrder, setGroupOrder] = useState<Map<string, number>>(new Map());
   const [movements, setMovements] = useState<Tables<"stock_movements">[]>([]);
-  const [names, setNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(
-    null
-  );
   // Thứ tự món chốt một lần khi mở màn, không xếp lại khi vừa bấm −, tránh món nhảy lên đầu lúc đang chỉnh.
   const [order, setOrder] = useState<Map<string, number> | null>(null);
   const busy = useRef(false); // chống bấm đôi trước khi state kịp cập nhật
@@ -66,8 +64,6 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
       setGroupOrder(new Map(catalog.groups.map((g) => [g.id, g.sort_order])));
       setMovements(movs);
       setOrder((prev) => prev ?? usageCounts(movs, userId));
-      // Tên (hoặc email) chỉ để hiện "ai ghi"; lỗi thì hiện không tên, không chặn màn hình.
-      loadMemberNames(branchId).then(setNames, () => {});
     } catch {
       setError(true);
     } finally {
@@ -116,18 +112,14 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     () => new Map(items.map((i) => [i.id, i])),
     [items]
   );
-  const uses = useMemo(
-    () => todaysUses(movements, new Date().toISOString()).reverse(),
-    [movements]
-  );
 
-  // Lần trừ hôm nay mới nhất của mình theo món (nút + trả lại từ đây); `uses` đã sắp mới → cũ.
+  // Lần trừ hôm nay mới nhất của mình theo món (nút + trả lại từ đây). Xem lại việc ghi dùng ở Bàn giao ca.
   const myLastUse = useMemo(() => {
     const map = new Map<string, Movement>();
-    for (const m of uses)
+    for (const m of todaysUses(movements, new Date().toISOString()).reverse())
       if (m.created_by === userId && !map.has(m.item_id)) map.set(m.item_id, m);
     return map;
-  }, [uses, userId]);
+  }, [movements, userId]);
 
   // Món hay dùng của người dùng lên đầu; cùng số lần thì theo thứ tự tờ giấy (Nhóm rồi món).
   const list = useMemo(() => {
@@ -223,36 +215,6 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     setSaving(false);
   }
 
-  async function handleEdit(m: Movement, raw: string) {
-    const item = itemsById.get(m.item_id);
-    const r = parseQty(raw, {
-      caseSize: item?.case_size ?? null,
-      byPercent: item?.record_by_percent ?? false,
-    });
-    if (!r.ok || r.value <= 0) {
-      setSaveError(r.ok ? "Số lượng phải lớn hơn 0" : r.error);
-      return;
-    }
-    if (!online || busy.current) return;
-    busy.current = true;
-    const { error: err, rows } = await editUse(branchId, m, r.value);
-    setSaveError(err);
-    if (!err) {
-      setEditing(null);
-      applyRows(rows);
-    }
-    busy.current = false;
-  }
-
-  async function handleVoid(m: Movement) {
-    if (!online || busy.current) return;
-    busy.current = true;
-    const { error: err, rows } = await voidUse(branchId, m);
-    setSaveError(err);
-    if (!err) applyRows(rows);
-    busy.current = false;
-  }
-
   if (loading)
     return (
       <View style={styles.center}>
@@ -306,38 +268,45 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
           const qty = parsed.rows.find((r) => r.item_id === item.id)?.qty ?? 0;
           return (
             <View key={item.id} style={styles.row}>
-              <Text style={styles.name}>
-                {item.name}
-                {item.name_zh ? ` · ${item.name_zh}` : ""}
-              </Text>
-              <View style={styles.stepper}>
-                <Pressable
-                  style={[styles.stepBtn, stock <= 0 && styles.disabled]}
-                  disabled={stock <= 0 || saving || !online}
-                  onPress={() => void quickUse(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Trừ 1 ${item.name}`}
-                >
-                  <Text style={styles.stepText}>−</Text>
-                </Pressable>
-                <Text style={styles.stockText}>
-                  Tồn kho: {formatStockQty(item, stock, texts.get(item.id))}
-                </Text>
-                <Pressable
-                  style={[
-                    styles.stepBtn,
-                    !myLastUse.has(item.id) && styles.disabled,
-                  ]}
-                  disabled={!myLastUse.has(item.id) || saving || !online}
-                  onPress={() => void giveBack(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Trả lại 1 ${item.name}`}
-                >
-                  <Text style={styles.stepText}>+</Text>
-                </Pressable>
+              <View style={styles.rowTop}>
+                <View style={styles.info}>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {item.name}
+                    {item.name_zh ? ` · ${item.name_zh}` : ""}
+                  </Text>
+                  <Text style={styles.stockText}>
+                    Tồn {formatStockQty(item, stock, texts.get(item.id))}
+                  </Text>
+                </View>
+                <View style={styles.stepper}>
+                  <Pressable
+                    style={[styles.stepBtn, stock <= 0 && styles.disabled]}
+                    disabled={stock <= 0 || saving || !online}
+                    onPress={() => void quickUse(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Trừ 1 ${item.name}`}
+                    hitSlop={4}
+                  >
+                    <Glyph name="minus" color={palette.accentDeep} size={22} />
+                  </Pressable>
+                  <View style={styles.stepDivider} />
+                  <Pressable
+                    style={[
+                      styles.stepBtn,
+                      !myLastUse.has(item.id) && styles.disabled,
+                    ]}
+                    disabled={!myLastUse.has(item.id) || saving || !online}
+                    onPress={() => void giveBack(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Trả lại 1 ${item.name}`}
+                    hitSlop={4}
+                  >
+                    <Glyph name="plus" color={palette.accentDeep} size={22} />
+                  </Pressable>
+                </View>
               </View>
               <TextInput
-                style={styles.input}
+                style={[styles.input, styles.qtyInput]}
                 placeholder="Số lượng"
                 value={inputs[item.id] ?? ""}
                 onChangeText={(t) => setInputs((p) => ({ ...p, [item.id]: t }))}
@@ -355,54 +324,6 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
             </View>
           );
         })}
-
-        <Text style={styles.section}>Ghi dùng hôm nay</Text>
-        {uses.length === 0 && <Text style={styles.meta}>Chưa có.</Text>}
-        {uses.map((m) => (
-          <View key={m.id} style={styles.useRow}>
-            <Text style={styles.useText}>
-              {itemsById.get(m.item_id)?.name ?? "?"}:{" "}
-              {formatStockQty(itemsById.get(m.item_id), m.qty)} ·{" "}
-              {names.get(m.created_by) ?? "—"} · {localTime(m.created_at)}
-            </Text>
-            {editing?.id === m.id ? (
-              <>
-                <TextInput
-                  style={[styles.input, styles.editInput]}
-                  autoFocus
-                  value={editing.text}
-                  onChangeText={(text) => setEditing({ id: m.id, text })}
-                  onSubmitEditing={() => void handleEdit(m, editing.text)}
-                />
-                <Pressable
-                  style={styles.voidBtn}
-                  onPress={() => void handleEdit(m, editing.text)}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.okLink}>Lưu</Text>
-                </Pressable>
-              </>
-            ) : (
-              <Pressable
-                style={styles.voidBtn}
-                onPress={() => setEditing({ id: m.id, text: String(m.qty) })}
-                accessibilityRole="button"
-              >
-                <Text style={styles.okLink}>Sửa</Text>
-              </Pressable>
-            )}
-            <Pressable
-              style={styles.voidBtn}
-              onPress={() => void handleVoid(m)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.link}>Hủy</Text>
-            </Pressable>
-          </View>
-        ))}
-        <Text style={styles.meta}>
-          Sửa/Hủy chỉ được trong ngày; người sửa được lưu lại.
-        </Text>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -445,61 +366,36 @@ const styles = themedStyles((c: Palette) => ({
     backgroundColor: c.surface,
   },
   row: {
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 18,
+    borderRadius: 16,
     backgroundColor: c.surface,
-    gap: 10,
+    gap: 8,
   },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  info: { flex: 1, gap: 2 },
   name: { fontSize: 16, fontWeight: "600", color: c.ink },
-  meta: { fontSize: 13, color: c.muted },
-  stepper: { flexDirection: "row", gap: 8, alignItems: "center" },
-  stepBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: c.accentSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepText: { fontSize: 24, fontWeight: "700", color: c.accentDeep },
-  stockText: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 18,
-    fontWeight: "700",
-    color: c.ink,
-  },
-  warn: { color: c.amber, fontSize: 14 },
-  error: { color: c.red, fontSize: 14, textAlign: "center" },
-  section: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: c.muted,
-    paddingTop: 12,
-  },
-  useRow: {
+  stockText: { fontSize: 14, color: c.muted, fontVariant: ["tabular-nums"] },
+  // Cụm −/+ dạng viên: hai nút 44 liền nhau, ngăn bằng vạch mảnh.
+  stepper: {
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 14,
-    borderWidth: 1,
-    borderColor: c.line,
     borderRadius: 14,
-    backgroundColor: c.surface,
+    backgroundColor: c.accentSoft,
+    overflow: "hidden",
   },
-  useText: { flex: 1, fontSize: 14, color: c.ink },
-  voidBtn: {
-    minHeight: 44,
-    minWidth: 44,
-    justifyContent: "center",
+  stepBtn: {
+    width: 48,
+    height: 44,
     alignItems: "center",
+    justifyContent: "center",
   },
-  editInput: { width: 90 },
-  okLink: { color: c.accentDeep, fontSize: 15, fontWeight: "600" },
-  link: { color: c.red, fontSize: 15, fontWeight: "600" },
+  stepDivider: { width: 1, height: 22, backgroundColor: c.line },
+  qtyInput: { paddingVertical: 9, fontSize: 15 },
+  warn: { color: c.amber, fontSize: 14 },
+  error: { color: c.red, fontSize: 14, textAlign: "center" },
   footer: {
     padding: 16,
     borderTopWidth: 1,

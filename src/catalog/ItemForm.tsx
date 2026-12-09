@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TextInput } from "../ui/TextInput";
 import { switchTrack, themedStyles } from "../theme/themedStyles";

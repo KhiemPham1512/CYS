@@ -4,10 +4,10 @@ import {
   Easing,
   type GestureResponderEvent,
   Modal,
-  Pressable,
   ScrollView,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { themedStyles } from "../theme/themedStyles";
 import { useTheme } from "../theme/ThemeContext";
 import type { Palette } from "../theme/themes";

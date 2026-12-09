@@ -5,16 +5,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { confirmAction } from "../ui/confirm";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
+import { SheetRise } from "../ui/SheetRise";
 import { Loading } from "../ui/Loading";
 import { loadCatalog } from "../catalog/api";
 import { compareGroups, compareItems } from "../catalog/sections";
@@ -666,12 +667,12 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
 
       <Modal
         visible={editingLine !== null}
-        animationType="slide"
+        animationType="fade"
         transparent
         onRequestClose={() => setEditingLineId(null)}
       >
         <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <SheetRise style={styles.modalCard}>
             <ScrollView keyboardShouldPersistTaps="handled">
               {editingLine && (
                 <View style={styles.modalContent}>
@@ -762,7 +763,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                 </View>
               )}
             </ScrollView>
-          </View>
+          </SheetRise>
         </KeyboardAvoidingView>
       </Modal>
     </View>

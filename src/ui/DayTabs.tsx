@@ -1,4 +1,5 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Pressable } from "./Pressable";
 import { formatDayMonth } from "../stock/expiry";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";

@@ -64,7 +64,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Ghi nhanh",
-            text: "Bấm + / − cho từng đơn vị, hoặc gõ số lớn vào ô (gõ được 1T+3) rồi Lưu. Nút Bàn giao ca mở luồng tin của cả quán: hàng đã ghi dùng và lời nhắn cho ca sau.",
+            text: "Bấm − để trừ một đơn vị, + để trả lại lần trừ gần nhất của mình trong ngày; số lớn thì gõ vào ô (gõ được 1T+3) rồi Lưu. Nút Bàn giao ca mở luồng tin của cả quán: hàng đã ghi dùng và lời nhắn cho ca sau.",
             demo: { kind: "tap", items: ["−", "3", "+"], target: 2, row: true },
           },
         ],

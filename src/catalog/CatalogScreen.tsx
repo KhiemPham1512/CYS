@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce } from "../lib/debounce";
 import {
-  Pressable,
   ScrollView,
   SectionList,
   Switch,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { switchTrack, themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";

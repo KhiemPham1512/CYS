@@ -12,11 +12,11 @@ import {
 import {
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseButton } from "../ui/CloseButton";
 import { Loading } from "../ui/Loading";

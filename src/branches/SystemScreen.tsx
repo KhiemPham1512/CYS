@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Modal, StyleSheet, View } from "react-native";
+import { Pressable } from "./Pressable";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { registerConfirmHost, type ConfirmRequest } from "./confirm";
 import { SCRIM } from "./overlay";
+import { SheetRise } from "./SheetRise";
 import { Text } from "./Text";
 
 // Hộp xác nhận theo giao diện app (thay hộp trắng mặc định của hệ thống). Gắn một lần ở App.
@@ -28,35 +30,37 @@ export function ConfirmHost() {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
-        <View style={styles.card} accessibilityViewIsModal>
-          <Text style={styles.title}>{request.title}</Text>
-          {request.message ? (
-            <Text style={styles.message}>{request.message}</Text>
-          ) : null}
-          <View style={styles.row}>
-            <Pressable
-              style={[styles.btn, styles.cancel]}
-              onPress={close}
-              accessibilityRole="button"
-            >
-              <Text style={styles.cancelText}>Hủy</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.btn,
-                request.destructive ? styles.danger : styles.ok,
-              ]}
-              onPress={() => {
-                const run = open.current?.onConfirm;
-                close();
-                run?.();
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.okText}>{request.confirmText}</Text>
-            </Pressable>
+        <SheetRise pop>
+          <View style={styles.card} accessibilityViewIsModal>
+            <Text style={styles.title}>{request.title}</Text>
+            {request.message ? (
+              <Text style={styles.message}>{request.message}</Text>
+            ) : null}
+            <View style={styles.row}>
+              <Pressable
+                style={[styles.btn, styles.cancel]}
+                onPress={close}
+                accessibilityRole="button"
+              >
+                <Text style={styles.cancelText}>Hủy</Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.btn,
+                  request.destructive ? styles.danger : styles.ok,
+                ]}
+                onPress={() => {
+                  const run = open.current?.onConfirm;
+                  close();
+                  run?.();
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.okText}>{request.confirmText}</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </SheetRise>
       </View>
     </Modal>
   );

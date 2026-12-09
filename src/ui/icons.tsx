@@ -246,7 +246,9 @@ export type GlyphKey =
   | "close"
   | "help"
   | "send"
-  | "history";
+  | "history"
+  | "minus"
+  | "plus";
 const GLYPHS: Record<GlyphKey, Node[]> = {
   mail: [
     ["rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }],
@@ -299,6 +301,8 @@ const GLYPHS: Record<GlyphKey, Node[]> = {
     p("M3 3v5h5"),
     p("M12 7v5l4 2"),
   ],
+  minus: [p("M5 12h14")],
+  plus: [p("M12 5v14"), p("M5 12h14")],
 };
 
 function draw(nodes: Node[], color: string) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { signOutAndClear } from "../lib/localData";
 import { isOwner, listBranches, type Branch } from "../branches/api";
 import { themedStyles } from "../theme/themedStyles";

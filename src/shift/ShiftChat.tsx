@@ -3,12 +3,12 @@ import {
   Image,
   KeyboardAvoidingView,
   Modal,
-  Pressable,
   ScrollView,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Tables } from "../lib/database.types";
 import { localDate, localTime } from "../stock/ledger";

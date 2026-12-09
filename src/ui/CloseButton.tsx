@@ -1,4 +1,4 @@
-import { Pressable } from "react-native";
+import { Pressable } from "./Pressable";
 import { themedStyles } from "../theme/themedStyles";
 import { useTheme } from "../theme/ThemeContext";
 import type { Palette } from "../theme/themes";
