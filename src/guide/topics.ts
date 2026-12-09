@@ -85,7 +85,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Tờ gửi nhà cung cấp",
-            text: "Xuất tờ Đặt hàng hoặc Tồn kho của từng Nhóm thành ảnh: bấm Xem trước rồi Lưu ảnh vào máy.",
+            text: 'Xuất tờ Đặt hàng hoặc Tồn kho của từng Nhóm thành ảnh: bấm Xem trước rồi Lưu ảnh vào máy. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
           },
         ],
       },
