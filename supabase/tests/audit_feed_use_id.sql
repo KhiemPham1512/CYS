@@ -17,13 +17,13 @@ insert into public.item_groups (id, branch_id, name) values
 insert into public.items (id, branch_id, group_id, name, unit) values
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', 'Món A', 'Hộp');
 
-set local role authenticated;
+-- Nhân viên Ghi dùng nhầm 2 lần trong hôm nay (dựng bằng quyền chủ DB để cố định id; client không được ghi cột id).
+insert into public.stock_movements (id, branch_id, item_id, kind, qty, created_by) values
+  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'use', 9, '00000000-0000-0000-0000-00000000000b'),
+  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'use', 5, '00000000-0000-0000-0000-00000000000b');
 
--- Nhân viên Ghi dùng nhầm 2 lần trong hôm nay.
+set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', true);
-insert into public.stock_movements (id, branch_id, item_id, kind, qty) values
-  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'use', 9),
-  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'use', 5);
 
 do $$ begin
   -- Nhân viên vẫn không đọc được Nhật ký.
