@@ -35,6 +35,7 @@ Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không 
 
 - Bo góc: 8 cho nút và ô nhập, 16 cho thẻ/bảng, 20 cho hộp xác nhận. Không bo tròn kiểu viên thuốc.
 - Không đổ bóng; tách lớp bằng viền `line` và nền `surface` trên `bg`.
+- Gọn chữ (user chốt 09/12/2026): đóng khung/hộp bằng nút X (`src/ui/CloseButton.tsx`), không dùng chữ "Đóng"; nút lưu chỉ ghi "Lưu"; không để ví dụ hay đoạn hướng dẫn trên màn. Cách dùng và cách gõ (1T+3, 2+95%, ngày 28/10) nằm trong bảng Hướng dẫn (`src/guide/`), mở bằng nút ? cạnh logo ở Tồn kho, tự mở mục lục lần đầu vào app trên máy. Phần dễ chỉ giới thiệu một trang; chỗ khó (gõ số/ngày, Kiểm kho, Lô, Đặt → Nhận → Thiếu, Đọc ảnh đơn, Thông tin món) có nhiều trang, mỗi trang một hoạt cảnh tự chạy lặp (gõ từng ký tự hoặc vòng sáng bấm nút), giảm chuyển động thì đứng yên. Nút phụ ít dùng thành icon có `accessibilityLabel` (gửi tin Bàn giao ca = máy bay giấy; xem món lệch lần trước = đồng hồ, cạnh ô Tìm món) để không bấm nhầm và gọn hàng.
 - Nút chính: nền `accentDeep`, chữ trắng. Nút phụ: viền `accentDeep`, chữ `accentDeep`. Nút nguy hiểm trong hộp xác nhận: nền đỏ.
 
 ## Web admin

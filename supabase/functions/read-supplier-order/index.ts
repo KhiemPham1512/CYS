@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
   if (!geminiKey)
     return fail(
       503,
-      "Chưa cấu hình đọc ảnh. Chọn 'Đã đặt đúng như đơn' hoặc báo Quản trị."
+      "Chưa cấu hình đọc ảnh. Tự so phiếu với đơn đã đặt hoặc báo Quản trị."
     );
 
   // Giới hạn lượt mỗi Người dùng mỗi ngày (hàm SQL take_read_quota); kiểm sau khi ảnh hợp lệ để yêu cầu hỏng không mất lượt.
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   if (!allowed)
     return fail(
       429,
-      "Hết lượt đọc ảnh hôm nay. Thử lại ngày mai hoặc chọn 'Đã đặt đúng như đơn'."
+      "Hết lượt đọc ảnh hôm nay. Thử lại ngày mai hoặc tự so phiếu với đơn đã đặt."
     );
 
   // Model chính quá tải, lỗi hoặc đứng hình: chờ 12s rồi thử model nhẹ hơn (chờ tới 40s).

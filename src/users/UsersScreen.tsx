@@ -12,6 +12,7 @@ import type { Palette } from "../theme/themes";
 import { PageHeader } from "../ui/PageHeader";
 import { Text } from "../ui/Text";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
+import { CloseButton } from "../ui/CloseButton";
 import { Loading } from "../ui/Loading";
 import {
   deniedFor,
@@ -429,13 +430,7 @@ function ResetPasswordForm({
         >
           <Text style={styles.buttonText}>{busy ? "Đang lưu…" : "Lưu"}</Text>
         </Pressable>
-        <Pressable
-          style={styles.smallButton}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={styles.smallButtonText}>Đóng</Text>
-        </Pressable>
+        <CloseButton onPress={onClose} />
       </View>
     </View>
   );

@@ -294,9 +294,9 @@ export function OrderScreen({ branchId, branchName }: Props) {
     }
     const openedFor = draft?.id ?? null;
     confirmAction({
-      title: "Đã đặt đúng như đơn?",
+      title: "Đặt hàng?",
       message: "Đơn sẽ khóa, không sửa được nữa và các món thành Hàng đang về.",
-      confirmText: "Đã đặt",
+      confirmText: "Đặt hàng",
       onConfirm: () =>
         void run(async () => {
           const cur = latest.current;
@@ -435,7 +435,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
               ? "Đã tự lưu"
               : saveState === "error"
                 ? "Chưa lưu được"
-                : "Số bạn nhập tự động được lưu"}
+                : ""}
         </Text>
         <Pressable
           style={styles.viewBtn}
@@ -449,9 +449,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
       {message && <Text style={styles.message}>{message}</Text>}
 
       <ScrollView keyboardShouldPersistTaps="handled">
-        <Text style={styles.section}>
-          {draft ? "Đơn nháp" : "Đơn mới"} · chạm món để nhập số lượng
-        </Text>
+        <Text style={styles.section}>{draft ? "Đơn nháp" : "Đơn mới"}</Text>
         {groupItems.map((item) => {
           const stock = totalQty(lotsByItem.get(item.id) ?? []);
           const coming = incoming.get(item.id) ?? 0;
@@ -517,7 +515,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
           onPress={handlePlace}
           accessibilityRole="button"
         >
-          <Text style={styles.primaryText}>Đã đặt đúng như đơn</Text>
+          <Text style={styles.primaryText}>Đặt hàng</Text>
         </Pressable>
         {draft && (
           <Pressable
@@ -546,7 +544,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
         }
         info={editingInfo}
         label="Số lượng đặt"
-        placeholder={editingItem?.case_size !== null ? "vd 1T+3" : "0"}
+        placeholder="0"
         value={editingItem ? (inputs[editingItem.id] ?? "") : ""}
         error={editingError}
         preview={editingPreview}

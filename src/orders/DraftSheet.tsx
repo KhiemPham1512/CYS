@@ -1,7 +1,6 @@
 import { useRef, type ComponentRef } from "react";
 import {
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -10,7 +9,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
-import { Text } from "../ui/Text";
+import { CloseButton } from "../ui/CloseButton";
 import type { SheetModel } from "./exportSheet";
 import { PaperSheet } from "./PaperSheet";
 
@@ -42,6 +41,9 @@ export function DraftSheet({
       <View
         style={[styles.container, { paddingTop: top, paddingBottom: bottom }]}
       >
+        <View style={styles.head}>
+          <CloseButton onPress={onClose} />
+        </View>
         <ScrollView contentContainerStyle={styles.paper}>
           {model ? (
             <PaperSheet
@@ -53,13 +55,6 @@ export function DraftSheet({
             />
           ) : null}
         </ScrollView>
-        <Pressable
-          style={styles.close}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={styles.closeText}>Đóng</Text>
-        </Pressable>
       </View>
     </Modal>
   );
@@ -67,14 +62,10 @@ export function DraftSheet({
 
 const styles = themedStyles((c: Palette) => ({
   container: { flex: 1, backgroundColor: c.bg },
-  paper: { alignItems: "center", paddingVertical: 12 },
-  close: {
-    margin: 16,
-    minHeight: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: c.accentDeep,
+  head: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 8,
   },
-  closeText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
+  paper: { alignItems: "center", paddingVertical: 12 },
 }));

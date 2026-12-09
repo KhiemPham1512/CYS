@@ -252,7 +252,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     if (failed) {
       const done = next.filter((x) => x).length;
       setMessage(
-        `${failed.error} Đã đọc ${done}/${picked.length} ảnh, bấm đọc lại để đọc tiếp ảnh còn lại. Hoặc chọn “Đã đặt đúng như đơn” ở mục Đặt hàng.`
+        `${failed.error} Đã đọc ${done}/${picked.length} ảnh, bấm đọc lại để đọc tiếp ảnh còn lại. Hoặc tự so phiếu với đơn đã đặt.`
       );
       return;
     }
@@ -339,8 +339,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
                 Đối chiếu với đơn đã đặt của: {placedGroupNames.join(", ")}.
               </Text>
               <Text style={styles.meta}>
-                Ảnh gửi để đọc bảng sản phẩm; app dặn bỏ qua số điện thoại, địa
-                chỉ, giá. Hãy cắt bớt phần đó nếu thấy cần.
+                Ảnh được gửi đi để đọc: nên cắt bớt số điện thoại, địa chỉ, giá.
               </Text>
               <Pressable
                 style={[styles.secondary, reading && styles.disabled]}
@@ -377,20 +376,19 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
             <Text style={styles.section}>2. Kết quả đối chiếu</Text>
             {savedAt !== null && (
               <Text style={styles.note}>
-                Kết quả đã đọc lúc{" "}
+                Đã đọc lúc{" "}
                 {new Date(savedAt).toLocaleString("vi-VN", {
                   hour: "2-digit",
                   minute: "2-digit",
                   day: "2-digit",
                   month: "2-digit",
-                })}{" "}
-                (nhớ trên máy). Muốn đọc lại thì chọn ảnh mới.
+                })}
               </Text>
             )}
             {noLines ? (
               <Text style={styles.error}>
-                Không đọc được dòng nào. Thử ảnh rõ hơn, hoặc chọn “Đã đặt đúng
-                như đơn” ở mục Đặt hàng.
+                Không đọc được dòng nào. Thử ảnh rõ hơn, hoặc tự so phiếu với
+                đơn đã đặt.
               </Text>
             ) : (
               <Text style={review.allOk ? styles.okBanner : styles.warnBanner}>
@@ -423,18 +421,14 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
                   onPress={() => setAsking(line)}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.secondaryText}>
-                    Món khác… (nhớ cho lần sau)
-                  </Text>
+                  <Text style={styles.secondaryText}>Món khác…</Text>
                 </Pressable>
               </View>
             ))}
 
             {review.matched.length > 0 && (
               <>
-                <Text style={styles.note}>
-                  Tên nhà cung cấp đã khớp (đã nhớ hoặc đoán). Nhầm thì bấm Sửa
-                </Text>
+                <Text style={styles.note}>Đã khớp</Text>
                 {review.matched.map(({ line, itemId, via }, i) => (
                   <View key={`m${i}`} style={styles.row}>
                     <Text style={styles.name}>{line.name}</Text>

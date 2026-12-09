@@ -197,7 +197,6 @@ export function ItemForm({
             style={styles.input}
             value={values.name}
             onChangeText={(t) => setField("name", t)}
-            placeholder="Ví dụ: Trà xanh"
           />
           {errors.name && <Text style={styles.error}>{errors.name}</Text>}
 
@@ -206,7 +205,6 @@ export function ItemForm({
             style={styles.input}
             value={values.name_zh}
             onChangeText={(t) => setField("name_zh", t)}
-            placeholder="Ví dụ: 綠茶"
           />
 
           <Text style={styles.label}>Nhóm *</Text>
@@ -241,7 +239,6 @@ export function ItemForm({
             style={styles.input}
             value={values.unit}
             onChangeText={(t) => setField("unit", t)}
-            placeholder="Ví dụ: Bao, Thùng, Bình"
           />
           {errors.unit && <Text style={styles.error}>{errors.unit}</Text>}
 
@@ -250,7 +247,6 @@ export function ItemForm({
             style={styles.input}
             value={values.unit_zh}
             onChangeText={(t) => setField("unit_zh", t)}
-            placeholder="Ví dụ: 包, 箱, 瓶"
           />
 
           <Text style={styles.label}>
@@ -261,7 +257,6 @@ export function ItemForm({
             value={values.case_size}
             onChangeText={(t) => setField("case_size", t)}
             keyboardType="number-pad"
-            placeholder="Để trống nếu không tính theo thùng"
           />
           {errors.case_size && (
             <Text style={styles.error}>{errors.case_size}</Text>
@@ -283,7 +278,6 @@ export function ItemForm({
               value={values.shelf_life}
               onChangeText={(t) => setField("shelf_life", t)}
               keyboardType="number-pad"
-              placeholder="Ví dụ: 12"
             />
             <UnitToggle
               value={values.shelf_life_unit}
@@ -300,7 +294,6 @@ export function ItemForm({
             value={values.shelf_life_from_receipt_days}
             onChangeText={(t) => setField("shelf_life_from_receipt_days", t)}
             keyboardType="number-pad"
-            placeholder="Ví dụ: 14"
           />
           {errors.shelf_life_from_receipt_days && (
             <Text style={styles.error}>
@@ -318,7 +311,6 @@ export function ItemForm({
                 if (t.trim() === "") setField("track_in_use", null);
               }}
               keyboardType="number-pad"
-              placeholder="Ví dụ: 3"
             />
             <UnitToggle
               value={values.shelf_life_after_open_unit}
@@ -331,13 +323,7 @@ export function ItemForm({
 
           {values.shelf_life_after_open.trim() !== "" && (
             <View style={styles.switchRow}>
-              <View style={styles.switchTextCol}>
-                <Text style={styles.switchLabel}>Theo dõi Đang dùng</Text>
-                <Text style={styles.switchHint}>
-                  Khui ra thì vào Đang dùng để nhắc hạn. Mặc định bật khi hạn
-                  sau khui trên 7 ngày.
-                </Text>
-              </View>
+              <Text style={styles.switchLabel}>Theo dõi Đang dùng</Text>
               <Switch
                 value={inUseSwitchValue(values)}
                 onValueChange={(val) => setField("track_in_use", val)}
@@ -356,14 +342,9 @@ export function ItemForm({
           </View>
 
           <View style={styles.switchRow}>
-            <View style={styles.switchTextCol}>
-              <Text style={styles.switchLabel}>
-                Không cần kiểm kho (ngừng bán)
-              </Text>
-              <Text style={styles.switchHint}>
-                Món vẫn hiện nhưng không tính vào Chưa kiểm
-              </Text>
-            </View>
+            <Text style={styles.switchLabel}>
+              Không cần kiểm kho (ngừng bán)
+            </Text>
             <Switch
               value={values.skip_count}
               onValueChange={(val) => setField("skip_count", val)}
@@ -491,9 +472,7 @@ const styles = themedStyles((c: Palette) => ({
     minHeight: 48,
     marginTop: 4,
   },
-  switchTextCol: { flex: 1, paddingRight: 12 },
   switchLabel: { fontSize: 15, fontWeight: "600", color: c.ink, flex: 1 },
-  switchHint: { fontSize: 13, color: c.muted, marginTop: 2 },
   error: { color: c.red, fontSize: 13 },
   offlineNote: {
     color: c.red,

@@ -498,7 +498,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         lock === "noNext"
           ? "Đây là đơn mới nhất, chưa có đơn ngày sau. Chỉ nhận khi hàng đã thật sự về."
           : undefined,
-      confirmText: "Đã nhận hàng",
+      confirmText: "Nhận hàng",
       onConfirm: () => void commitGroupReceive(blockKey, plan.lines, lineItems),
     });
   }
@@ -607,7 +607,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                   }
                   accessibilityRole="button"
                 >
-                  <Text style={styles.primaryText}>Đã nhận hàng</Text>
+                  <Text style={styles.primaryText}>Nhận hàng</Text>
                 </Pressable>
               </View>
             </View>
@@ -615,9 +615,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         })}
         {receivedList.length > 0 && (
           <>
-            <Text style={styles.section}>
-              Đã nhận gần đây (gỡ nếu nhận nhầm)
-            </Text>
+            <Text style={styles.section}>Đã nhận gần đây</Text>
             {receivedList.map((block) => {
               const group = groups.find((g) => g.id === block.groupId);
               return (
@@ -714,11 +712,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                       </Text>
                       <TextInput
                         style={styles.input}
-                        placeholder={
-                          editingItem?.track_mfg_date
-                            ? "bắt buộc, vd 28"
-                            : "vd 28"
-                        }
+                        placeholder="dd/mm"
                         value={mfgInputs[editingLine.id] ?? ""}
                         onChangeText={(t) =>
                           setMfgInputs((p) => ({ ...p, [editingLine.id]: t }))

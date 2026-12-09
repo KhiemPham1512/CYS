@@ -76,7 +76,7 @@ describe("parseGeminiResponse", () => {
     ).toEqual({
       ok: false,
       error:
-        "Hết hạn mức đọc ảnh. Thử lại sau hoặc chọn 'Đã đặt đúng như đơn'.",
+        "Hết hạn mức đọc ảnh. Thử lại sau hoặc tự so phiếu với đơn đã đặt.",
     });
     expect(parseGeminiResponse({ candidates: [] })).toMatchObject({
       ok: false,

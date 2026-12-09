@@ -93,7 +93,7 @@ export type GroupReceiptPlan =
     }
   | { ok: false; errors: { key: string; name: string; error: string }[] };
 
-// Một nút "Đã nhận hàng" cho cả Nhóm: có dòng nào sai thì chặn cả Nhóm và nêu từng dòng.
+// Một nút "Nhận hàng" cho cả Nhóm: có dòng nào sai thì chặn cả Nhóm và nêu từng dòng.
 export function planGroupReceipt(inputs: GroupLineInput[]): GroupReceiptPlan {
   const lines: Extract<GroupReceiptPlan, { ok: true }>["lines"] = [];
   const errors: { key: string; name: string; error: string }[] = [];

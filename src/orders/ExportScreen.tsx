@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CloseButton } from "../ui/CloseButton";
 import { Loading } from "../ui/Loading";
 import { Text } from "../ui/Text";
 import { TextInput } from "../ui/TextInput";
@@ -403,6 +404,9 @@ export function ExportScreen({ branchId, branchName }: Props) {
             { paddingTop: top + 12, paddingBottom: bottom },
           ]}
         >
+          <View style={styles.modalHead}>
+            <CloseButton onPress={() => setTarget(null)} />
+          </View>
           <ScrollView>
             {model ? (
               <View style={styles.paperWrap}>
@@ -419,18 +423,12 @@ export function ExportScreen({ branchId, branchName }: Props) {
           {message ? <Text style={styles.error}>{message}</Text> : null}
           <View style={styles.btnRow}>
             <Pressable
-              style={[styles.secondary, styles.half]}
-              onPress={() => setTarget(null)}
-            >
-              <Text style={styles.secondaryText}>Đóng</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.primary, styles.half]}
+              style={styles.primary}
               onPress={() => void save(false)}
               disabled={busy}
             >
               <Text style={styles.primaryText}>
-                {busy ? "Đang lưu..." : "Lưu ảnh này"}
+                {busy ? "Đang lưu..." : "Lưu ảnh"}
               </Text>
             </Pressable>
           </View>
@@ -443,11 +441,10 @@ export function ExportScreen({ branchId, branchName }: Props) {
         onRequestClose={() => setWebShots(null)}
       >
         <View style={styles.modal}>
+          <View style={styles.modalHead}>
+            <CloseButton onPress={() => setWebShots(null)} />
+          </View>
           <ScrollView contentContainerStyle={styles.pad}>
-            <Text style={styles.label}>
-              Ảnh đã tạo. Bấm Lưu ảnh rồi chọn "Lưu hình ảnh" để vào Ảnh (hoặc
-              chạm giữ ảnh).
-            </Text>
             {/* shortcut: mọi ảnh (PNG 1240x1754 dạng data URI) nằm cùng lúc trong bộ nhớ; ít Nhóm nên chưa tách, nặng máy thì cho lưu từng Nhóm. */}
             {(webShots ?? []).map((s, i) => (
               <View key={`${i}-${s.name}`} style={styles.shotCard}>
@@ -467,14 +464,6 @@ export function ExportScreen({ branchId, branchName }: Props) {
             ))}
           </ScrollView>
           {message ? <Text style={styles.error}>{message}</Text> : null}
-          <View style={styles.btnRow}>
-            <Pressable
-              style={[styles.secondary, styles.half]}
-              onPress={() => setWebShots(null)}
-            >
-              <Text style={styles.secondaryText}>Xong</Text>
-            </Pressable>
-          </View>
         </View>
       </Modal>
     </View>
@@ -535,8 +524,12 @@ const styles = themedStyles((c: Palette) => ({
   groupText: { fontSize: 16, fontWeight: "600", color: c.accentDeep },
   error: { color: c.red, fontSize: 14, textAlign: "center", padding: 8 },
   modal: { flex: 1, backgroundColor: c.bg, paddingTop: 40 },
-  btnRow: { flexDirection: "row", gap: 8, padding: 16 },
-  half: { flex: 1 },
+  modalHead: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 8,
+  },
+  btnRow: { padding: 16 },
   primary: {
     backgroundColor: c.accentDeep,
     borderRadius: 14,
@@ -546,15 +539,4 @@ const styles = themedStyles((c: Palette) => ({
     minHeight: 48,
   },
   primaryText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
-  secondary: {
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 14,
-    padding: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 48,
-    backgroundColor: c.surface,
-  },
-  secondaryText: { color: c.ink, fontSize: 16, fontWeight: "600" },
 }));

@@ -317,9 +317,7 @@ export function BulkEditScreen({ branchId }: Props) {
           onPress={() => void save()}
           accessibilityRole="button"
         >
-          <Text style={styles.primaryText}>
-            {saving ? "Đang lưu…" : "Lưu các thay đổi"}
-          </Text>
+          <Text style={styles.primaryText}>{saving ? "Đang lưu…" : "Lưu"}</Text>
         </Pressable>
       </View>
     </View>

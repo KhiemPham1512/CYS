@@ -26,7 +26,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Loading } from "./src/ui/Loading";
+import { GuideSheet } from "./src/guide/GuideSheet";
 import type { Session } from "@supabase/supabase-js";
 import { BlurTargetView } from "expo-blur";
 import { supabase } from "./src/lib/supabase";
@@ -70,6 +72,7 @@ import { UseScreen } from "./src/stock/UseScreen";
 import { ReadOrderScreen } from "./src/supplier/ReadOrderScreen";
 
 const LOCKED_MESSAGE = "Người dùng này đã bị khóa. Liên hệ Quản trị.";
+const GUIDE_SEEN_KEY = "cys.guide-seen";
 // RLS không phân biệt bị khóa, bị gỡ hay đã Chuyển quán.
 const NO_ACCESS_MESSAGE =
   "Bạn không còn ở Chi nhánh này (bị khóa, bị gỡ hoặc đã chuyển quán). Đăng nhập lại hoặc liên hệ Quản trị.";
@@ -434,6 +437,20 @@ function HomeScreen({
     return () => sub.remove();
   }, []);
   const [devMode, setDevMode] = useState(false);
+  // Hướng dẫn: lần đầu vào app trên máy này tự mở mục lục; sau đó mở bằng nút ? ở Tồn kho.
+  const [guideOpen, setGuideOpen] = useState(false);
+  const hasBranch = !!branch;
+  useEffect(() => {
+    if (!hasBranch) return;
+    AsyncStorage.getItem(GUIDE_SEEN_KEY)
+      .then((seen) => {
+        if (seen) return;
+        setGuideOpen(true);
+        // Đánh dấu ngay khi mở: chỉ tự hiện một lần, bỏ dở thì xem lại bằng nút ?.
+        return AsyncStorage.setItem(GUIDE_SEEN_KEY, "1");
+      })
+      .catch(() => {}); // không đọc được bộ nhớ máy: bỏ qua, vẫn mở bằng nút ?
+  }, [hasBranch]);
   const devTapRef = useRef<{ count: number; firstAt: number }>({
     count: 0,
     firstAt: 0,
@@ -526,9 +543,7 @@ function HomeScreen({
       case "export":
         return <ExportScreen branchId={id} branchName={branch.branch_name} />;
       case "count":
-        return (
-          <CountScreen branchId={id} onDone={() => replaceView("stock")} />
-        );
+        return <CountScreen branchId={id} />;
       case "menu":
         return (
           <MenuScreen
@@ -622,6 +637,17 @@ function HomeScreen({
               {theme === "pink" && view === "stock" && (
                 <Bow color={palette.accent} width={26} />
               )}
+              {view === "stock" && (
+                <Pressable
+                  onPress={() => setGuideOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Hướng dẫn"
+                  hitSlop={6}
+                  style={styles.helpButton}
+                >
+                  <Glyph name="help" color={palette.accentDeep} size={26} />
+                </Pressable>
+              )}
               <Pressable
                 onPress={onLogoPress}
                 accessibilityRole="button"
@@ -669,6 +695,7 @@ function HomeScreen({
           blurTarget={blurTarget}
         />
         <TabBar selected={selectedTab} hubOpen={hubOpen} onSelect={onTab} />
+        {guideOpen && <GuideSheet onClose={() => setGuideOpen(false)} />}
       </View>
     );
   }
@@ -784,6 +811,12 @@ const makeStyles = (c: Palette) =>
       paddingBottom: 8,
     },
     topTitle: { flex: 1 },
+    helpButton: {
+      width: 40,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     screenTitle: { fontSize: 24, fontFamily: fontFamily.bold, color: c.ink },
     branchSub: { fontSize: 12, color: c.muted, fontFamily: fontFamily.regular },
     devStrip: {

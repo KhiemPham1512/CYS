@@ -397,11 +397,7 @@ export function OwedScreen({ branchId }: Props) {
                       </Text>
                       <TextInput
                         style={styles.input}
-                        placeholder={
-                          editingItem.track_mfg_date
-                            ? "bắt buộc, vd 28"
-                            : "vd 28"
-                        }
+                        placeholder="dd/mm"
                         value={mfgInputs[editingItem.id] ?? ""}
                         onChangeText={(t) =>
                           setMfgInputs((p) => ({ ...p, [editingItem.id]: t }))

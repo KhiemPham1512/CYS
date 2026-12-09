@@ -281,7 +281,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
         <View style={styles.searchRow}>
           <TextInput
             style={[styles.input, styles.search]}
-            placeholder="Tìm món (gõ không dấu được)"
+            placeholder="Tìm món"
             value={query}
             onChangeText={setQuery}
           />
@@ -338,11 +338,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
               </View>
               <TextInput
                 style={styles.input}
-                placeholder={
-                  item.case_size !== null
-                    ? "Gõ số lớn rồi Lưu (vd 1T+3)"
-                    : "Gõ số lớn rồi Lưu"
-                }
+                placeholder="Số lượng"
                 value={inputs[item.id] ?? ""}
                 onChangeText={(t) => setInputs((p) => ({ ...p, [item.id]: t }))}
               />
@@ -416,9 +412,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
           onPress={() => void handleSave()}
           accessibilityRole="button"
         >
-          <Text style={styles.primaryText}>
-            {saving ? "Đang lưu…" : `Lưu Ghi dùng (${parsed.rows.length} món)`}
-          </Text>
+          <Text style={styles.primaryText}>{saving ? "Đang lưu…" : "Lưu"}</Text>
         </Pressable>
       </View>
     </View>

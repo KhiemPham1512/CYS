@@ -6,7 +6,7 @@ Thuật ngữ (GLOSSARY): Đơn đặt hàng, Hàng đang về, Tồn kho dự t
 
 - Mỗi Đơn đặt hàng thuộc **một Nhóm**; mỗi dòng = món (cùng Nhóm) + số lượng > 0 (đơn vị tính của món; gõ được `1T+3` như Ghi dùng).
 - Mỗi Nhóm có **tối đa một Đơn đặt hàng nháp** cùng lúc. Nháp sửa/xóa thoải mái.
-- Nút **"Đã đặt đúng như đơn"**: đánh dấu đơn `placed_at = now()`. Từ lúc đó đơn **khóa** (không sửa dòng, không xóa) và các dòng của nó là **Hàng đang về**.
+- Nút **"Đặt hàng"** (trước 09/12/2026 ghi "Đã đặt đúng như đơn"): đánh dấu đơn `placed_at = now()`. Từ lúc đó đơn **khóa** (không sửa dòng, không xóa) và các dòng của nó là **Hàng đang về**.
 - **Hàng đang về** của món = tổng số lượng các dòng thuộc đơn đã đặt. Gỡ Hàng đang về khi nhận là việc của #8 (Nhận hàng), chưa làm ở đây.
 - **Tồn kho dự tính** = Tồn kho thực tế + Hàng đang về; tính ở module lõi `src/orders/`, không lưu.
 - Màn Tồn kho hiện thêm Hàng đang về và Tồn kho dự tính cho món có Hàng đang về.
@@ -27,7 +27,7 @@ Thuật ngữ (GLOSSARY): Đơn đặt hàng, Hàng đang về, Tồn kho dự t
 
 ## Giao diện (sau khi duyệt mô hình)
 
-Tab "Đặt hàng": chọn Nhóm → danh sách món kèm tồn → nhập số lượng → Lưu nháp → "Đã đặt đúng như đơn". Đơn đã đặt chỉ xem.
+Tab "Đặt hàng": chọn Nhóm → danh sách món kèm tồn → nhập số lượng → Lưu nháp → "Đặt hàng". Đơn đã đặt chỉ xem.
 
 ## Ngoài phạm vi
 
