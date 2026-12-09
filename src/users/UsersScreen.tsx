@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, Switch, useWindowDimensions, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
+  Switch,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { switchTrack, themedStyles } from "../theme/themedStyles";
@@ -9,11 +16,13 @@ import { Text } from "../ui/Text";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { CloseButton } from "../ui/CloseButton";
 import { Loading } from "../ui/Loading";
+import { Menu, type MenuItem } from "../ui/Menu";
+import { SheetRise } from "../ui/SheetRise";
+import { confirmAction } from "../ui/confirm";
+import { SCRIM } from "../ui/overlay";
 import {
-  deniedFor,
   validateNewUser,
   validatePassword,
-  type AdminRequest,
   type CallerRole,
 } from "../../supabase/functions/admin-users/logic.ts";
 import { useOnline } from "../lib/useOnline";
@@ -25,9 +34,7 @@ import {
   setLocked,
   type ManagedUser,
 } from "./api";
-
-// Bảng và form "Thêm Người dùng" đứng cạnh nhau chỉ khi bảng còn đủ chỗ (trừ thanh bên + form).
-const SPLIT_LAYOUT = 1280;
+import { userActions } from "./userActions";
 
 export function UsersScreen({
   branchId,
@@ -39,9 +46,7 @@ export function UsersScreen({
   role: CallerRole;
 }) {
   const online = useOnline();
-  const width = useWindowDimensions().width;
-  const wide = width >= WIDE_LAYOUT;
-  const split = width >= SPLIT_LAYOUT;
+  const wide = useWindowDimensions().width >= WIDE_LAYOUT;
   const [users, setUsers] = useState<ManagedUser[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -49,6 +54,8 @@ export function UsersScreen({
     null
   );
   const [resetFor, setResetFor] = useState<string | null>(null); // người đang mở ô đặt lại mật khẩu
+  const [showAdd, setShowAdd] = useState(false);
+  const [addKey, setAddKey] = useState(0); // làm mới form mỗi lần mở hộp nổi
 
   const reload = useCallback(async () => {
     setLoadError(null);
@@ -96,82 +103,91 @@ export function UsersScreen({
   }
 
   const disabled = !online || busyId !== null;
+  const addButton = (
+    <Pressable
+      style={styles.addButton}
+      onPress={() => {
+        setAddKey((k) => k + 1);
+        setShowAdd(true);
+      }}
+      accessibilityRole="button"
+    >
+      <Text style={styles.addButtonText}>+ Thêm người dùng</Text>
+    </Pressable>
+  );
+
+  const buildMenu = (u: ManagedUser) => {
+    const allowed = userActions(role, u, currentUserId);
+    if (allowed.length === 0) return null;
+    const items: MenuItem[] = allowed.map((action) => {
+      if (action === "reset_password") {
+        return {
+          key: action,
+          label: "Đặt lại mật khẩu",
+          onPress: () =>
+            setResetFor((prev) => (prev === u.user_id ? null : u.user_id)),
+        };
+      }
+      if (action === "set_admin") {
+        return {
+          key: action,
+          label: u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán",
+          onPress: () =>
+            void act(u.user_id, () => setAdmin(u.user_id, !u.is_admin)),
+        };
+      }
+      if (u.is_locked) {
+        return {
+          key: action,
+          label: "Mở khóa",
+          divider: true,
+          onPress: () => void act(u.user_id, () => setLocked(u.user_id, false)),
+        };
+      }
+      return {
+        key: action,
+        label: "Khóa tài khoản",
+        danger: true,
+        divider: true,
+        onPress: () =>
+          confirmAction({
+            title: `Khóa ${u.email}?`,
+            message:
+              "Người này bị đăng xuất và không vào app được cho tới khi mở khóa.",
+            confirmText: "Khóa",
+            destructive: true,
+            onConfirm: () =>
+              void act(u.user_id, () => setLocked(u.user_id, true)),
+          }),
+      };
+    });
+    return (
+      <Menu
+        items={items}
+        label={`Thao tác cho ${u.email}`}
+        disabled={disabled}
+      />
+    );
+  };
+
   const rows = users.map((u) => {
     const self = u.user_id === currentUserId;
-    // Hiện nút theo cùng luật máy chủ dùng (deniedFor).
-    const target = {
-      is_admin: u.is_admin,
-      is_owner: u.is_owner,
-      is_self: self,
-    };
-    const can = (req: AdminRequest) => !deniedFor(role, req, target);
-    const canLock =
-      !self && can({ action: "set_locked", user_id: u.user_id, locked: true });
-    const canAdmin =
-      !self &&
-      can({ action: "set_admin", user_id: u.user_id, is_admin: !u.is_admin });
-    const canReset = can({
-      action: "set_password",
-      user_id: u.user_id,
-      password: "",
-    });
-    const actions = (
-      <View style={styles.actions}>
-        {canLock && (
-          <Pressable
-            style={[styles.smallButton, disabled && styles.disabled]}
-            disabled={disabled}
-            onPress={() =>
-              act(u.user_id, () => setLocked(u.user_id, !u.is_locked))
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`${u.is_locked ? "Mở khóa" : "Khóa"} ${u.email}`}
-            accessibilityState={{ disabled }}
-          >
-            <Text style={styles.smallButtonText}>
-              {u.is_locked ? "Mở khóa" : "Khóa"}
-            </Text>
-          </Pressable>
-        )}
-        {canAdmin && (
-          <Pressable
-            style={[styles.smallButton, disabled && styles.disabled]}
-            disabled={disabled}
-            onPress={() =>
-              act(u.user_id, () => setAdmin(u.user_id, !u.is_admin))
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`${u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán"} ${u.email}`}
-            accessibilityState={{ disabled }}
-          >
-            <Text style={styles.smallButtonText}>
-              {u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán"}
-            </Text>
-          </Pressable>
-        )}
-        {canReset && (
-          <Pressable
-            style={[styles.smallButton, disabled && styles.disabled]}
-            disabled={disabled}
-            onPress={() =>
-              setResetFor(resetFor === u.user_id ? null : u.user_id)
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`Đặt lại mật khẩu ${u.email}`}
-            accessibilityState={{ disabled }}
-          >
-            <Text style={styles.smallButtonText}>Đặt lại mật khẩu</Text>
-          </Pressable>
-        )}
-      </View>
-    );
-    const badges = (
+    const menu = buildMenu(u);
+    const roleContent =
+      u.is_owner || u.is_admin ? (
+        <View style={styles.badges}>
+          {u.is_owner && <Text style={styles.badge}>Cấp cao</Text>}
+          {u.is_admin && <Text style={styles.badge}>Quản trị quán</Text>}
+        </View>
+      ) : (
+        <Text style={styles.mutedText}>Nhân viên</Text>
+      );
+    const statusContent = u.is_locked ? (
       <View style={styles.badges}>
-        {u.is_admin && <Text style={styles.badge}>Quản trị quán</Text>}
-        {u.is_locked && (
-          <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
-        )}
+        <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
       </View>
+    ) : (
+      <Text style={styles.mutedText}>Hoạt động</Text>
     );
     const err = rowError?.id === u.user_id && (
       <Text style={styles.error}>{rowError.msg}</Text>
@@ -184,27 +200,44 @@ export function UsersScreen({
         onClose={() => setResetFor(null)}
       />
     );
-    return wide ? (
-      <View key={u.user_id} style={styles.trWide}>
-        <View style={styles.colEmail}>
-          <Text style={styles.email}>
-            {u.email}
-            {self ? " (bạn)" : ""}
-          </Text>
-          {err}
-          {resetForm}
+    if (wide) {
+      return (
+        <View key={u.user_id} style={styles.trWide}>
+          <View style={styles.colEmail}>
+            <Text style={styles.email}>
+              {u.email}
+              {self ? <Text style={styles.mutedInline}> (bạn)</Text> : null}
+            </Text>
+            {err}
+            {resetForm}
+          </View>
+          <View style={styles.colRole}>{roleContent}</View>
+          <View style={styles.colStatus}>{statusContent}</View>
+          <View style={styles.colMenu}>{menu}</View>
         </View>
-        <View style={styles.colState}>{badges}</View>
-        <View style={styles.colActions}>{actions}</View>
-      </View>
-    ) : (
-      <View key={u.user_id} style={styles.row}>
-        <Text style={styles.email}>
-          {u.email}
-          {self ? " (bạn)" : ""}
-        </Text>
-        {badges}
-        {actions}
+      );
+    }
+    return (
+      <View key={u.user_id} style={styles.mobileCard}>
+        <View style={styles.mobileTop}>
+          <View style={styles.mobileInfo}>
+            <Text style={styles.email}>
+              {u.email}
+              {self ? <Text style={styles.mutedInline}> (bạn)</Text> : null}
+            </Text>
+            <View style={styles.badges}>
+              {u.is_owner && <Text style={styles.badge}>Cấp cao</Text>}
+              {u.is_admin && <Text style={styles.badge}>Quản trị quán</Text>}
+              {!u.is_owner && !u.is_admin && (
+                <Text style={styles.mutedText}>Nhân viên</Text>
+              )}
+              {u.is_locked && (
+                <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
+              )}
+            </View>
+          </View>
+          {menu}
+        </View>
         {err}
         {resetForm}
       </View>
@@ -212,57 +245,77 @@ export function UsersScreen({
   });
 
   const empty = users.length === 0 && (
-    <Text style={styles.emptyText}>
-      Chi nhánh này chưa có Người dùng. Tạo tài khoản đầu tiên ở form &quot;Thêm
-      Người dùng&quot;.
-    </Text>
+    <Text style={styles.emptyText}>Chi nhánh này chưa có Người dùng.</Text>
   );
-  const newUserForm = (
-    <NewUserForm
-      disabled={!online}
-      onCreated={reload}
-      branchId={branchId}
-      allowAdmin={role === "owner"}
-    />
+
+  const modal = (
+    <Modal
+      visible={showAdd}
+      animationType="fade"
+      transparent
+      onRequestClose={() => setShowAdd(false)}
+    >
+      <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
+        <SheetRise style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.title}>Thêm người dùng</Text>
+            <CloseButton onPress={() => setShowAdd(false)} />
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled">
+            <NewUserForm
+              key={addKey}
+              disabled={!online}
+              onCreated={reload}
+              branchId={branchId}
+              allowAdmin={role === "owner"}
+            />
+          </ScrollView>
+        </SheetRise>
+      </KeyboardAvoidingView>
+    </Modal>
   );
+
   if (!wide) {
     return (
       <ScrollView contentContainerStyle={styles.container}>
+        <PageHeader
+          title="Người dùng"
+          sub={`${users.length} tài khoản`}
+          right={addButton}
+        />
         {!online && (
           <Text style={styles.error}>Mất mạng, chưa thay đổi được</Text>
         )}
         {empty}
         {rows}
-        {newUserForm}
+        {modal}
       </ScrollView>
     );
   }
+
   return (
     <ScrollView contentContainerStyle={styles.pageWide}>
       <View style={styles.innerWide}>
-        <PageHeader title="Người dùng" sub={`${users.length} tài khoản`} />
+        <PageHeader
+          title="Người dùng"
+          sub={`${users.length} tài khoản`}
+          right={addButton}
+        />
         {!online && (
           <Text style={styles.error}>Mất mạng, chưa thay đổi được</Text>
         )}
-        <View style={split ? styles.split : styles.stack}>
-          <View style={[styles.card, split && styles.tableCard]}>
-            <View style={[styles.trWide, styles.thWide]}>
-              <Text style={[styles.th, styles.colEmail]}>EMAIL</Text>
-              <Text style={[styles.th, styles.colState]}>VAI TRÒ</Text>
-              <Text style={[styles.th, styles.colActions, styles.thRight]}>
-                THAO TÁC
-              </Text>
-            </View>
-            {empty && <View style={styles.trWide}>{empty}</View>}
-            {rows}
+        <View style={styles.card}>
+          <View style={[styles.trWide, styles.thWide]}>
+            <Text style={[styles.th, styles.colEmail]}>EMAIL</Text>
+            <Text style={[styles.th, styles.colRole]}>VAI TRÒ</Text>
+            <Text style={[styles.th, styles.colStatus]}>TRẠNG THÁI</Text>
+            <View style={styles.colMenu} />
           </View>
-          <View
-            style={[styles.card, split ? styles.formCard : styles.formWide]}
-          >
-            {newUserForm}
-          </View>
+          {empty && <View style={styles.trWide}>{empty}</View>}
+          {rows}
         </View>
       </View>
+      {modal}
     </ScrollView>
   );
 }
@@ -319,7 +372,6 @@ function NewUserForm({
   const off = disabled || busy;
   return (
     <View style={styles.form}>
-      <Text style={styles.title}>Thêm Người dùng</Text>
       <TextInput
         style={styles.input}
         placeholder="Email"
@@ -434,17 +486,34 @@ function ResetPasswordForm({
 const styles = themedStyles((c: Palette) => ({
   container: { padding: 16, gap: 12 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  row: {
-    borderBottomWidth: 1,
-    borderBottomColor: c.line,
-    paddingVertical: 10,
-    gap: 6,
+  addButton: {
+    backgroundColor: c.accentDeep,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  addButtonText: { color: c.onAccent, fontSize: 15, fontWeight: "600" },
+  mobileCard: {
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+  },
+  mobileTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  mobileInfo: { flex: 1, gap: 6 },
   email: { fontSize: 16, fontWeight: "600", color: c.ink },
-  badges: { flexDirection: "row", gap: 6 },
+  mutedInline: { color: c.muted, fontWeight: "400" },
+  mutedText: { color: c.muted, fontSize: 14 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   badge: {
     backgroundColor: c.accentSoft,
     color: c.accentDeep,
+    fontSize: 13,
+    fontWeight: "600",
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -452,21 +521,11 @@ const styles = themedStyles((c: Palette) => ({
   },
   badgeLocked: { backgroundColor: c.redSoft, color: c.red },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  smallButton: {
-    borderWidth: 1,
-    borderColor: c.accentDeep,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  smallButtonText: { color: c.accentDeep, fontWeight: "600" },
-  form: { gap: 10, marginTop: 16 },
+  form: { gap: 10 },
   resetBox: { gap: 8, marginTop: 8 },
   resetSave: { paddingHorizontal: 20, minHeight: 44 },
   pageWide: { padding: 24 },
   innerWide: { width: "100%", maxWidth: 1200, alignSelf: "center", gap: 16 },
-  split: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
   card: {
     backgroundColor: c.surface,
     borderWidth: 1,
@@ -474,26 +533,46 @@ const styles = themedStyles((c: Palette) => ({
     borderRadius: 16,
     overflow: "hidden",
   },
-  tableCard: { flex: 1 },
-  stack: { gap: 20 },
-  formCard: { width: 340, padding: 16 },
-  formWide: { padding: 16, maxWidth: 480 },
   trWide: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    minHeight: 60,
+    minHeight: 56,
     borderBottomWidth: 1,
     borderBottomColor: c.line,
   },
   thWide: { minHeight: 40, backgroundColor: c.accentSoft },
   th: { fontSize: 11, fontWeight: "700", letterSpacing: 1, color: c.muted },
-  thRight: { textAlign: "right" },
   colEmail: { flex: 3, minWidth: 200 },
-  colState: { flex: 2, minWidth: 90 },
-  colActions: { flex: 3, minWidth: 250, alignItems: "flex-end" },
+  colRole: { flex: 1.5, minWidth: 110 },
+  colStatus: { flex: 1.2, minWidth: 90 },
+  colMenu: { width: 52, alignItems: "flex-end" },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: SCRIM,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "90%",
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    padding: 20,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
   title: { fontSize: 18, fontWeight: "700", color: c.ink },
   input: {
     borderWidth: 1,
@@ -508,7 +587,8 @@ const styles = themedStyles((c: Palette) => ({
     borderRadius: 8,
     padding: 14,
     alignItems: "center",
-    minHeight: 48,
+    justifyContent: "center",
+    minHeight: 44,
   },
   buttonText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
   disabled: { opacity: 0.5 },

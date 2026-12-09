@@ -21,13 +21,12 @@ describe("adminWebView", () => {
 });
 
 describe("ADMIN_PAGES", () => {
-  it("thanh bên trái có đúng 4 mục theo thứ tự: Nhật ký, Người dùng, Danh mục, Sửa hàng loạt", () => {
-    expect(ADMIN_PAGES.map((p) => p.label)).toEqual([
-      "Nhật ký thay đổi",
-      "Người dùng",
-      "Danh mục",
-      "Sửa hàng loạt",
+  it("thanh bên trái có đúng 3 mục theo thứ tự: Nhật ký, Người dùng, Danh mục và không còn bulk", () => {
+    expect(ADMIN_PAGES).toEqual([
+      { key: "audit", label: "Nhật ký", icon: "history" },
+      { key: "users", label: "Người dùng", icon: "users" },
+      { key: "catalog", label: "Danh mục", icon: "package" },
     ]);
-    expect(new Set(ADMIN_PAGES.map((p) => p.key)).size).toBe(4);
+    expect(ADMIN_PAGES.map((p) => p.key)).not.toContain("bulk");
   });
 });

@@ -1,11 +1,16 @@
-// Web: Quản trị chọn bảng điều khiển hoặc app tồn kho; nhân viên dùng app đầy đủ (iPhone qua Safari). Điện thoại giữ nguyên app.
-export type AdminPageKey = "audit" | "users" | "catalog" | "bulk";
+import type { GlyphKey } from "../ui/icons";
 
-export const ADMIN_PAGES: { key: AdminPageKey; label: string }[] = [
-  { key: "audit", label: "Nhật ký thay đổi" },
-  { key: "users", label: "Người dùng" },
-  { key: "catalog", label: "Danh mục" },
-  { key: "bulk", label: "Sửa hàng loạt" },
+// Web: Quản trị chọn bảng điều khiển hoặc app tồn kho; nhân viên dùng app đầy đủ (iPhone qua Safari). Điện thoại giữ nguyên app.
+export type AdminPageKey = "audit" | "users" | "catalog";
+
+export const ADMIN_PAGES: {
+  key: AdminPageKey;
+  label: string;
+  icon: GlyphKey;
+}[] = [
+  { key: "audit", label: "Nhật ký", icon: "history" },
+  { key: "users", label: "Người dùng", icon: "users" },
+  { key: "catalog", label: "Danh mục", icon: "package" },
 ];
 
 // Từ bề rộng này trở lên các màn quản trị dùng bố cục máy tính (thanh bên, bảng).

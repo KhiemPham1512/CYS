@@ -10,19 +10,25 @@ import {
 import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { switchTrack, themedStyles } from "../theme/themedStyles";
+import { useTheme } from "../theme/ThemeContext";
 import type { Palette } from "../theme/themes";
 import { PageHeader } from "../ui/PageHeader";
 import { Text } from "../ui/Text";
 import { Loading } from "../ui/Loading";
+import { Menu, type MenuItem } from "../ui/Menu";
+import { Glyph } from "../ui/icons";
 import type { Tables } from "../lib/database.types";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { loadCatalog, loadCatalogReadOnly, subscribeCatalog } from "./api";
+import { BulkEditScreen } from "./BulkEditScreen";
 import { ItemForm } from "./ItemForm";
-import { buildSections } from "./sections";
+import { buildSections, compareGroups } from "./sections";
 
 type Props = {
   branchId: string;
   isAdmin: boolean;
+  // Chỉ trang Quản trị web có Sửa hàng loạt (kể cả màn hẹp: iPhone qua Safari); app điện thoại không có.
+  bulkEdit?: boolean;
 };
 
 type SectionData = {
@@ -30,8 +36,9 @@ type SectionData = {
   data: Tables<"items">[];
 };
 
-export function CatalogScreen({ branchId, isAdmin }: Props) {
+export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
   const wide = useWindowDimensions().width >= WIDE_LAYOUT;
+  const { palette } = useTheme();
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [readOnly, setReadOnly] = useState(false);
@@ -41,6 +48,8 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
 
   const [query, setQuery] = useState("");
   const [showHidden, setShowHidden] = useState(false);
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [bulk, setBulk] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<Tables<"items"> | null>(null);
 
@@ -77,12 +86,19 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
     };
   }, [branchId, fetchCatalog]);
 
+  const sortedGroups = useMemo(() => [...groups].sort(compareGroups), [groups]);
+
+  // Bộ lọc nhóm chỉ áp dụng ở bố cục rộng để giữ nguyên màn điện thoại.
   const sections = useMemo<SectionData[]>(() => {
-    return buildSections(groups, items, { query, showHidden }).map((s) => ({
+    return buildSections(groups, items, {
+      query,
+      showHidden,
+      groupId: wide ? groupFilter : null,
+    }).map((s) => ({
       group: s.group,
       data: s.items,
     }));
-  }, [groups, items, query, showHidden]);
+  }, [groups, items, query, showHidden, wide, groupFilter]);
 
   function openCreate() {
     setEditingItem(null);
@@ -93,6 +109,18 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
     if (!canEdit) return;
     setEditingItem(item);
     setFormVisible(true);
+  }
+
+  if (bulk) {
+    return (
+      <BulkEditScreen
+        branchId={branchId}
+        onClose={() => {
+          setBulk(false);
+          void fetchCatalog();
+        }}
+      />
+    );
   }
 
   if (loading) {
@@ -124,6 +152,40 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
   }
 
   const isCatalogEmpty = groups.length === 0 && items.length === 0;
+  const selectedGroup = sortedGroups.find((g) => g.id === groupFilter) ?? null;
+
+  const moreMenuItems: MenuItem[] = [
+    ...(canEdit && bulkEdit
+      ? [
+          {
+            key: "bulk",
+            label: "Sửa hàng loạt",
+            onPress: () => setBulk(true),
+          },
+        ]
+      : []),
+    {
+      key: "showHidden",
+      label: "Hiện món đã ẩn",
+      selected: showHidden,
+      onPress: () => setShowHidden((v) => !v),
+    },
+  ];
+
+  const groupMenuItems: MenuItem[] = [
+    {
+      key: "all",
+      label: "Tất cả",
+      selected: groupFilter === null,
+      onPress: () => setGroupFilter(null),
+    },
+    ...sortedGroups.map((g) => ({
+      key: g.id,
+      label: g.name,
+      selected: groupFilter === g.id,
+      onPress: () => setGroupFilter(g.id),
+    })),
+  ];
 
   return (
     <View style={styles.container}>
@@ -132,6 +194,20 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
           title="Danh mục"
           sub={`${items.length} món · ${groups.length} nhóm`}
           style={styles.headWide}
+          right={
+            <>
+              {canEdit && (
+                <Pressable
+                  style={styles.addButton}
+                  onPress={openCreate}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.addButtonText}>+ Thêm món</Text>
+                </Pressable>
+              )}
+              <Menu items={moreMenuItems} label="Thêm thao tác Danh mục" />
+            </>
+          }
         />
       )}
       <View style={[styles.toolbar, wide && styles.toolbarWide]}>
@@ -141,31 +217,51 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
           value={query}
           onChangeText={setQuery}
         />
-        <View style={styles.controlsRow}>
-          <View style={styles.switchWrap}>
-            <Switch
-              value={showHidden}
-              onValueChange={setShowHidden}
-              trackColor={switchTrack()}
-            />
-            <Text style={styles.switchText}>Hiện món đã ẩn</Text>
+        {wide ? (
+          <Menu
+            items={groupMenuItems}
+            label="Lọc theo nhóm"
+            triggerStyle={styles.filterTrigger}
+            trigger={
+              <>
+                <Text style={styles.filterTriggerText}>
+                  Nhóm: {selectedGroup ? selectedGroup.name : "Tất cả"}
+                </Text>
+                <Glyph name="chevDown" color={palette.muted} size={16} />
+              </>
+            }
+          />
+        ) : (
+          <View style={styles.controlsRow}>
+            <View style={styles.switchWrap}>
+              <Switch
+                value={showHidden}
+                onValueChange={setShowHidden}
+                trackColor={switchTrack()}
+              />
+              <Text style={styles.switchText}>Hiện món đã ẩn</Text>
+            </View>
+            {canEdit && (
+              <Pressable
+                style={styles.addButton}
+                onPress={openCreate}
+                accessibilityRole="button"
+              >
+                <Text style={styles.addButtonText}>+ Thêm món</Text>
+              </Pressable>
+            )}
+            {canEdit && bulkEdit && (
+              <Menu
+                items={moreMenuItems.filter((m) => m.key === "bulk")}
+                label="Thêm thao tác Danh mục"
+              />
+            )}
           </View>
-          {canEdit && (
-            <Pressable
-              style={styles.addButton}
-              onPress={openCreate}
-              accessibilityRole="button"
-            >
-              <Text style={styles.addButtonText}>+ Thêm món</Text>
-            </Pressable>
-          )}
-        </View>
+        )}
       </View>
-      {(readOnly || !isAdmin) && (
-        <Text style={styles.readOnlyNote}>
-          {readOnly
-            ? "Danh mục quán này theo quán gốc. Sửa ở quán gốc, quán này tự cập nhật."
-            : "Chỉ Quản trị quán thêm hoặc sửa Danh mục."}
+      {readOnly && (
+        <Text style={[styles.readOnlyNote, wide && styles.readOnlyNoteWide]}>
+          Danh mục quán này theo quán gốc. Sửa ở quán gốc, quán này tự cập nhật.
         </Text>
       )}
 
@@ -354,11 +450,24 @@ const styles = themedStyles((c: Palette) => ({
   toolbarWide: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    flexWrap: "wrap",
+    gap: 12,
     paddingHorizontal: 24,
     borderBottomWidth: 0,
   },
-  searchWide: { flex: 1, maxWidth: 480 },
+  searchWide: { flex: 1, minWidth: 180, maxWidth: 480, minHeight: 44 },
+  filterTrigger: {
+    height: 44,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 8,
+    backgroundColor: c.surface,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  filterTriggerText: { fontSize: 15, color: c.ink },
   tablePage: { padding: 24, paddingTop: 8 },
   tableCard: {
     width: "100%",
@@ -443,4 +552,5 @@ const styles = themedStyles((c: Palette) => ({
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
+  readOnlyNoteWide: { paddingHorizontal: 24 },
 }));

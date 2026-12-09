@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ScrollView, Switch, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
+import { PageHeader } from "../ui/PageHeader";
+import { CloseButton } from "../ui/CloseButton";
+import { confirmAction } from "../ui/confirm";
 import { Text } from "../ui/Text";
 import { Loading } from "../ui/Loading";
 import { saveItemEdits } from "../admin/api";
@@ -13,7 +16,7 @@ import { diffItemEdits } from "./bulkEdit";
 import { toFormValues, type ItemFormValues } from "./itemFormModel";
 import { compareGroups, compareItems } from "./sections";
 
-type Props = { branchId: string };
+type Props = { branchId: string; onClose: () => void };
 
 type Col = { key: string; label: string; width: number };
 const COLS: Col[] = [
@@ -30,7 +33,7 @@ const widthOf = (k: string) => COLS.find((c) => c.key === k)?.width ?? 100;
 
 // Sửa Danh mục hàng loạt dạng bảng: sửa trực tiếp trong ô, dòng đã sửa tô vàng, lưu một lần.
 // Mỗi thay đổi tự vào Nhật ký nhờ trigger ở database.
-export function BulkEditScreen({ branchId }: Props) {
+export function BulkEditScreen({ branchId, onClose }: Props) {
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [readOnly, setReadOnly] = useState(false);
@@ -76,7 +79,25 @@ export function BulkEditScreen({ branchId }: Props) {
     [updates]
   );
   const errorCount = Object.keys(errors).length;
+  // Một món có thể vừa trong updates vừa có lỗi: đếm theo id để không tính hai lần.
+  const dirtyCount = new Set([...changedIds, ...Object.keys(errors)]).size;
+  const hasUnsaved = dirtyCount > 0;
   const canSave = updates.length > 0 && errorCount === 0 && !saving;
+
+  // Hỏi xác nhận trước khi thoát để tránh mất các ô vừa sửa nhầm tay.
+  const handleClose = () => {
+    if (hasUnsaved) {
+      confirmAction({
+        title: "Bỏ các sửa chưa lưu?",
+        message: `${dirtyCount} món chưa lưu sẽ mất.`,
+        confirmText: "Bỏ sửa",
+        destructive: true,
+        onConfirm: onClose,
+      });
+      return;
+    }
+    onClose();
+  };
 
   const valuesOf = (item: Tables<"items">) =>
     edits[item.id] ?? toFormValues(item);
@@ -119,29 +140,60 @@ export function BulkEditScreen({ branchId }: Props) {
     [groups, items]
   );
 
-  if (loading) return <Loading />;
+  const header = (
+    <PageHeader
+      title="Sửa hàng loạt"
+      sub="Danh mục"
+      right={<CloseButton onPress={handleClose} />}
+      style={styles.header}
+    />
+  );
+
+  if (loading)
+    return (
+      <View style={styles.container}>
+        {header}
+        <View style={styles.center}>
+          <Loading />
+        </View>
+      </View>
+    );
   if (loadError)
     return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>Không tải được Danh mục.</Text>
-        <Pressable style={styles.primary} onPress={() => void fetchData()}>
-          <Text style={styles.primaryText}>Thử lại</Text>
-        </Pressable>
+      <View style={styles.container}>
+        {header}
+        <View style={styles.center}>
+          <Text style={styles.errorText}>Không tải được Danh mục.</Text>
+          <Pressable
+            style={styles.primary}
+            onPress={() => {
+              setLoading(true);
+              void fetchData();
+            }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryText}>Thử lại</Text>
+          </Pressable>
+        </View>
       </View>
     );
   if (readOnly)
     return (
-      <View style={styles.center}>
-        <Text style={styles.barText}>
-          Danh mục quán này theo quán gốc. Sửa ở quán gốc, quán này tự cập nhật.
-        </Text>
+      <View style={styles.container}>
+        {header}
+        <View style={styles.center}>
+          <Text style={styles.barText}>
+            Danh mục quán này theo quán gốc. Sửa ở quán gốc, quán này tự cập
+            nhật.
+          </Text>
+        </View>
       </View>
     );
 
   return (
     <View style={styles.container}>
+      {header}
       <ScrollView contentContainerStyle={styles.pad}>
-        <Text style={styles.title}>Sửa hàng loạt Danh mục</Text>
         {errorCount > 0 && (
           <Text style={styles.summaryError} accessibilityRole="alert">
             Có {errorCount} món nhập sai, sửa các ô viền đỏ rồi mới lưu được.
@@ -312,14 +364,31 @@ export function BulkEditScreen({ branchId }: Props) {
 
       <View style={styles.bar}>
         <Text style={styles.barText}>Đã sửa {updates.length} món</Text>
-        <Pressable
-          style={[styles.primary, !canSave && styles.disabled]}
-          disabled={!canSave}
-          onPress={() => void save()}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryText}>{saving ? "Đang lưu…" : "Lưu"}</Text>
-        </Pressable>
+        <View style={styles.barActions}>
+          {hasUnsaved && (
+            <Pressable
+              style={[styles.secondary, saving && styles.disabled]}
+              disabled={saving}
+              onPress={() => {
+                setEdits({});
+                setMessage(null);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryText}>Hoàn tác</Text>
+            </Pressable>
+          )}
+          <Pressable
+            style={[styles.primary, !canSave && styles.disabled]}
+            disabled={!canSave}
+            onPress={() => void save()}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryText}>
+              {saving ? "Đang lưu…" : "Lưu"}
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -364,10 +433,20 @@ function UnitToggle({
 }
 
 const styles = themedStyles((c: Palette) => ({
-  container: { flex: 1 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  pad: { padding: 16, paddingBottom: 96, gap: 8 },
-  title: { fontSize: 20, fontWeight: "800", color: c.ink },
+  container: { flex: 1, width: "100%" },
+  header: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 12,
+  },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    gap: 12,
+  },
+  pad: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 96, gap: 8 },
   summaryError: { color: c.red, fontWeight: "600", fontSize: 14 },
   errorText: { color: c.red, fontSize: 14 },
   ok: { color: c.accentDeep, fontWeight: "600", fontSize: 14 },
@@ -394,12 +473,12 @@ const styles = themedStyles((c: Palette) => ({
   input: {
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
     fontSize: 14,
     backgroundColor: c.surface,
-    minHeight: 40,
+    minHeight: 44,
   },
   inputError: { borderColor: c.red },
   cellError: { color: c.red, fontSize: 12 },
@@ -408,9 +487,9 @@ const styles = themedStyles((c: Palette) => ({
   unit: {
     borderWidth: 1,
     borderColor: c.line,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: 8,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: "center",
     backgroundColor: c.surface,
   },
@@ -423,12 +502,25 @@ const styles = themedStyles((c: Palette) => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
     backgroundColor: c.surface,
     borderTopWidth: 1,
     borderColor: c.line,
   },
   barText: { fontSize: 15, fontWeight: "600", color: c.ink },
+  barActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  secondary: {
+    borderWidth: 1,
+    borderColor: c.accentDeep,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: c.surface,
+  },
+  secondaryText: { color: c.accentDeep, fontSize: 15, fontWeight: "600" },
   primary: {
     backgroundColor: c.accentDeep,
     borderRadius: 8,
