@@ -1,11 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import * as ImagePicker from "expo-image-picker";
 import { SCRIM } from "../ui/overlay";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
+import { SheetRise } from "../ui/SheetRise";
 import { Loading } from "../ui/Loading";
 import { loadCatalog, loadCatalogReadOnly } from "../catalog/api";
 import { compareGroups, compareItems } from "../catalog/sections";
@@ -481,12 +483,12 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
 
       <Modal
         visible={asking !== null}
-        animationType="slide"
+        animationType="fade"
         transparent
         onRequestClose={() => setAsking(null)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <SheetRise style={styles.modalCard}>
             <Text style={styles.modalTitle}>{asking?.name} là món nào?</Text>
             <ScrollView>
               {itemsByGroup.map(({ group, items: groupList }) => (
@@ -512,7 +514,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
             >
               <Text style={styles.secondaryText}>Để sau</Text>
             </Pressable>
-          </View>
+          </SheetRise>
         </View>
       </Modal>
     </View>

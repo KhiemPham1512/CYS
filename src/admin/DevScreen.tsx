@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import {

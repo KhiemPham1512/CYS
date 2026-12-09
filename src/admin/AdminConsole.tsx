@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { CatalogScreen } from "../catalog/CatalogScreen";
 import { BulkEditScreen } from "../catalog/BulkEditScreen";
 import {

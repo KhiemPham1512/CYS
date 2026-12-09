@@ -4,16 +4,17 @@ import { debounce } from "../lib/debounce";
 import {
   KeyboardAvoidingView,
   Modal,
-  Pressable,
   ScrollView,
   SectionList,
   StyleSheet,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
+import { SheetRise } from "../ui/SheetRise";
 import { Loading } from "../ui/Loading";
 import { CloseButton } from "../ui/CloseButton";
 import { loadCatalog, subscribeCatalog } from "../catalog/api";
@@ -580,12 +581,12 @@ export function StockScreen({ branchId }: Props) {
 
       <Modal
         visible={selectedItem !== null}
-        animationType="slide"
+        animationType="fade"
         transparent
         onRequestClose={() => setSelectedItem(null)}
       >
         <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <SheetRise style={styles.modalCard}>
             <ScrollView contentContainerStyle={styles.modalContent}>
               {selectedItem && (
                 <>
@@ -834,7 +835,7 @@ export function StockScreen({ branchId }: Props) {
                 </>
               )}
             </ScrollView>
-          </View>
+          </SheetRise>
         </KeyboardAvoidingView>
       </Modal>
     </View>

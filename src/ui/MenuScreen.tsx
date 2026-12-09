@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import {
   BackHandler,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Pressable } from "./Pressable";
 import { cleanDisplayName, initialsOf, MAX_NAME } from "../profile/name";
 import { loadProfile, pickAvatar, saveProfile } from "../profile/api";
 import { useTheme } from "../theme/ThemeContext";

@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import type { Branch } from "../branches/api";
 import type { WebMode } from "../navigation/adminWeb";
 import { themedStyles } from "../theme/themedStyles";

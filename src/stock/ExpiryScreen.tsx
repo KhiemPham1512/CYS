@@ -1,6 +1,7 @@
 import { debounce } from "../lib/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, View } from "react-native";
+import { Animated, ScrollView, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";

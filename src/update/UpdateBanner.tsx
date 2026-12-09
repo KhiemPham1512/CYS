@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AppState, Platform, Pressable, View } from "react-native";
+import { AppState, Platform, View } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";

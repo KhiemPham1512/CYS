@@ -2,15 +2,16 @@ import { SCRIM } from "../ui/overlay";
 import {
   KeyboardAvoidingView,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { Pressable } from "../ui/Pressable";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
+import { SheetRise } from "../ui/SheetRise";
 
 type Props = {
   visible: boolean;
@@ -42,12 +43,12 @@ export function ItemQtyModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="fade"
       transparent
       onRequestClose={onDone}
     >
       <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
-        <View style={styles.modalCard}>
+        <SheetRise style={styles.modalCard}>
           <ScrollView keyboardShouldPersistTaps="handled">
             <View style={styles.modalContent}>
               <Text style={styles.modalTitle}>{title}</Text>
@@ -89,7 +90,7 @@ export function ItemQtyModal({
               </View>
             </View>
           </ScrollView>
-        </View>
+        </SheetRise>
       </KeyboardAvoidingView>
     </Modal>
   );

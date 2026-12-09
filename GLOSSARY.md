@@ -102,7 +102,7 @@ Lần một Người dùng khai báo các Nguyên vật liệu đã lấy ra dù
 _Tránh_: xuất kho, tiêu thụ, lấy hàng
 
 **Hủy Ghi dùng**:
-Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ngày ghi; Tồn kho thực tế được hoàn lại và lần hủy vẫn được lưu lại. Sửa một Ghi dùng là hủy rồi ghi số mới.
+Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ngày ghi; Tồn kho thực tế được hoàn lại và lần hủy vẫn được lưu lại. Sửa một Ghi dùng là hủy rồi ghi số mới. Trên màn Ghi dùng, nút + trả lại từng đơn vị của lần Ghi dùng gần nhất của chính mình trong ngày (còn 1 thì hủy hẳn); màn không còn danh sách Ghi dùng trong ngày, xem lại ở Bàn giao ca.
 _Tránh_: xóa Ghi dùng, hoàn tác
 
 **Bàn giao ca**:
@@ -162,7 +162,7 @@ Bản ghi ai đã thay đổi gì, lúc nào, giá trị cũ và mới.
 _Tránh_: log, lịch sử, audit
 
 **Hồ sơ cá nhân**:
-Tên hiển thị và ảnh đại diện mà mỗi Người dùng tự sửa ở Menu; người cùng Chi nhánh thấy tên đó thay cho email ở Ghi dùng và Chế độ phát triển, để trống thì hiện email.
+Tên hiển thị và ảnh đại diện mà mỗi Người dùng tự sửa ở Menu; người cùng Chi nhánh thấy tên đó thay cho email ở Bàn giao ca và Chế độ phát triển, để trống thì hiện email.
 _Tránh_: profile, avatar, tài khoản (khi nói riêng tên và ảnh)
 
 **Chế độ phát triển**:

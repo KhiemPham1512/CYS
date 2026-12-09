@@ -8,6 +8,7 @@ import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
   type ComponentRef,
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -20,12 +21,12 @@ import {
   BackHandler,
   Easing,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Pressable } from "./src/ui/Pressable";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Loading } from "./src/ui/Loading";
 import { GuideSheet } from "./src/guide/GuideSheet";
@@ -336,21 +337,26 @@ const KEEP_ALIVE = new Set<HomeView>([
   "expiry",
 ]);
 
+// Màn đang ẩn không dựng lại khi đổi tab (JS rảnh đúng lúc chuyển cảnh); hiện lại thì dựng với props mới nhất.
+// Dữ liệu thời gian thực của màn ẩn vẫn cập nhật vì nằm trong state của chính màn đó.
+const Frozen = memo(
+  ({ children }: { active: boolean; children: ReactNode }) => <>{children}</>,
+  (_prev, next) => !next.active
+);
+
 // Một màn trong khung chính: ẩn khi không chọn (vẫn giữ dữ liệu); hiện lại thì mờ dần + trượt nhẹ.
-function Pane({
-  active,
-  children,
-  style,
-}: {
-  active: boolean;
-  children: ReactNode;
-  style?: object;
-}) {
+// Các màn xếp chồng, màn ẩn chỉ trong suốt và không nhận chạm: Android không vẽ view trong suốt, còn
+// display: none → flex bắt dựng lại bố cục cả màn (~150 ms một khung trên e6899219 mỗi lần đổi tab).
+// Web vẫn display: none để ô ẩn không nhận Tab bàn phím.
+function Pane({ active, children }: { active: boolean; children: ReactNode }) {
   const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(active ? 0 : 1)).current;
   useEffect(() => {
-    if (!active) return;
-    v.setValue(0);
+    // Ẩn thì về 0 ngay: lần hiện lại khung đầu đã trong suốt, không lóe đủ màn rồi mới mờ dần.
+    if (!active) {
+      v.setValue(0);
+      return;
+    }
     Animated.timing(v, {
       toValue: 1,
       duration: reduce ? 100 : 180,
@@ -360,9 +366,12 @@ function Pane({
   }, [active, reduce, v]);
   return (
     <Animated.View
+      pointerEvents={active ? "auto" : "none"}
+      importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+      accessibilityElementsHidden={!active}
       style={[
-        style,
-        { display: active ? "flex" : "none" },
+        StyleSheet.absoluteFill,
+        Platform.OS === "web" && !active && { display: "none" },
         {
           opacity: v,
           transform: [
@@ -375,7 +384,7 @@ function Pane({
         },
       ]}
     >
-      {children}
+      <Frozen active={active}>{children}</Frozen>
     </Animated.View>
   );
 }
@@ -666,24 +675,21 @@ function HomeScreen({
               </Pressable>
             )}
             {/* Màn đã mở được giữ lại (ẩn đi) để quay lại tức thì, không tải lại; chỉ màn có cập nhật thời gian thực. */}
-            {mounted.map((k) => (
-              <Pane
-                key={`${theme}-${branch.branch_id}-${k}`}
-                active={k === view}
-                style={styles.content}
-              >
-                {renderView(k)}
-              </Pane>
-            ))}
-            {!KEEP_ALIVE.has(view) && (
-              <Pane
-                key={`fresh-${theme}-${branch.branch_id}-${view}`}
-                active
-                style={styles.content}
-              >
-                {renderView(view)}
-              </Pane>
-            )}
+            <View style={styles.content}>
+              {mounted.map((k) => (
+                <Pane
+                  key={`${theme}-${branch.branch_id}-${k}`}
+                  active={k === view}
+                >
+                  {renderView(k)}
+                </Pane>
+              ))}
+              {!KEEP_ALIVE.has(view) && (
+                <Pane key={`fresh-${theme}-${branch.branch_id}-${view}`} active>
+                  {renderView(view)}
+                </Pane>
+              )}
+            </View>
           </View>
         </BlurTargetView>
         {/* shortcut: số đỏ trên Hub chưa nối dữ liệu (đơn chờ nhận, hạn sắp tới); làm ở PR từng màn. */}
