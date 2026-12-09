@@ -68,6 +68,14 @@ export async function updateBranch(
   return { error: rpcError(error) };
 }
 
+export async function setOwner(userId: string, owner: boolean) {
+  const { error } = await supabase.rpc("set_owner", {
+    p_user: userId,
+    p_owner: owner,
+  });
+  return { error: rpcError(error) };
+}
+
 export async function moveMember(userId: string, toBranchId: string) {
   const { error } = await supabase.rpc("move_member", {
     p_user: userId,

@@ -59,6 +59,7 @@ const TABLE_LABEL: Record<string, string> = {
   branch_reset: "Chi nhánh",
   branches: "Chi nhánh",
   password_reset: "Tài khoản",
+  owners: "Tài khoản",
   purchase_order_lines: "Đơn đặt hàng",
   purchase_receipts: "Nhận hàng",
 };

@@ -28,6 +28,7 @@ import {
   createBranch,
   loadBranchSheet,
   moveMember,
+  setOwner,
   updateBranch,
   type Branch,
 } from "./api";
@@ -83,6 +84,28 @@ export function SystemScreen({
     setMoveFor(null);
     await reload();
     setBusyId(null);
+  }
+
+  function askOwner(u: SystemUser, owner: boolean) {
+    confirmAction(
+      owner
+        ? {
+            title: `Nâng ${u.email} lên Quản trị cấp cao?`,
+            message:
+              "Người này vào được mọi Chi nhánh, tạo Chi nhánh, Chuyển quán và nâng hoặc bỏ Quản trị cấp cao khác.",
+            confirmText: "Nâng lên",
+            onConfirm: () =>
+              void act(u.user_id, () => setOwner(u.user_id, true)),
+          }
+        : {
+            title: `Bỏ Quản trị cấp cao của ${u.email}?`,
+            message: `Người này chỉ còn là ${u.is_admin ? "Quản trị quán" : "Nhân viên"} ở ${nameOf(u.branch_id)}.`,
+            confirmText: "Bỏ Quản trị cấp cao",
+            destructive: true,
+            onConfirm: () =>
+              void act(u.user_id, () => setOwner(u.user_id, false)),
+          }
+    );
   }
 
   function askMove(u: SystemUser, to: Branch) {
@@ -192,6 +215,15 @@ export function SystemScreen({
       const menuItems: MenuItem[] = self
         ? []
         : [
+            ...(u.is_locked
+              ? []
+              : [
+                  {
+                    key: "set_owner",
+                    label: "Nâng lên Quản trị cấp cao",
+                    onPress: () => askOwner(u, true),
+                  },
+                ]),
             {
               key: "set_admin",
               label: u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán",
@@ -295,14 +327,33 @@ export function SystemScreen({
         <Text style={styles.cardTitle}>Quản trị cấp cao</Text>
         {owners.map((u) => (
           <View key={u.user_id} style={styles.ownerRow}>
-            <Text style={[styles.email, styles.grow]}>
-              {u.email}
-              {u.user_id === currentUserId ? (
-                <Text style={styles.mutedInline}> (bạn)</Text>
-              ) : null}
-            </Text>
+            <View style={styles.grow}>
+              <Text style={styles.email}>
+                {u.email}
+                {u.user_id === currentUserId ? (
+                  <Text style={styles.mutedInline}> (bạn)</Text>
+                ) : null}
+              </Text>
+              {rowError?.id === u.user_id && (
+                <Text style={styles.error}>{rowError.msg}</Text>
+              )}
+            </View>
             {u.is_locked && (
               <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
+            )}
+            {u.user_id !== currentUserId && (
+              <Menu
+                items={[
+                  {
+                    key: "unset_owner",
+                    label: "Bỏ Quản trị cấp cao",
+                    danger: true,
+                    onPress: () => askOwner(u, false),
+                  },
+                ]}
+                label={`Thao tác cho ${u.email}`}
+                disabled={!online || busyId !== null}
+              />
             )}
           </View>
         ))}

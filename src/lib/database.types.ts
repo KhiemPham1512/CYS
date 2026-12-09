@@ -405,6 +405,10 @@ export type Database = {
         Args: { p_user: string; p_to: string };
         Returns: undefined;
       };
+      set_owner: {
+        Args: { p_user: string; p_owner: boolean };
+        Returns: undefined;
+      };
       update_branch: {
         Args: {
           p_branch: string;
