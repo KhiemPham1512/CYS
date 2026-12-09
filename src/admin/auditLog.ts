@@ -119,6 +119,12 @@ export function describeChange(e: AuditEntry): string[] {
   if (e.table_name === "password_reset") {
     return ["Đặt lại mật khẩu tài khoản"];
   }
+  if (e.table_name === "owners") {
+    const email = show((e.new_data ?? e.old_data)?.email);
+    return e.action === "insert"
+      ? [`Nâng ${email} lên Quản trị cấp cao`]
+      : [`Bỏ Quản trị cấp cao của ${email}`];
+  }
   if (e.table_name === "branches" && e.action === "insert") {
     return [`Tạo Chi nhánh: ${show(e.new_data?.branch_name)}`];
   }

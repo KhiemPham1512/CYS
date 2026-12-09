@@ -279,6 +279,20 @@ describe("describeChange", () => {
     ).toEqual(["Đặt lại mật khẩu tài khoản"]);
   });
 
+  it("nâng / bỏ Quản trị cấp cao nêu email người được đổi", () => {
+    const data = { user_id: "u1", email: "ban@example.test" };
+    expect(
+      describeChange(
+        entry({ table_name: "owners", action: "insert", new_data: data })
+      )
+    ).toEqual(["Nâng ban@example.test lên Quản trị cấp cao"]);
+    expect(
+      describeChange(
+        entry({ table_name: "owners", action: "delete", old_data: data })
+      )
+    ).toEqual(["Bỏ Quản trị cấp cao của ban@example.test"]);
+  });
+
   it("khóa tài khoản thành viên chỉ nêu trường đổi", () => {
     expect(
       describeChange(

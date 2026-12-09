@@ -146,7 +146,7 @@ Người dùng có thêm quyền trong Chi nhánh mình: tạo/khóa/mở khóa/
 _Tránh_: admin, chủ, quản lý
 
 **Quản trị cấp cao**:
-Vai trò cao nhất: mọi quyền của Quản trị quán ở mọi Chi nhánh, cộng tạo Chi nhánh, bổ nhiệm/bỏ Quản trị quán, Chuyển quán và tạo Người dùng ở Chi nhánh bất kỳ. Quản lý nhiều Chi nhánh trên web admin; trên app điện thoại vẫn làm việc ở một Chi nhánh như mọi Người dùng.
+Vai trò cao nhất: mọi quyền của Quản trị quán ở mọi Chi nhánh, cộng tạo Chi nhánh, bổ nhiệm/bỏ Quản trị quán, Chuyển quán, tạo Người dùng ở Chi nhánh bất kỳ, và nâng hoặc bỏ Quản trị cấp cao khác (không tự bỏ chính mình, không nâng tài khoản đang khóa). Không thuộc Chi nhánh nào về quyền: trang Hệ thống liệt kê riêng. Quản lý nhiều Chi nhánh trên web admin; trên app điện thoại vẫn làm việc ở một Chi nhánh như mọi Người dùng.
 _Tránh_: super admin, owner, chủ chuỗi
 
 **Chuyển quán**:
