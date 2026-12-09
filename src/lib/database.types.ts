@@ -378,6 +378,7 @@ export type Database = {
           p_to?: string | null;
           p_item?: string | null;
           p_limit?: number;
+          p_category?: string | null;
         };
         Returns: {
           logged_at: string;

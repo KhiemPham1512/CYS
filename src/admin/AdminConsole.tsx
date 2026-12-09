@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { CatalogScreen } from "../catalog/CatalogScreen";
-import { BulkEditScreen } from "../catalog/BulkEditScreen";
 import {
   ADMIN_PAGES,
   WIDE_LAYOUT,
@@ -11,7 +10,8 @@ import {
 import { themedStyles } from "../theme/themedStyles";
 import { useTheme } from "../theme/ThemeContext";
 import type { Palette } from "../theme/themes";
-import { Glyph, Logo } from "../ui/icons";
+import { Glyph, Logo, type GlyphKey } from "../ui/icons";
+import { Menu, type MenuItem } from "../ui/Menu";
 import { useOnline } from "../lib/useOnline";
 import { Text } from "../ui/Text";
 import { UsersScreen } from "../users/UsersScreen";
@@ -42,7 +42,7 @@ export function AdminConsole({
   onSignOut: () => void;
   onOpenApp: () => void;
 }) {
-  const { theme } = useTheme();
+  const { theme, palette } = useTheme();
   const { width } = useWindowDimensions();
   const side = width >= WIDE_LAYOUT;
   const online = useOnline();
@@ -54,9 +54,20 @@ export function AdminConsole({
     ownBranchName;
   const heading = page === "system" ? "Toàn hệ thống" : branchName;
 
+  const branchItems: MenuItem[] = (branches ?? []).map((b) => ({
+    key: b.branch_id,
+    label: b.branch_name,
+    selected: page !== "system" && b.branch_id === branchId,
+    onPress: () => {
+      setBranchId(b.branch_id);
+      if (page === "system") setPage("audit");
+    },
+  }));
+
   const navItem = (
     key: string,
     label: string,
+    icon: GlyphKey,
     selected: boolean,
     onPress: () => void
   ) => (
@@ -65,13 +76,25 @@ export function AdminConsole({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={({ pressed }) => [
-        styles.item,
-        !side && styles.itemTop,
-        selected && styles.itemOn,
-        pressed && styles.pressed,
-      ]}
+      style={(state) => {
+        const { pressed, hovered } = state as {
+          pressed: boolean;
+          hovered?: boolean;
+        };
+        return [
+          styles.item,
+          !side && styles.itemTop,
+          selected && styles.itemOn,
+          !selected && hovered && styles.itemHover,
+          pressed && styles.pressed,
+        ];
+      }}
     >
+      <Glyph
+        name={icon}
+        color={selected ? palette.accentDeep : palette.muted}
+        size={20}
+      />
       <Text
         style={[styles.itemText, selected && styles.itemTextOn]}
         numberOfLines={1}
@@ -81,51 +104,63 @@ export function AdminConsole({
     </Pressable>
   );
   const pageNav = ADMIN_PAGES.map((p) =>
-    navItem(p.key, p.label, page === p.key, () => setPage(p.key))
-  );
-  const branchNav = (branches ?? []).map((b) =>
-    navItem(
-      b.branch_id,
-      b.branch_name,
-      page !== "system" && b.branch_id === branchId,
-      () => {
-        setBranchId(b.branch_id);
-        if (page === "system") setPage("audit");
-      }
-    )
+    navItem(p.key, p.label, p.icon, page === p.key, () => setPage(p.key))
   );
   const systemNav = owner
-    ? navItem("system", "Hệ thống", page === "system", () => setPage("system"))
+    ? navItem("system", "Hệ thống", "settings", page === "system", () =>
+        setPage("system")
+      )
     : null;
   // Quay về app tồn kho (iPhone qua Safari không có app riêng).
-  const appNav = navItem("open-app", "Mở app tồn kho", false, onOpenApp);
+  const appNav = navItem(
+    "open-app",
+    "Mở app tồn kho",
+    "external",
+    false,
+    onOpenApp
+  );
 
   return (
     <View style={[styles.root, side && styles.rootSide]}>
       {side ? (
         <View style={styles.sidebar}>
           <View style={styles.brand}>
-            <Logo theme={theme} size={36} />
-            <View style={styles.grow}>
-              <Text style={styles.brandTitle}>
-                {owner ? "Quản trị cấp cao" : "Quản trị"}
-              </Text>
-              <Text style={styles.brandSub} numberOfLines={1}>
-                {heading}
+            <Logo theme={theme} size={32} />
+            <Text style={styles.brandTitle} numberOfLines={1}>
+              {owner ? "Quản trị cấp cao" : "Quản trị"}
+            </Text>
+          </View>
+          {owner ? (
+            <Menu
+              items={branchItems}
+              label="Chọn Chi nhánh"
+              width={232}
+              triggerStyle={styles.branchPicker}
+              trigger={
+                <>
+                  <Glyph name="building" color={palette.muted} size={16} />
+                  <Text style={styles.branchPickerText} numberOfLines={1}>
+                    {heading}
+                  </Text>
+                  <Glyph name="chevDown" color={palette.muted} size={16} />
+                </>
+              }
+            />
+          ) : (
+            <View style={styles.branchStatic}>
+              <Glyph name="building" color={palette.muted} size={16} />
+              <Text style={styles.branchStaticText} numberOfLines={1}>
+                {branchName}
               </Text>
             </View>
-          </View>
+          )}
           <ScrollView
             style={styles.grow}
             contentContainerStyle={styles.navList}
           >
-            {owner && <Text style={styles.groupLabel}>Chi nhánh</Text>}
-            {branchNav}
-            {owner && <Text style={styles.groupLabel}>Trang của quán</Text>}
             {pageNav}
-            {owner && <View style={styles.divider} />}
-            {systemNav}
             <View style={styles.divider} />
+            {systemNav}
             {appNav}
           </ScrollView>
           <Account email={email} onSignOut={onSignOut} />
@@ -133,29 +168,39 @@ export function AdminConsole({
       ) : (
         <View style={styles.topbar}>
           <View style={styles.brand}>
-            <Logo theme={theme} size={30} />
-            <Text style={[styles.brandTitle, styles.grow]} numberOfLines={1}>
-              Quản trị · {heading}
-            </Text>
+            <Logo theme={theme} size={28} />
+            {owner ? (
+              <View style={styles.narrowBranchWrap}>
+                <Menu
+                  items={branchItems}
+                  label="Chọn Chi nhánh"
+                  width={232}
+                  triggerStyle={styles.branchPickerCompact}
+                  trigger={
+                    <>
+                      <Glyph name="building" color={palette.muted} size={16} />
+                      <Text style={styles.branchPickerText} numberOfLines={1}>
+                        {heading}
+                      </Text>
+                      <Glyph name="chevDown" color={palette.muted} size={16} />
+                    </>
+                  }
+                />
+              </View>
+            ) : (
+              <Text style={styles.narrowBranchText} numberOfLines={1}>
+                {branchName}
+              </Text>
+            )}
             <Account email={email} onSignOut={onSignOut} compact />
           </View>
-          {owner && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.navRow}>
-                {branchNav}
-                {systemNav}
-                {page === "system" && appNav}
-              </View>
-            </ScrollView>
-          )}
-          {page !== "system" && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.navRow}>
-                {pageNav}
-                {appNav}
-              </View>
-            </ScrollView>
-          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.navRow}>
+              {pageNav}
+              {systemNav}
+              {appNav}
+            </View>
+          </ScrollView>
         </View>
       )}
 
@@ -175,8 +220,9 @@ export function AdminConsole({
             role={owner ? "owner" : "branch_admin"}
           />
         )}
-        {page === "catalog" && <CatalogScreen branchId={branchId} isAdmin />}
-        {page === "bulk" && <BulkEditScreen branchId={branchId} />}
+        {page === "catalog" && (
+          <CatalogScreen branchId={branchId} isAdmin bulkEdit />
+        )}
         {page === "system" && branches && (
           <SystemScreen
             branches={branches}
@@ -227,7 +273,7 @@ const styles = themedStyles((c: Palette) => ({
   sidebar: {
     width: 248,
     padding: 16,
-    gap: 16,
+    gap: 12,
     backgroundColor: c.surface,
     borderRightWidth: 1,
     borderRightColor: c.line,
@@ -240,26 +286,58 @@ const styles = themedStyles((c: Palette) => ({
     borderBottomColor: c.line,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
-  brandSub: { fontSize: 12, color: c.muted },
-  navList: { gap: 4 },
-  groupLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: c.muted,
-    marginTop: 8,
-    marginLeft: 14,
+  brandTitle: { flex: 1, fontSize: 16, fontWeight: "700", color: c.ink },
+  branchPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 44,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
   },
+  branchPickerCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+  },
+  branchPickerText: { flex: 1, fontSize: 14, fontWeight: "600", color: c.ink },
+  branchStatic: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+  },
+  branchStaticText: { flex: 1, fontSize: 14, color: c.muted },
+  narrowBranchWrap: { flex: 1, minWidth: 0 },
+  narrowBranchText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 16,
+    fontWeight: "700",
+    color: c.ink,
+  },
+  navList: { gap: 4 },
   divider: { height: 1, backgroundColor: c.line, marginVertical: 8 },
   navRow: { flexDirection: "row", gap: 6 },
   item: {
     minHeight: 44,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 8,
   },
-  itemTop: { borderWidth: 1, borderColor: c.line },
+  itemTop: { borderWidth: 1, borderColor: c.line, gap: 8 },
   itemOn: { backgroundColor: c.accentSoft, borderColor: c.accentDeep },
+  itemHover: { backgroundColor: c.accentSoft },
   itemText: { fontSize: 15, fontWeight: "500", color: c.ink },
   itemTextOn: { fontWeight: "700", color: c.accentDeep },
   account: {
@@ -273,6 +351,7 @@ const styles = themedStyles((c: Palette) => ({
   logout: {
     minHeight: 44,
     minWidth: 44,
+    borderRadius: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

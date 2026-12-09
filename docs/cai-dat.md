@@ -23,7 +23,7 @@ Lưu ý: cần có mạng để dùng. Khi mất mạng app báo ở đầu màn
 
 ## Cho Quản trị
 
-- Vào web bằng tài khoản Quản trị trên máy tính để thấy bảng điều khiển: Nhật ký thay đổi, Người dùng, Danh mục, Sửa hàng loạt.
+- Vào web bằng tài khoản Quản trị trên máy tính để thấy bảng điều khiển: Nhật ký thay đổi, Người dùng, Danh mục (Sửa hàng loạt nằm trong nút ba chấm của Danh mục).
 - Tạo tài khoản cho nhân viên ở **Người dùng** → **Thêm Người dùng**, rồi gửi email và mật khẩu ban đầu cho họ.
 - Nhân viên đăng nhập web (iPhone) thấy app đầy đủ như điện thoại; chỉ Quản trị mới thấy bảng điều khiển.
 

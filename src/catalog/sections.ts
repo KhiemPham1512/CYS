@@ -26,10 +26,13 @@ export const compareItems = (
 export function buildSections<G extends SectionGroup, I extends SectionItem>(
   groups: readonly G[],
   items: readonly I[],
-  opts: { query: string; showHidden: boolean }
+  opts: { query: string; showHidden: boolean; groupId?: string | null }
 ): { group: G; items: I[] }[] {
   const hasQuery = normalizeVi(opts.query) !== "";
   const sortedGroups = [...groups].sort(compareGroups);
+  const targetGroups = opts.groupId
+    ? sortedGroups.filter((g) => g.id === opts.groupId)
+    : sortedGroups;
 
   const itemsByGroup = new Map<string, I[]>();
   for (const item of items) {
@@ -41,7 +44,7 @@ export function buildSections<G extends SectionGroup, I extends SectionItem>(
   }
 
   const sections: { group: G; items: I[] }[] = [];
-  for (const group of sortedGroups) {
+  for (const group of targetGroups) {
     const groupItems = itemsByGroup.get(group.id) ?? [];
     if (hasQuery && groupItems.length === 0) continue;
     groupItems.sort(compareItems);

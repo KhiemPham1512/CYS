@@ -20,7 +20,7 @@ const OPTIONS: (Choice & { key: WebMode })[] = [
   {
     key: "console",
     title: "Trang Quản trị",
-    detail: "Người dùng, Danh mục, Sửa hàng loạt, Nhật ký thay đổi.",
+    detail: "Nhật ký, Người dùng, Danh mục.",
   },
 ];
 

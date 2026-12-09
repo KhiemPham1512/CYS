@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, useWindowDimensions, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
+import { CloseButton } from "../ui/CloseButton";
 import { confirmAction } from "../ui/confirm";
 import { Loading } from "../ui/Loading";
+import { Menu, type MenuItem } from "../ui/Menu";
 import { PageHeader } from "../ui/PageHeader";
+import { SheetRise } from "../ui/SheetRise";
 import { Text } from "../ui/Text";
 import { TextInput } from "../ui/TextInput";
+import { SCRIM } from "../ui/overlay";
 import { useOnline } from "../lib/useOnline";
 import { listAllUsers, setAdmin, type SystemUser } from "../users/api";
 import {
@@ -40,6 +50,8 @@ export function SystemScreen({
   );
   const [moveFor, setMoveFor] = useState<string | null>(null); // người đang mở chọn quán đích
   const [editFor, setEditFor] = useState<string | null>(null); // Chi nhánh đang mở form sửa
+  const [showNewBranch, setShowNewBranch] = useState(false);
+  const [newBranchKey, setNewBranchKey] = useState(0); // làm mới form mỗi lần mở hộp nổi
 
   const reload = useCallback(async () => {
     setLoadError(null);
@@ -84,7 +96,7 @@ export function SystemScreen({
     counts.set(u.branch_id, (counts.get(u.branch_id) ?? 0) + 1);
 
   const branchCard = (
-    <View style={[styles.card, wide && styles.grow]}>
+    <View style={styles.card}>
       <Text style={styles.cardTitle}>Chi nhánh</Text>
       {branches.map((b) => (
         <View key={b.branch_id}>
@@ -126,31 +138,41 @@ export function SystemScreen({
     </View>
   );
 
-  let userBody;
+  let usersSection;
   if (loadError && !users) {
-    userBody = (
-      <View style={styles.center}>
-        <Text style={styles.error}>{loadError}</Text>
-        <Pressable
-          style={styles.smallButton}
-          onPress={reload}
-          accessibilityRole="button"
-        >
-          <Text style={styles.smallButtonText}>Thử lại</Text>
-        </Pressable>
+    usersSection = (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
+        <View style={styles.center}>
+          <Text style={styles.error}>{loadError}</Text>
+          <Pressable
+            style={styles.smallButton}
+            onPress={reload}
+            accessibilityRole="button"
+          >
+            <Text style={styles.smallButtonText}>Thử lại</Text>
+          </Pressable>
+        </View>
       </View>
     );
   } else if (!users) {
-    userBody = (
-      <View style={styles.center}>
-        <Loading />
+    usersSection = (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
+        <View style={styles.center}>
+          <Loading />
+        </View>
       </View>
     );
   } else if (users.length === 0) {
-    userBody = (
-      <Text style={styles.muted}>
-        Chưa có Người dùng nào. Tạo tài khoản ở trang Người dùng của từng quán.
-      </Text>
+    usersSection = (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
+        <Text style={styles.muted}>
+          Chưa có Người dùng nào. Tạo tài khoản ở trang Người dùng của từng
+          quán.
+        </Text>
+      </View>
     );
   } else {
     const sorted = [...users].sort(
@@ -158,18 +180,95 @@ export function SystemScreen({
         nameOf(a.branch_id).localeCompare(nameOf(b.branch_id)) ||
         a.email.localeCompare(b.email)
     );
-    userBody = sorted.map((u) => {
+    const renderUser = (u: SystemUser) => {
       const self = u.user_id === currentUserId;
       const targets = branches.filter((b) => b.branch_id !== u.branch_id);
+      const menuItems: MenuItem[] = self
+        ? []
+        : [
+            {
+              key: "set_admin",
+              label: u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán",
+              onPress: () =>
+                void act(u.user_id, () => setAdmin(u.user_id, !u.is_admin)),
+            },
+            ...(targets.length > 0
+              ? [
+                  {
+                    key: "move",
+                    label: "Chuyển quán",
+                    onPress: () =>
+                      setMoveFor((prev) =>
+                        prev === u.user_id ? null : u.user_id
+                      ),
+                  },
+                ]
+              : []),
+          ];
+      const menu =
+        menuItems.length > 0 ? (
+          <Menu
+            items={menuItems}
+            label={`Thao tác cho ${u.email}`}
+            disabled={disabled}
+          />
+        ) : null;
+      const roleBadges = (
+        <View style={styles.badges}>
+          {u.is_owner && <Text style={styles.badge}>Cấp cao</Text>}
+          {u.is_admin && <Text style={styles.badge}>Quản trị quán</Text>}
+          {u.is_locked && (
+            <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
+          )}
+        </View>
+      );
+      const err = rowError?.id === u.user_id && (
+        <Text style={styles.error}>{rowError.msg}</Text>
+      );
+      const movePanel = moveFor === u.user_id && (
+        <View style={styles.moveBox}>
+          <Text style={styles.muted}>Chuyển sang:</Text>
+          <View style={styles.actions}>
+            {targets.map((b) => (
+              <Pressable
+                key={b.branch_id}
+                style={[styles.smallButton, disabled && styles.disabled]}
+                disabled={disabled}
+                onPress={() => askMove(u, b)}
+                accessibilityRole="button"
+                accessibilityLabel={`Chuyển ${u.email} sang ${b.branch_name}`}
+              >
+                <Text style={styles.smallButtonText}>{b.branch_name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      );
+      if (wide) {
+        return (
+          <View key={u.user_id} style={styles.trWide}>
+            <View style={styles.colEmail}>
+              <Text style={styles.email}>
+                {u.email}
+                {self ? <Text style={styles.mutedInline}> (bạn)</Text> : null}
+              </Text>
+              {err}
+              {movePanel}
+            </View>
+            <View style={styles.colBranch}>
+              <Text style={styles.muted}>{nameOf(u.branch_id)}</Text>
+            </View>
+            <View style={styles.colRole}>{roleBadges}</View>
+            <View style={styles.colMenu}>{menu}</View>
+          </View>
+        );
+      }
       return (
-        <View
-          key={u.user_id}
-          style={[styles.userRow, wide && styles.userRowWide]}
-        >
+        <View key={u.user_id} style={styles.userRow}>
           <View style={styles.userInfo}>
             <Text style={styles.email}>
               {u.email}
-              {self ? " (bạn)" : ""}
+              {self ? <Text style={styles.mutedInline}> (bạn)</Text> : null}
             </Text>
             <View style={styles.badges}>
               <Text style={styles.muted}>{nameOf(u.branch_id)}</Text>
@@ -179,73 +278,33 @@ export function SystemScreen({
                 <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
               )}
             </View>
-            {rowError?.id === u.user_id && (
-              <Text style={styles.error}>{rowError.msg}</Text>
-            )}
-            {moveFor === u.user_id && (
-              <View style={styles.moveBox}>
-                <Text style={styles.muted}>Chuyển sang:</Text>
-                <View style={styles.actions}>
-                  {targets.map((b) => (
-                    <Pressable
-                      key={b.branch_id}
-                      style={[styles.smallButton, disabled && styles.disabled]}
-                      disabled={disabled}
-                      onPress={() => askMove(u, b)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Chuyển ${u.email} sang ${b.branch_name}`}
-                    >
-                      <Text style={styles.smallButtonText}>
-                        {b.branch_name}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            )}
+            {err}
+            {movePanel}
           </View>
-          {!self && (
-            <View style={styles.actions}>
-              <Pressable
-                style={[styles.smallButton, disabled && styles.disabled]}
-                disabled={disabled}
-                onPress={() =>
-                  act(u.user_id, () => setAdmin(u.user_id, !u.is_admin))
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`${u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán"} ${u.email}`}
-                accessibilityState={{ disabled }}
-              >
-                <Text style={styles.smallButtonText}>
-                  {u.is_admin ? "Bỏ Quản trị quán" : "Cấp Quản trị quán"}
-                </Text>
-              </Pressable>
-              {targets.length > 0 && (
-                <Pressable
-                  style={[
-                    styles.smallButton,
-                    moveFor === u.user_id && styles.smallButtonOn,
-                    disabled && styles.disabled,
-                  ]}
-                  disabled={disabled}
-                  onPress={() =>
-                    setMoveFor(moveFor === u.user_id ? null : u.user_id)
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={`Chuyển quán ${u.email}`}
-                  accessibilityState={{
-                    disabled,
-                    expanded: moveFor === u.user_id,
-                  }}
-                >
-                  <Text style={styles.smallButtonText}>Chuyển quán</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
+          {menu}
         </View>
       );
-    });
+    };
+
+    usersSection = wide ? (
+      <View style={styles.tableCard}>
+        <View style={styles.tableCardHead}>
+          <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
+        </View>
+        <View style={[styles.trWide, styles.thWide]}>
+          <Text style={[styles.th, styles.colEmail]}>EMAIL</Text>
+          <Text style={[styles.th, styles.colBranch]}>CHI NHÁNH</Text>
+          <Text style={[styles.th, styles.colRole]}>VAI TRÒ</Text>
+          <View style={styles.colMenu} />
+        </View>
+        {sorted.map(renderUser)}
+      </View>
+    ) : (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
+        {sorted.map(renderUser)}
+      </View>
+    );
   }
 
   return (
@@ -254,28 +313,51 @@ export function SystemScreen({
         <PageHeader
           title="Hệ thống"
           sub={`${branches.length} Chi nhánh${users ? ` · ${users.length} Người dùng` : ""}`}
+          right={
+            <Pressable
+              style={styles.addButton}
+              onPress={() => {
+                setNewBranchKey((k) => k + 1);
+                setShowNewBranch(true);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.addButtonText}>+ Tạo Chi nhánh</Text>
+            </Pressable>
+          }
         />
         {!online && (
           <Text style={styles.error}>Mất mạng, chưa thay đổi được</Text>
         )}
-        <View style={wide ? styles.split : styles.stack}>
-          {branchCard}
-          <View style={[styles.card, wide && styles.formCard]}>
-            <NewBranchForm
-              branches={branches}
-              disabled={!online}
-              onCreated={async () => {
-                await onBranchesChanged();
-                await reload();
-              }}
-            />
-          </View>
-        </View>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
-          {userBody}
-        </View>
+        {branchCard}
+        {usersSection}
       </View>
+      <Modal
+        visible={showNewBranch}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowNewBranch(false)}
+      >
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
+          <SheetRise style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.cardTitle}>Tạo Chi nhánh</Text>
+              <CloseButton onPress={() => setShowNewBranch(false)} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <NewBranchForm
+                key={newBranchKey}
+                branches={branches}
+                disabled={!online}
+                onCreated={async () => {
+                  await onBranchesChanged();
+                  await reload();
+                }}
+              />
+            </ScrollView>
+          </SheetRise>
+        </KeyboardAvoidingView>
+      </Modal>
     </ScrollView>
   );
 }
@@ -326,7 +408,6 @@ function NewBranchForm({
   const off = disabled || busy;
   return (
     <View style={styles.form}>
-      <Text style={styles.cardTitle}>Tạo Chi nhánh</Text>
       <Text style={styles.label}>Tên quán</Text>
       <TextInput
         style={styles.input}
@@ -492,9 +573,16 @@ const styles = themedStyles((c: Palette) => ({
   page: { padding: 16 },
   pageWide: { padding: 24 },
   inner: { width: "100%", maxWidth: 1200, alignSelf: "center", gap: 16 },
-  split: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
-  stack: { gap: 16 },
   grow: { flex: 1 },
+  addButton: {
+    backgroundColor: c.accentDeep,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addButtonText: { color: c.onAccent, fontSize: 15, fontWeight: "600" },
   card: {
     backgroundColor: c.surface,
     borderWidth: 1,
@@ -503,7 +591,35 @@ const styles = themedStyles((c: Palette) => ({
     padding: 16,
     gap: 8,
   },
-  formCard: { width: 380 },
+  tableCard: {
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  tableCardHead: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: c.line,
+  },
+  trWide: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 56,
+    borderBottomWidth: 1,
+    borderBottomColor: c.line,
+  },
+  thWide: { minHeight: 40, backgroundColor: c.accentSoft },
+  th: { fontSize: 11, fontWeight: "700", letterSpacing: 1, color: c.muted },
+  colEmail: { flex: 3, minWidth: 200 },
+  colBranch: { flex: 1.5, minWidth: 110 },
+  colRole: { flex: 2, minWidth: 140 },
+  colMenu: { width: 52, alignItems: "flex-end" },
   cardTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
   branchRow: {
     flexDirection: "row",
@@ -516,14 +632,16 @@ const styles = themedStyles((c: Palette) => ({
   branchName: { fontSize: 16, fontWeight: "600", color: c.ink },
   editBox: { paddingVertical: 12 },
   muted: { color: c.muted, fontSize: 14 },
+  mutedInline: { color: c.muted, fontWeight: "400" },
   center: { alignItems: "center", gap: 12, paddingVertical: 24 },
   userRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 8,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: c.line,
   },
-  userRowWide: { flexDirection: "row", alignItems: "flex-start" },
   userInfo: { flex: 1, gap: 4 },
   email: { fontSize: 16, fontWeight: "600", color: c.ink },
   badges: {
@@ -535,6 +653,8 @@ const styles = themedStyles((c: Palette) => ({
   badge: {
     backgroundColor: c.accentSoft,
     color: c.accentDeep,
+    fontSize: 13,
+    fontWeight: "600",
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -553,6 +673,30 @@ const styles = themedStyles((c: Palette) => ({
   },
   smallButtonOn: { backgroundColor: c.accentSoft },
   smallButtonText: { color: c.accentDeep, fontWeight: "600" },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: SCRIM,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "90%",
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    padding: 20,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
   form: { gap: 10 },
   label: { fontSize: 14, fontWeight: "600", color: c.ink },
   input: {
@@ -567,7 +711,8 @@ const styles = themedStyles((c: Palette) => ({
     borderRadius: 8,
     padding: 14,
     alignItems: "center",
-    minHeight: 48,
+    justifyContent: "center",
+    minHeight: 44,
   },
   buttonText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
   disabled: { opacity: 0.5 },

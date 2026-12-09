@@ -40,8 +40,8 @@ Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không 
 
 ## Web admin
 
-- Khung: thanh bên trái (≥ 900px) gồm logo + "Quản trị" + tên quán đang xem, danh sách trang, tài khoản và Đăng xuất ở đáy; hẹp hơn thì thanh trên với hàng tab cuộn ngang. Mục đang chọn: nền `accentSoft` + chữ `accentDeep` đậm (không chỉ đổi màu).
-- Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Form đi cạnh bảng chỉ khi còn đủ chỗ cho bảng, không thì xuống dưới.
+- Khung: thanh bên trái (≥ 900px) gồm logo + "Quản trị" (hoặc "Quản trị cấp cao"), ô chọn Chi nhánh dạng menu (`src/ui/Menu.tsx`) cho Quản trị cấp cao hoặc tên quán cho Quản trị quán, danh sách trang có icon, Hệ thống (Quản trị cấp cao), Mở app tồn kho, tài khoản và Đăng xuất ở đáy; hẹp hơn thì thanh trên gồm ô chọn quán và hàng tab cuộn ngang. Mục đang chọn: nền `accentSoft` + chữ `accentDeep` đậm (không chỉ đổi màu).
+- Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Dòng bảng chỉ có dữ liệu + nút ba chấm (`src/ui/Menu.tsx`); thao tác nguy hiểm (Khóa, Hủy) nằm trong menu, chữ đỏ, có hộp xác nhận. Một thao tác duy nhất thì để nút thường. Nút thêm (Thêm người dùng, Tạo Chi nhánh) ở đầu trang, mở hộp nổi; không để form hiện sẵn. Bộ lọc gọn một hàng (ô tìm + bộ chọn dạng menu + nhóm nút ngày).
 - Mỗi màn có trạng thái đang tải (`Loading`), lỗi (nêu lý do + nút Thử lại), rỗng (nói vì sao rỗng).
 
 ## Chuyển động

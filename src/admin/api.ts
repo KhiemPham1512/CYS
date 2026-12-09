@@ -1,6 +1,7 @@
 import type { ItemChanges } from "../catalog/bulkEdit";
 import { supabase } from "../lib/supabase";
 import type { Database } from "../lib/database.types";
+import type { AuditCategory } from "./auditView";
 
 export type AuditRow =
   Database["public"]["Functions"]["audit_feed"]["Returns"][number];
@@ -10,6 +11,7 @@ export type AuditFilters = {
   from: string | null; // yyyy-mm-dd
   to: string | null;
   itemId: string | null;
+  category: AuditCategory | null;
 };
 
 export async function loadAuditFeed(
@@ -22,6 +24,7 @@ export async function loadAuditFeed(
     p_from: f.from,
     p_to: f.to,
     p_item: f.itemId,
+    p_category: f.category,
   });
   if (error)
     return {
