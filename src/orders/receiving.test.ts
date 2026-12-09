@@ -95,7 +95,7 @@ describe("waitingByItem (Chờ nhà cung cấp)", () => {
   });
 });
 
-describe("planGroupReceipt (một nút Đã nhận hàng cho cả Nhóm)", () => {
+describe("planGroupReceipt (một nút Nhận hàng cho cả Nhóm)", () => {
   const line = {
     key: "l1",
     name: "Món A",

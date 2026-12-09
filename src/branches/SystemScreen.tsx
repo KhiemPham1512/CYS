@@ -435,7 +435,7 @@ function EditBranchForm({
     label: string,
     value: string,
     set: (t: string) => void,
-    placeholder: string
+    placeholder?: string
   ) => (
     <>
       <Text style={styles.label}>{label}</Text>
@@ -459,8 +459,8 @@ function EditBranchForm({
         setTitle,
         `Để trống: ${name.trim().toUpperCase()}`
       )}
-      {field("Chữ Trung tờ Đặt hàng", orderZh, setOrderZh, "Ví dụ: （訂貨單）")}
-      {field("Chữ Trung tờ Tồn kho", stockZh, setStockZh, "Ví dụ: （庫存表）")}
+      {field("Chữ Trung tờ Đặt hàng", orderZh, setOrderZh)}
+      {field("Chữ Trung tờ Tồn kho", stockZh, setStockZh)}
       <Text style={styles.muted}>
         {`ĐẶT HÀNG - ${shownTitle} ${orderZh.trim()}\nTỒN KHO MỖI NGÀY - ${shownTitle} ${stockZh.trim()}`}
       </Text>

@@ -10,6 +10,8 @@ import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
+import { Glyph } from "../ui/icons";
+import { useTheme } from "../theme/ThemeContext";
 import { Loading } from "../ui/Loading";
 import { loadCatalog } from "../catalog/api";
 import { buildSections } from "../catalog/sections";
@@ -25,6 +27,7 @@ import { openInUse } from "./inUseApi";
 import {
   checkedSince,
   countDiffs,
+  latestQtyText,
   stockByItem,
   totalQty,
   voidedIds,
@@ -40,7 +43,6 @@ import {
 
 type Props = {
   branchId: string;
-  onDone: () => void;
 };
 
 type SectionData = {
@@ -48,7 +50,7 @@ type SectionData = {
   data: Tables<"items">[];
 };
 
-export function CountScreen({ branchId, onDone }: Props) {
+export function CountScreen({ branchId }: Props) {
   const online = useOnline();
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);
   const [items, setItems] = useState<Tables<"items">[]>([]);
@@ -116,6 +118,8 @@ export function CountScreen({ branchId, onDone }: Props) {
   }, [fetchData]);
 
   const lotsByItem = useMemo(() => stockByItem(movements), [movements]);
+  const texts = useMemo(() => latestQtyText(movements), [movements]);
+  const { palette } = useTheme();
   const now = useNow();
   const checked = useMemo(() => checkedSince(movements, now), [movements, now]);
 
@@ -227,6 +231,9 @@ export function CountScreen({ branchId, onDone }: Props) {
         )
       );
     draftReady.current = false; // chặn cleanup/timer ghi lại nháp cũ
+    // Ở lại Kiểm kho sau khi xem món lệch: xóa số đã lưu để không lưu trùng lần nữa.
+    setInputs({});
+    setRestored(false);
     try {
       const fresh = await loadMovements(branchId);
       setMovements(fresh); // nhãn Chưa kiểm cập nhật ngay sau khi lưu
@@ -244,6 +251,7 @@ export function CountScreen({ branchId, onDone }: Props) {
           }))
       );
     } finally {
+      draftReady.current = true;
       savingRef.current = false;
       setSaving(false);
     }
@@ -296,12 +304,17 @@ export function CountScreen({ branchId, onDone }: Props) {
 
   if (diffs !== null) {
     return (
-      <ScrollView contentContainerStyle={styles.diffContainer}>
-        <Text style={styles.diffTitle}>Món lệch sau Kiểm kho</Text>
-        {diffs.length === 0 ? (
-          <Text style={styles.emptyText}>Không có món nào lệch</Text>
-        ) : (
-          diffs.map((d) => {
+      <View style={styles.container}>
+        <ScrollView contentContainerStyle={styles.diffContainer}>
+          <Text style={styles.diffTitle}>Món lệch sau Kiểm kho</Text>
+          {diffs.length === 0 ? (
+            <Text style={styles.emptyText}>Không có món nào lệch</Text>
+          ) : (
+            <Text style={styles.diffCount}>
+              {diffs.length} món lệch so với sổ
+            </Text>
+          )}
+          {diffs.map((d) => {
             const item = itemsById.get(d.item_id);
             const opts = {
               caseSize: item?.case_size ?? null,
@@ -309,30 +322,49 @@ export function CountScreen({ branchId, onDone }: Props) {
               byPercent: item?.record_by_percent ?? false,
               splitCases: false,
             };
+            const name = item?.name ?? d.item_id;
             const expectedText = formatQty(d.expected, opts);
             const actualText = formatQty(d.actual, opts);
-            const absDiffText = formatQty(Math.abs(d.diff), opts);
-            const sign = d.diff > 0 ? "+" : "−";
+            const diffText = `${d.diff > 0 ? "+" : "−"}${formatQty(Math.abs(d.diff), opts)}`;
             return (
-              <View key={d.item_id} style={styles.diffRow}>
-                <Text style={styles.diffLine}>
-                  {item?.name ?? d.item_id}: sổ ghi {expectedText} → đếm{" "}
-                  {actualText} (lệch {sign}
-                  {absDiffText})
+              <View
+                key={d.item_id}
+                style={styles.diffCard}
+                accessible
+                accessibilityLabel={`${name}: sổ ${expectedText}, đếm ${actualText}, lệch ${diffText}`}
+              >
+                <View style={styles.diffBody}>
+                  <Text style={styles.diffName}>{name}</Text>
+                  <Text style={styles.diffMeta}>
+                    Sổ {expectedText} → Đếm {actualText}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.diffBadge,
+                    d.diff > 0 ? styles.diffUp : styles.diffDown,
+                  ]}
+                >
+                  {diffText}
                 </Text>
               </View>
             );
-          })
-        )}
-        {inUseNote && <Text style={styles.emptyText}>{inUseNote}</Text>}
-        <Pressable
-          style={styles.primaryButton}
-          onPress={onDone}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryButtonText}>Xong</Text>
-        </Pressable>
-      </ScrollView>
+          })}
+          {inUseNote && <Text style={styles.emptyText}>{inUseNote}</Text>}
+        </ScrollView>
+        <View style={styles.footer}>
+          <Pressable
+            style={styles.primaryButton}
+            onPress={() => {
+              setDiffs(null);
+              setInUseNote(null);
+            }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryButtonText}>Xong</Text>
+          </Pressable>
+        </View>
+      </View>
     );
   }
 
@@ -360,23 +392,27 @@ export function CountScreen({ branchId, onDone }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.toolbar}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Tìm món (gõ không dấu được)"
-          value={query}
-          onChangeText={setQuery}
-        />
-        {latestBatchId && (
-          <Pressable
-            style={styles.linkButton}
-            onPress={() => setDiffs(countDiffs(movements, latestBatchId))}
-            accessibilityRole="button"
-          >
-            <Text style={styles.link}>
-              Xem món lệch của lần Kiểm kho gần nhất
-            </Text>
-          </Pressable>
-        )}
+        <View style={styles.searchRow}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Tìm món"
+            value={query}
+            onChangeText={setQuery}
+          />
+          {latestBatchId && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.iconButtonPressed,
+              ]}
+              onPress={() => setDiffs(countDiffs(movements, latestBatchId))}
+              accessibilityRole="button"
+              accessibilityLabel="Xem món lệch lần trước"
+            >
+              <Glyph name="history" color={palette.accentDeep} size={22} />
+            </Pressable>
+          )}
+        </View>
         {restored && (
           <Pressable
             style={styles.linkButton}
@@ -395,9 +431,7 @@ export function CountScreen({ branchId, onDone }: Props) {
             }
             accessibilityRole="button"
           >
-            <Text style={styles.link}>
-              Đã khôi phục số đang gõ dở (chưa lưu). Bấm để xóa hết.
-            </Text>
+            <Text style={styles.link}>Có số gõ dở chưa lưu · Xóa hết</Text>
           </Pressable>
         )}
         {!online && <Text style={styles.error}>Mất mạng — không lưu được</Text>}
@@ -420,16 +454,25 @@ export function CountScreen({ branchId, onDone }: Props) {
         renderItem={({ item }) => {
           const parsedQty = validation.parsedValues[item.id];
           const fieldError = validation.errors[item.id];
+          const lots = lotsByItem.get(item.id);
+          const stockText = formatStockQty(
+            item,
+            lots ? totalQty(lots) : 0,
+            texts.get(item.id)
+          );
           return (
             <Pressable
               style={styles.itemRow}
               onPress={() => setEditingItemId(item.id)}
               accessibilityRole="button"
             >
-              <Text style={styles.itemName}>
-                {item.name}
-                {item.name_zh ? ` · ${item.name_zh}` : ""}
-              </Text>
+              <View style={styles.itemTop}>
+                <Text style={styles.itemName}>
+                  {item.name}
+                  {item.name_zh ? ` · ${item.name_zh}` : ""}
+                </Text>
+                <Text style={styles.stockQty}>Tồn {stockText}</Text>
+              </View>
               {!item.skip_count && !checked.has(item.id) && (
                 <Text style={styles.uncheckedTag}>Chưa kiểm</Text>
               )}
@@ -437,8 +480,8 @@ export function CountScreen({ branchId, onDone }: Props) {
                 Đơn vị tính: {item.unit}
                 {item.case_size !== null
                   ? item.case_size === OPEN_CASE_SIZE
-                    ? ` · Thùng và ${item.unit.toLowerCase()} đếm riêng (ví dụ: 1T+28)`
-                    : ` · Quy cách thùng: ${item.case_size} (ví dụ: 1T+3)`
+                    ? ` · Thùng và ${item.unit.toLowerCase()} đếm riêng`
+                    : ` · Quy cách thùng: ${item.case_size}`
                   : ""}
                 {item.record_by_percent ? " · Ghi theo %" : ""}
               </Text>
@@ -483,7 +526,7 @@ export function CountScreen({ branchId, onDone }: Props) {
           accessibilityRole="button"
         >
           <Text style={styles.primaryButtonText}>
-            {saving ? "Đang lưu…" : "Lưu Kiểm kho"}
+            {saving ? "Đang lưu…" : "Lưu"}
           </Text>
         </Pressable>
       </View>
@@ -497,11 +540,6 @@ export function CountScreen({ branchId, onDone }: Props) {
         }
         info={editingItem ? [`Đơn vị tính: ${editingItem.unit}`] : []}
         label="Số đếm được"
-        placeholder={
-          editingItem?.case_size !== null
-            ? "gõ được 1T+3"
-            : "bỏ trống nếu không đếm"
-        }
         value={editingItem ? (inputs[editingItem.id] ?? "") : ""}
         error={editingError}
         preview={editingPreview}
@@ -544,7 +582,20 @@ const styles = themedStyles((c: Palette) => ({
     borderBottomWidth: 1,
     borderBottomColor: c.line,
   },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  iconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconButtonPressed: { backgroundColor: c.accentSoft },
   searchInput: {
+    flex: 1,
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 8,
@@ -570,7 +621,9 @@ const styles = themedStyles((c: Palette) => ({
     gap: 6,
   },
   uncheckedTag: { fontSize: 12, fontWeight: "700", color: c.amber },
-  itemName: { fontSize: 16, fontWeight: "600", color: c.ink },
+  itemTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  itemName: { flex: 1, fontSize: 16, fontWeight: "600", color: c.ink },
+  stockQty: { fontSize: 14, fontWeight: "600", color: c.muted },
   itemMeta: { fontSize: 13, color: c.muted },
   summaryText: { fontSize: 13, color: c.accentDeep, fontWeight: "600" },
   fieldError: { color: c.red, fontSize: 14 },
@@ -592,12 +645,30 @@ const styles = themedStyles((c: Palette) => ({
   primaryButtonText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
   error: { color: c.red, textAlign: "center", fontSize: 15 },
   emptyText: { color: c.muted, textAlign: "center", fontSize: 15 },
-  diffContainer: { padding: 16, gap: 12 },
+  diffContainer: { padding: 16, gap: 10 },
   diffTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
-  diffRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: c.accentSoft,
+  diffCount: { fontSize: 14, color: c.muted, marginBottom: 4 },
+  diffCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
   },
-  diffLine: { fontSize: 15, color: c.ink },
+  diffBody: { flex: 1, gap: 4 },
+  diffName: { fontSize: 16, fontWeight: "600", color: c.ink },
+  diffMeta: { fontSize: 14, color: c.muted },
+  diffBadge: {
+    fontSize: 15,
+    fontWeight: "700",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    overflow: "hidden",
+  },
+  diffUp: { backgroundColor: c.greenSoft, color: c.green },
+  diffDown: { backgroundColor: c.redSoft, color: c.red },
 }));

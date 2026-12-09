@@ -4,8 +4,9 @@ import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
+import { confirmAction } from "../ui/confirm";
 import type { Tables } from "../lib/database.types";
-import { planReturn } from "../orders/receiving";
+import { planReturn, type ReturnPlan } from "../orders/receiving";
 import { returnDamaged } from "../orders/receivingApi";
 import { lotKey, lotLabel } from "./expiry";
 import type { Lot } from "./ledger";
@@ -33,12 +34,23 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
   if (lots.length === 0)
     return <Text style={styles.meta}>Chưa có tồn kho để trả.</Text>;
 
-  const save = async () => {
+  const ask = () => {
     if (saving) return;
     const parsed = parseQty(qtyInput, opts);
     if (!parsed.ok) return setError(parsed.error);
     const plan = planReturn(lot, parsed.value);
     if (!plan.ok) return setError(plan.error);
+    confirmAction({
+      title: `Trả ${fmt(plan.qty)} ${item.name}?`,
+      message: `Trừ khỏi Lô "${lot ? lotLabel(lot, item) : ""}", chuyển sang Hàng thiếu chờ nhà cung cấp bù.`,
+      confirmText: "Trả",
+      destructive: true,
+      onConfirm: () => void save(plan),
+    });
+  };
+
+  const save = async (plan: Extract<ReturnPlan, { ok: true }>) => {
+    if (saving) return;
     setSaving(true);
     setError(null);
     setDone(null);
@@ -57,10 +69,7 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
 
   return (
     <View style={styles.box}>
-      <Text style={styles.meta}>
-        Chọn Lô có hàng hư, nhập số trả. Tồn kho giảm đúng Lô đó và số này vào
-        Chờ nhà cung cấp.
-      </Text>
+      <Text style={styles.label}>Chọn Lô bị hư</Text>
       <View style={styles.chips}>
         {lots.map((l) => {
           const selected = lotKey(l) === chosen;
@@ -97,11 +106,11 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
       <Pressable
         style={[styles.save, (!online || saving) && styles.disabled]}
         disabled={!online || saving}
-        onPress={() => void save()}
+        onPress={ask}
         accessibilityRole="button"
       >
         <Text style={styles.saveText}>
-          {saving ? "Đang lưu…" : "Trả hàng hư"}
+          {saving ? "Đang lưu…" : "Trả nhà cung cấp"}
         </Text>
       </Pressable>
     </View>
@@ -111,6 +120,7 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
 const styles = themedStyles((c: Palette) => ({
   box: { gap: 8 },
   meta: { fontSize: 13, color: c.muted },
+  label: { fontSize: 14, fontWeight: "600", color: c.muted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     borderWidth: 1,

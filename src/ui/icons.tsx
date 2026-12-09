@@ -235,7 +235,18 @@ const PINK: Record<IconKey, Node[]> = {
 
 // Icon nhỏ dùng chung hai chủ đề (đăng nhập, menu).
 export type GlyphKey =
-  "mail" | "lock" | "eye" | "chev" | "logout" | "building" | "wifi" | "chat";
+  | "mail"
+  | "lock"
+  | "eye"
+  | "chev"
+  | "logout"
+  | "building"
+  | "wifi"
+  | "chat"
+  | "close"
+  | "help"
+  | "send"
+  | "history";
 const GLYPHS: Record<GlyphKey, Node[]> = {
   mail: [
     ["rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }],
@@ -271,6 +282,23 @@ const GLYPHS: Record<GlyphKey, Node[]> = {
     p("M8.5 16.429a5 5 0 0 1 7 0"),
   ],
   chat: [p("M7.9 20A9 9 0 1 0 4 16.1L2 22Z")],
+  close: [p("M18 6 6 18"), p("m6 6 12 12")],
+  help: [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    p("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"),
+    p("M12 17h.01"),
+  ],
+  send: [
+    p(
+      "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
+    ),
+    p("m21.854 2.147-10.94 10.939"),
+  ],
+  history: [
+    p("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"),
+    p("M3 3v5h5"),
+    p("M12 7v5l4 2"),
+  ],
 };
 
 function draw(nodes: Node[], color: string) {

@@ -16,6 +16,7 @@ import { formatStockQty } from "../stock/qty";
 import { useTheme } from "../theme/ThemeContext";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
+import { CloseButton } from "../ui/CloseButton";
 import { confirmAction } from "../ui/confirm";
 import { Glyph } from "../ui/icons";
 import { Loading } from "../ui/Loading";
@@ -106,6 +107,7 @@ function ShiftChat({
   onClose: () => void;
 }) {
   const { top, bottom } = useSafeAreaInsets();
+  const { palette } = useTheme();
   const { events, people, seenAtOpen, loading, error } = shift;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -187,15 +189,8 @@ function ShiftChat({
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>Bàn giao ca</Text>
-          <Text style={styles.sub}>Ghi dùng và lời nhắn của cả quán</Text>
         </View>
-        <Pressable
-          style={styles.closeBtn}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={styles.closeText}>Đóng</Text>
-        </Pressable>
+        <CloseButton onPress={onClose} />
       </View>
 
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
@@ -291,7 +286,6 @@ function ShiftChat({
               style={styles.input}
               multiline
               maxLength={MAX_MESSAGE}
-              placeholder="Nhắn cho ca sau…"
               value={text}
               onChangeText={setText}
               accessibilityLabel="Lời nhắn bàn giao"
@@ -301,10 +295,9 @@ function ShiftChat({
               disabled={!canSend}
               onPress={() => void send()}
               accessibilityRole="button"
+              accessibilityLabel={sending ? "Đang gửi" : "Gửi"}
             >
-              <Text style={styles.sendText}>
-                {sending ? "Đang gửi" : "Gửi"}
-              </Text>
+              <Glyph name="send" color={palette.onAccent} size={22} />
             </Pressable>
           </View>
           {text.length > MAX_MESSAGE - 100 && (
@@ -444,14 +437,6 @@ const styles = themedStyles((c: Palette) => ({
   },
   headerText: { flex: 1 },
   title: { fontSize: 18, fontWeight: "700", color: c.ink },
-  sub: { fontSize: 13, color: c.muted },
-  closeBtn: {
-    minWidth: 64,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  closeText: { fontSize: 16, fontWeight: "600", color: c.accentDeep },
   // Web rộng: giữ cột đọc ~720px như khung chat, không kéo dòng hết màn.
   list: {
     padding: 12,
@@ -576,15 +561,13 @@ const styles = themedStyles((c: Palette) => ({
     backgroundColor: c.bg,
   },
   sendBtn: {
-    minHeight: 48,
-    minWidth: 72,
-    paddingHorizontal: 14,
-    borderRadius: 8,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: c.accentDeep,
     alignItems: "center",
     justifyContent: "center",
   },
-  sendText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
   disabled: { opacity: 0.5 },
   counter: { fontSize: 12, color: c.muted, textAlign: "right" },
   error: { fontSize: 14, color: c.red, textAlign: "center" },

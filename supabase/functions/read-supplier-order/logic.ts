@@ -85,9 +85,9 @@ export function buildGeminiRequest(images: ImageInput[]) {
 }
 
 const QUOTA_MESSAGE =
-  "Hết hạn mức đọc ảnh. Thử lại sau hoặc chọn 'Đã đặt đúng như đơn'.";
+  "Hết hạn mức đọc ảnh. Thử lại sau hoặc tự so phiếu với đơn đã đặt.";
 const READ_FAIL_MESSAGE =
-  "Không đọc được ảnh. Thử ảnh rõ hơn hoặc chọn 'Đã đặt đúng như đơn'.";
+  "Không đọc được ảnh. Thử ảnh rõ hơn hoặc tự so phiếu với đơn đã đặt.";
 
 export function parseGeminiResponse(
   body: unknown

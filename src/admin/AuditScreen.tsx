@@ -130,7 +130,7 @@ export function AuditScreen({ branchId }: Props) {
               style={[styles.input, !from.ok && styles.inputError]}
               value={fromText}
               onChangeText={setFromText}
-              placeholder="ví dụ 28 hoặc 28/10"
+              placeholder="dd/mm"
             />
             {!from.ok && (
               <Text style={styles.fieldError}>Ngày không hợp lệ</Text>
@@ -142,7 +142,7 @@ export function AuditScreen({ branchId }: Props) {
               style={[styles.input, !to.ok && styles.inputError]}
               value={toText}
               onChangeText={setToText}
-              placeholder="ví dụ 28 hoặc 28/10"
+              placeholder="dd/mm"
             />
             {!to.ok && <Text style={styles.fieldError}>Ngày không hợp lệ</Text>}
           </View>

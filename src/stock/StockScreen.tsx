@@ -15,6 +15,7 @@ import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
 import { Loading } from "../ui/Loading";
+import { CloseButton } from "../ui/CloseButton";
 import { loadCatalog, subscribeCatalog } from "../catalog/api";
 import { buildSections } from "../catalog/sections";
 import type { Tables } from "../lib/database.types";
@@ -388,12 +389,24 @@ export function StockScreen({ branchId }: Props) {
     );
   }
 
+  const modeTabs = (
+    [
+      ["adjust", "Điều chỉnh tồn kho"],
+      ["mfg", "Ngày sản xuất"],
+      ["return", "Hàng hư"],
+    ] as const
+  ).filter(
+    ([key]) =>
+      (key !== "mfg" || (selectedItem !== null && usesMfgDate(selectedItem))) &&
+      (key !== "adjust" || ADJUST_ENABLED)
+  );
+
   return (
     <View style={styles.container}>
       <View style={styles.toolbar}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Tìm món (gõ không dấu được)"
+          placeholder="Tìm món"
           value={query}
           onChangeText={setQuery}
         />
@@ -578,13 +591,7 @@ export function StockScreen({ branchId }: Props) {
                 <>
                   <View style={styles.modalHeader}>
                     <Text style={styles.modalTitle}>{selectedItem.name}</Text>
-                    <Pressable
-                      style={styles.closeButton}
-                      onPress={() => setSelectedItem(null)}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.closeText}>Đóng</Text>
-                    </Pressable>
+                    <CloseButton onPress={() => setSelectedItem(null)} />
                   </View>
 
                   <Text style={styles.metaText}>
@@ -632,20 +639,9 @@ export function StockScreen({ branchId }: Props) {
                       ))}
                   </View>
 
-                  <View style={styles.tabRow}>
-                    {(
-                      [
-                        ["adjust", "Điều chỉnh tồn kho"],
-                        ["mfg", "Ngày sản xuất"],
-                        ["return", "Trả hàng hư"],
-                      ] as const
-                    )
-                      .filter(
-                        ([key]) =>
-                          (key !== "mfg" || usesMfgDate(selectedItem)) &&
-                          (key !== "adjust" || ADJUST_ENABLED)
-                      )
-                      .map(([key, label]) => {
+                  {modeTabs.length > 1 && (
+                    <View style={styles.tabRow}>
+                      {modeTabs.map(([key, label]) => {
                         const selected = mode === key;
                         return (
                           <Pressable
@@ -666,25 +662,14 @@ export function StockScreen({ branchId }: Props) {
                           </Pressable>
                         );
                       })}
-                  </View>
+                    </View>
+                  )}
 
                   {mode === "adjust" && (
                     <View style={styles.cardSection}>
-                      <Text style={styles.metaText}>
-                        Nhập Tồn kho thực tế mới, hoặc gõ +2 / -1 để cộng trừ
-                        vào số đang có. Ngày sản xuất đã nhập được giữ: phần
-                        tăng vào "Chưa có Ngày sản xuất", phần giảm trừ Lô cũ
-                        nhất trước.
-                      </Text>
                       <TextInput
                         style={styles.input}
-                        placeholder={
-                          selectedItem.case_size !== null
-                            ? "Ví dụ: 15, 1T+3, +2 hoặc -1"
-                            : selectedItem.record_by_percent
-                              ? "Ví dụ: 2+95%, +1 hoặc -50%"
-                              : "Ví dụ: 15, +2 hoặc -1"
-                        }
+                        placeholder="Tồn kho thực tế"
                         value={adjustInput}
                         onChangeText={(t) => {
                           setAdjustInput(t);
@@ -715,7 +700,7 @@ export function StockScreen({ branchId }: Props) {
                         accessibilityRole="button"
                       >
                         <Text style={styles.saveButtonText}>
-                          {savingAdjust ? "Đang lưu…" : "Lưu điều chỉnh"}
+                          {savingAdjust ? "Đang lưu…" : "Lưu"}
                         </Text>
                       </Pressable>
                     </View>
@@ -723,6 +708,12 @@ export function StockScreen({ branchId }: Props) {
 
                   {mode === "return" && (
                     <View style={styles.cardSection}>
+                      {modeTabs.length === 1 && (
+                        // Chỉ một việc thì không có tab: tiêu đề thay tab, tránh chữ lặp giữa tab và nút.
+                        <Text style={styles.sectionHeading}>
+                          Hàng hư trả nhà cung cấp
+                        </Text>
+                      )}
                       <ReturnDamagedPanel
                         item={selectedItem}
                         lots={selectedLots}
@@ -802,8 +793,8 @@ export function StockScreen({ branchId }: Props) {
                         style={styles.input}
                         placeholder={
                           mfgLot.mfgDate
-                            ? "Ngày sản xuất đúng (ví dụ: 28 hoặc 28/10)"
-                            : "Ngày sản xuất (ví dụ: 28 hoặc 28/10)"
+                            ? "Ngày sản xuất đúng (dd/mm)"
+                            : "Ngày sản xuất (dd/mm)"
                         }
                         value={mfgDateInput}
                         onChangeText={(t) => {
@@ -835,7 +826,7 @@ export function StockScreen({ branchId }: Props) {
                         accessibilityRole="button"
                       >
                         <Text style={styles.saveButtonText}>
-                          {savingMfg ? "Đang lưu…" : "Lưu Ngày sản xuất"}
+                          {savingMfg ? "Đang lưu…" : "Lưu"}
                         </Text>
                       </Pressable>
                     </View>
@@ -982,12 +973,6 @@ const styles = themedStyles((c: Palette) => ({
     gap: 12,
   },
   modalTitle: { fontSize: 18, fontWeight: "700", color: c.ink, flex: 1 },
-  closeButton: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    justifyContent: "center",
-  },
-  closeText: { color: c.accentDeep, fontSize: 16, fontWeight: "600" },
   metaText: { fontSize: 14, color: c.muted },
   offlineText: { color: c.red, fontSize: 14, fontWeight: "600" },
   cardSection: {

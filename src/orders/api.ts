@@ -77,7 +77,7 @@ export async function saveDraft(
   return { orderId, error: null };
 }
 
-// "Đã đặt đúng như đơn": khóa đơn; thời điểm do máy chủ đặt (trigger). Chỉ khóa đơn còn nháp.
+// Nút "Đặt hàng": khóa đơn; thời điểm do máy chủ đặt (trigger). Chỉ khóa đơn còn nháp.
 export async function placeOrder(
   orderId: string
 ): Promise<{ error: string | null }> {

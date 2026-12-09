@@ -137,7 +137,7 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
       <View style={[styles.toolbar, wide && styles.toolbarWide]}>
         <TextInput
           style={[styles.searchInput, wide && styles.searchWide]}
-          placeholder="Tìm món (gõ không dấu được)"
+          placeholder="Tìm món"
           value={query}
           onChangeText={setQuery}
         />
@@ -171,10 +171,7 @@ export function CatalogScreen({ branchId, isAdmin }: Props) {
 
       {isCatalogEmpty ? (
         <View style={styles.center}>
-          <Text style={styles.emptyText}>
-            Chưa có món nào. Bấm + Thêm món, hoặc nạp bằng script (npm run
-            import-catalog).
-          </Text>
+          <Text style={styles.emptyText}>Chưa có món nào.</Text>
         </View>
       ) : wide ? (
         <ScrollView contentContainerStyle={styles.tablePage}>
