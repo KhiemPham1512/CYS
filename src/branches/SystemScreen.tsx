@@ -21,6 +21,9 @@ import { TextInput } from "../ui/TextInput";
 import { SCRIM } from "../ui/overlay";
 import { useOnline } from "../lib/useOnline";
 import { listAllUsers, setAdmin, type SystemUser } from "../users/api";
+import { useTheme } from "../theme/ThemeContext";
+import { Glyph } from "../ui/icons";
+import { splitSystemUsers, type RoleFilter } from "./systemUsers";
 import {
   createBranch,
   loadBranchSheet,
@@ -52,6 +55,9 @@ export function SystemScreen({
   const [editFor, setEditFor] = useState<string | null>(null); // Chi nhánh đang mở form sửa
   const [showNewBranch, setShowNewBranch] = useState(false);
   const [newBranchKey, setNewBranchKey] = useState(0); // làm mới form mỗi lần mở hộp nổi
+  const [branchFilter, setBranchFilter] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+  const { palette } = useTheme();
 
   const reload = useCallback(async () => {
     setLoadError(null);
@@ -93,7 +99,8 @@ export function SystemScreen({
   const disabled = !online || busyId !== null;
   const counts = new Map<string, number>();
   for (const u of users ?? [])
-    counts.set(u.branch_id, (counts.get(u.branch_id) ?? 0) + 1);
+    if (!u.is_owner)
+      counts.set(u.branch_id, (counts.get(u.branch_id) ?? 0) + 1);
 
   const branchCard = (
     <View style={styles.card}>
@@ -175,11 +182,10 @@ export function SystemScreen({
       </View>
     );
   } else {
-    const sorted = [...users].sort(
-      (a, b) =>
-        nameOf(a.branch_id).localeCompare(nameOf(b.branch_id)) ||
-        a.email.localeCompare(b.email)
-    );
+    const { owners, members } = splitSystemUsers(users, nameOf, {
+      branch: branchFilter,
+      role: roleFilter,
+    });
     const renderUser = (u: SystemUser) => {
       const self = u.user_id === currentUserId;
       const targets = branches.filter((b) => b.branch_id !== u.branch_id);
@@ -215,7 +221,6 @@ export function SystemScreen({
         ) : null;
       const roleBadges = (
         <View style={styles.badges}>
-          {u.is_owner && <Text style={styles.badge}>Cấp cao</Text>}
           {u.is_admin && <Text style={styles.badge}>Quản trị quán</Text>}
           {u.is_locked && (
             <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
@@ -272,7 +277,6 @@ export function SystemScreen({
             </Text>
             <View style={styles.badges}>
               <Text style={styles.muted}>{nameOf(u.branch_id)}</Text>
-              {u.is_owner && <Text style={styles.badge}>Cấp cao</Text>}
               {u.is_admin && <Text style={styles.badge}>Quản trị quán</Text>}
               {u.is_locked && (
                 <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
@@ -286,24 +290,123 @@ export function SystemScreen({
       );
     };
 
-    usersSection = wide ? (
-      <View style={styles.tableCard}>
-        <View style={styles.tableCardHead}>
-          <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
-        </View>
-        <View style={[styles.trWide, styles.thWide]}>
-          <Text style={[styles.th, styles.colEmail]}>EMAIL</Text>
-          <Text style={[styles.th, styles.colBranch]}>CHI NHÁNH</Text>
-          <Text style={[styles.th, styles.colRole]}>VAI TRÒ</Text>
-          <View style={styles.colMenu} />
-        </View>
-        {sorted.map(renderUser)}
-      </View>
-    ) : (
+    const ownersCard = owners.length > 0 && (
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Người dùng mọi quán</Text>
-        {sorted.map(renderUser)}
+        <Text style={styles.cardTitle}>Quản trị cấp cao</Text>
+        {owners.map((u) => (
+          <View key={u.user_id} style={styles.ownerRow}>
+            <Text style={[styles.email, styles.grow]}>
+              {u.email}
+              {u.user_id === currentUserId ? (
+                <Text style={styles.mutedInline}> (bạn)</Text>
+              ) : null}
+            </Text>
+            {u.is_locked && (
+              <Text style={[styles.badge, styles.badgeLocked]}>Đã khóa</Text>
+            )}
+          </View>
+        ))}
       </View>
+    );
+
+    const branchItems: MenuItem[] = [
+      {
+        key: "all",
+        label: "Tất cả Chi nhánh",
+        selected: branchFilter === null,
+        onPress: () => setBranchFilter(null),
+      },
+      ...branches.map((b) => ({
+        key: b.branch_id,
+        label: b.branch_name,
+        selected: branchFilter === b.branch_id,
+        onPress: () => setBranchFilter(b.branch_id),
+      })),
+    ];
+    const roles: { key: RoleFilter; label: string }[] = [
+      { key: "all", label: "Tất cả" },
+      { key: "admin", label: "Quản trị quán" },
+      { key: "staff", label: "Nhân viên" },
+    ];
+    const filters = (
+      <View style={styles.filters}>
+        <Menu
+          items={branchItems}
+          label="Lọc theo Chi nhánh"
+          width={240}
+          triggerStyle={styles.selectTrigger}
+          trigger={
+            <>
+              <Text style={styles.selectText} numberOfLines={1}>
+                Chi nhánh: {branchFilter ? nameOf(branchFilter) : "Tất cả"}
+              </Text>
+              <Glyph name="chevDown" color={palette.muted} size={16} />
+            </>
+          }
+        />
+        <View style={styles.segment}>
+          {roles.map((r, idx) => {
+            const selected = roleFilter === r.key;
+            return (
+              <Pressable
+                key={r.key}
+                style={[
+                  styles.segmentBtn,
+                  idx > 0 && styles.segmentBtnBorder,
+                  selected && styles.segmentBtnOn,
+                ]}
+                onPress={() => setRoleFilter(r.key)}
+                accessibilityRole="button"
+                accessibilityLabel={`Vai trò: ${r.label}`}
+                accessibilityState={{ selected }}
+              >
+                <Text
+                  style={[styles.segmentText, selected && styles.segmentTextOn]}
+                >
+                  {r.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+    const empty = members.length === 0 && (
+      <Text style={[styles.muted, styles.emptyRow]}>
+        {branchFilter === null && roleFilter === "all"
+          ? "Chưa có Người dùng ở Chi nhánh nào."
+          : "Không có ai khớp bộ lọc."}
+      </Text>
+    );
+    const membersTitle = `Người dùng các Chi nhánh (${members.length})`;
+
+    usersSection = (
+      <>
+        {ownersCard}
+        {wide ? (
+          <View style={styles.tableCard}>
+            <View style={[styles.tableCardHead, styles.headWithFilters]}>
+              <Text style={styles.cardTitle}>{membersTitle}</Text>
+              {filters}
+            </View>
+            <View style={[styles.trWide, styles.thWide]}>
+              <Text style={[styles.th, styles.colEmail]}>EMAIL</Text>
+              <Text style={[styles.th, styles.colBranch]}>CHI NHÁNH</Text>
+              <Text style={[styles.th, styles.colRole]}>VAI TRÒ</Text>
+              <View style={styles.colMenu} />
+            </View>
+            {members.map(renderUser)}
+            {empty}
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{membersTitle}</Text>
+            {filters}
+            {members.map(renderUser)}
+            {empty}
+          </View>
+        )}
+      </>
     );
   }
 
@@ -643,6 +746,52 @@ const styles = themedStyles((c: Palette) => ({
     borderBottomColor: c.line,
   },
   userInfo: { flex: 1, gap: 4 },
+  ownerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    borderTopWidth: 1,
+    borderTopColor: c.line,
+  },
+  headWithFilters: { gap: 10 },
+  filters: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+  },
+  selectTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 8,
+    backgroundColor: c.surface,
+  },
+  selectText: { fontSize: 14, fontWeight: "500", color: c.ink, maxWidth: 200 },
+  segment: {
+    flexDirection: "row",
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 8,
+    backgroundColor: c.surface,
+    overflow: "hidden",
+  },
+  segmentBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  segmentBtnBorder: { borderLeftWidth: 1, borderLeftColor: c.line },
+  segmentBtnOn: { backgroundColor: c.accentSoft },
+  segmentText: { fontSize: 14, color: c.ink },
+  segmentTextOn: { color: c.accentDeep, fontWeight: "700" },
+  emptyRow: { paddingHorizontal: 16, paddingVertical: 14 },
   email: { fontSize: 16, fontWeight: "600", color: c.ink },
   badges: {
     flexDirection: "row",
