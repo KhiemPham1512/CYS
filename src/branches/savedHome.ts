@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SAVED_HOME_PREFIX, saveForUser } from "../lib/localData";
 import type { Branch } from "./api";
 
 // Quán và vai trò lần gần nhất của người đang đăng nhập: mở app lần sau vào màn chính ngay, rồi
@@ -8,8 +9,6 @@ export type SavedHome = {
   isAdmin: boolean;
   ownerBranches: Branch[] | null; // Quản trị cấp cao trên web
 };
-
-export const SAVED_HOME_PREFIX = "cys.home:";
 
 const isBranch = (b: unknown): b is Branch =>
   typeof (b as Branch)?.branch_id === "string" &&
@@ -41,9 +40,9 @@ export async function readSavedHome(userId: string): Promise<SavedHome | null> {
 }
 
 export function saveHome(userId: string, home: SavedHome | null): void {
-  const key = SAVED_HOME_PREFIX + userId;
-  (home
-    ? AsyncStorage.setItem(key, JSON.stringify(home))
-    : AsyncStorage.removeItem(key)
-  ).catch(() => {});
+  void saveForUser(
+    userId,
+    SAVED_HOME_PREFIX + userId,
+    home && JSON.stringify(home)
+  );
 }

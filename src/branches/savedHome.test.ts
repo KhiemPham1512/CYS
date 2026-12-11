@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
-  default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() },
+  default: { getItem: vi.fn() },
+}));
+vi.mock("../lib/localData", () => ({
+  SAVED_HOME_PREFIX: "cys.home:",
+  saveForUser: vi.fn(),
 }));
 
 import { parseSavedHome, type SavedHome } from "./savedHome";

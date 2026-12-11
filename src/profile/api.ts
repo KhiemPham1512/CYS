@@ -1,22 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { SAVED_PROFILE_PREFIX, saveForUser } from "../lib/localData";
 import { supabase } from "../lib/supabase";
 
 export type Profile = { display_name: string | null; avatar: string | null };
 
 // Hồ sơ gần nhất (bộ nhớ + lưu máy): vào màn hiện ngay ảnh/tên, không lóe chữ viết tắt trong lúc chờ mạng.
-// Bản lưu máy xóa khi đăng xuất (tiền tố trong LOCAL_DATA_PREFIXES).
-export const SAVED_PROFILE_PREFIX = "cys.profile:";
+// Bản lưu máy xóa khi đăng xuất; bộ nhớ khóa theo userId nên người sau không thấy.
 const cache = new Map<string, Profile>();
 export const cachedProfile = (userId: string): Profile | undefined =>
   cache.get(userId);
 
 function remember(userId: string, p: Profile) {
   cache.set(userId, p);
-  AsyncStorage.setItem(SAVED_PROFILE_PREFIX + userId, JSON.stringify(p)).catch(
-    () => {}
-  );
+  void saveForUser(userId, SAVED_PROFILE_PREFIX + userId, JSON.stringify(p));
 }
 
 // Mở app: nạp bản lưu máy vào bộ nhớ để màn Menu dựng ra là có ảnh.

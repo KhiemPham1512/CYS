@@ -517,7 +517,8 @@ function HomeScreen({
         return;
       }
       // Hỏi danh sách quán TRƯỚC khi hết màn chờ: không thì bấm "App tồn kho" sớm sẽ vào app rồi
-      // màn chọn Chi nhánh bật lên giữa chừng. Lỗi khi hỏi thì mở Chi nhánh của chính mình như trước.
+      // màn chọn Chi nhánh bật lên giữa chừng. Lỗi khi hỏi thì mở Chi nhánh của chính mình như trước
+      // (bản lưu cũng mất danh sách quán tới lần tải được sau).
       const ownerBranches =
         me.data?.isAdmin && owner?.owner ? (await listBranches()).data : null;
       const home = me.data && { ...me.data, ownerBranches };
