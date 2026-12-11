@@ -1,3 +1,4 @@
+import { formatDayMonth } from "../stock/expiry";
 import { localDate, localTime } from "../stock/ledger";
 import { round4 } from "../stock/qty";
 
@@ -39,7 +40,7 @@ const nextDay = (day: string): string =>
 const EVENING_HOUR = 18;
 
 // Ngày của đơn (giờ VN): đặt sau khi đã Kiểm kho trong ngày, hoặc từ 18h, thì là đơn ngày mai.
-// countTimes = thời điểm các dòng Kiểm kho (created_at). Cũng dùng làm "ngày hiện tại" của ảnh Xuất (truyền giờ hiện tại).
+// countTimes = thời điểm các dòng Kiểm kho (created_at). Ảnh Xuất dùng làm ngày D để chọn số liệu (truyền giờ hiện tại).
 export function businessDay(at: string, countTimes: string[]): string {
   const day = localDate(at);
   const atMs = Date.parse(at);
@@ -48,6 +49,32 @@ export function businessDay(at: string, countTimes: string[]): string {
     (t) => localDate(t) === day && Date.parse(t) < atMs
   );
   return evening || counted ? nextDay(day) : day;
+}
+
+// Chữ ngày hiện cho người dùng ("Đơn ngày 11/12", user chốt 11/12/2026): ngày bấm Đặt hàng sớm nhất
+// của các đơn thuộc Ngày của đơn đó, không phải ngày nhận. Ngày của đơn vẫn dùng để gom và xếp thứ tự nhận.
+// Cùng một hôm đặt sáng rồi đặt tối (hai Ngày của đơn cùng ngày bấm) thì ngày sau thêm " tối".
+export function placedDayLabels(
+  orders: Order[],
+  countTimes: string[]
+): Map<string, string> {
+  const first = new Map<string, number>();
+  for (const o of orders) {
+    if (o.placed_at === null) continue;
+    const day = businessDay(o.placed_at, countTimes);
+    const at = Date.parse(o.placed_at);
+    if (at < (first.get(day) ?? Infinity)) first.set(day, at);
+  }
+  const labels = new Map<string, string>();
+  let prev = "";
+  for (const day of [...first.keys()].sort()) {
+    const label = formatDayMonth(
+      localDate(new Date(first.get(day)!).toISOString())
+    );
+    labels.set(day, label === prev ? `${label} tối` : label);
+    prev = label;
+  }
+  return labels;
 }
 
 type DatedOrder = Order & { placed_at: string };

@@ -15,7 +15,11 @@ import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { formatItemQty } from "../stock/qty";
 import { loadOrders, type OrderLineRow, type OrderRow } from "../orders/api";
-import { incomingByDay, pendingBlocks } from "../orders/orders";
+import {
+  incomingByDay,
+  pendingBlocks,
+  placedDayLabels,
+} from "../orders/orders";
 import { loadMovements } from "../stock/api";
 import { countTimes as getCountTimes } from "../stock/ledger";
 import { DayTabs, activeDayOf } from "../ui/DayTabs";
@@ -141,6 +145,10 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     [orders, lines, receivedLineIds, countTimes]
   );
   const days = useMemo(() => [...new Set(blocks.map((b) => b.day))], [blocks]);
+  const dayLabels = useMemo(
+    () => placedDayLabels(orders, countTimes),
+    [orders, countTimes]
+  );
   const activeDay = activeDayOf(days, pickedDay, true);
   const placedGroupNames = useMemo(() => {
     const ids = new Set(
@@ -334,7 +342,12 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
         ) : (
           <>
             {days.length > 1 && (
-              <DayTabs days={days} active={activeDay} onPick={setPickedDay} />
+              <DayTabs
+                days={days}
+                labels={dayLabels}
+                active={activeDay}
+                onPick={setPickedDay}
+              />
             )}
             <View style={styles.pad}>
               <Text style={styles.meta}>

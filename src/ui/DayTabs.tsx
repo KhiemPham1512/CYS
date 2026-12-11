@@ -7,14 +7,16 @@ import { Text } from "./Text";
 
 export { activeDayOf } from "./activeDay";
 
-// Dải tab "Đơn ngày dd/mm" (Nhận hàng, chip Đang về ở Tồn kho).
+// Dải tab "Đơn ngày dd/mm" (Nhận hàng, chip Đang về ở Tồn kho). labels: chữ ngày bấm Đặt hàng (placedDayLabels).
 export function DayTabs({
   days,
+  labels,
   active,
   onPick,
   flush,
 }: {
   days: string[];
+  labels: Map<string, string>;
   active: string | undefined;
   onPick: (day: string) => void;
   flush?: boolean; // sát lề khi đặt trong khối đã có lề (thanh công cụ Tồn kho)
@@ -30,7 +32,7 @@ export function DayTabs({
           accessibilityState={{ selected: d === active }}
         >
           <Text style={[styles.text, d === active && styles.textOn]}>
-            Đơn ngày {formatDayMonth(d)}
+            Đơn ngày {labels.get(d) ?? formatDayMonth(d)}
           </Text>
         </Pressable>
       ))}
