@@ -174,15 +174,25 @@ export function categoryOf(sheet: unknown): SheetCategory | null {
   };
 }
 
-// Các món cùng Nhóm theo thứ tự trên tờ, bỏ món đang sửa (để chọn "đứng sau món…").
+// Các món đang hiện cùng Nhóm theo thứ tự trên tờ, bỏ món đang sửa (để chọn "đứng sau món…").
+// Món ẩn không in trên tờ nên không tính: hiện lại thì có thể đứng cùng số với món khác (xếp theo tên).
 export function groupLine(
   items: readonly PlaceItem[],
   groupId: string,
   selfId: string | null
 ): PlaceItem[] {
   return items
-    .filter((i) => i.group_id === groupId && i.id !== selfId)
+    .filter((i) => i.group_id === groupId && i.id !== selfId && !i.is_hidden)
     .sort(compareItems);
+}
+
+// Món đứng ngay trước món này trong Nhóm (null = đầu Nhóm): vị trí hiện tại khi mở form sửa.
+export function prevId(
+  items: readonly PlaceItem[],
+  item: PlaceItem
+): string | null {
+  const line = groupLine(items, item.group_id, item.id);
+  return line.filter((i) => compareItems(i, item) < 0).pop()?.id ?? null;
 }
 
 export function groupCategories(
@@ -223,6 +233,19 @@ export function defaultAfter(
   return (inCat[inCat.length - 1] ?? line[line.length - 1])?.id ?? null;
 }
 
+// Chỗ được chọn "đứng sau": trong loại đã chọn; theo tên Nhóm / Loại mới thì món không loại hoặc món cuối mỗi loại,
+// vì ảnh chỉ gộp các món liền nhau cùng loại (chen vào giữa sẽ tách một loại thành hai ô).
+export function placeSpots(
+  line: readonly PlaceItem[],
+  cat: SheetCategory | null
+): PlaceItem[] {
+  if (cat) return line.filter((i) => inCategory(i, cat));
+  return line.filter((i, k) => {
+    const c = categoryOf(i.sheet)?.label;
+    return !c || categoryOf(line[k + 1]?.sheet)?.label !== c;
+  });
+}
+
 // Món đứng ngay trước món đầu tiên của loại (null = đầu Nhóm): chọn "Đứng đầu loại".
 export function startOfCategoryAfter(
   line: readonly PlaceItem[],
@@ -239,7 +262,9 @@ export function sortOrderAfter(
   line: readonly PlaceItem[],
   afterId: string | null
 ): number {
-  const idx = afterId === null ? -1 : line.findIndex((i) => i.id === afterId);
+  const found = line.findIndex((i) => i.id === afterId);
+  // Món đứng trước vừa bị xóa/ẩn ở máy khác: về cuối Nhóm, không nhảy lên đầu.
+  const idx = afterId === null ? -1 : found >= 0 ? found : line.length - 1;
   const prev = idx >= 0 ? line[idx].sort_order : null;
   const next = line[idx + 1]?.sort_order;
   if (prev === null) return next === undefined ? SORT_GAP : next - SORT_GAP;

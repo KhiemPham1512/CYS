@@ -8,6 +8,8 @@ import {
   inUseSwitchValue,
   parseItemForm,
   SORT_GAP,
+  placeSpots,
+  prevId,
   sortOrderAfter,
   toFormValues,
   withCategory,
@@ -331,26 +333,45 @@ describe("Loại trên tờ và vị trí món", () => {
     });
   });
 
-  it("groupLine: món cùng Nhóm theo thứ tự, bỏ chính món đang sửa", () => {
-    expect(groupLine(items, "g", "a2").map((i) => i.id)).toEqual([
-      "a1",
+  it("groupLine: món đang hiện cùng Nhóm theo thứ tự, bỏ chính món đang sửa và món ẩn (không in trên tờ)", () => {
+    expect(groupLine(items, "g", "a2").map((i) => i.id)).toEqual(["a1", "b1"]);
+  });
+
+  it("prevId: món đứng ngay trước món đang sửa; đứng đầu thì null", () => {
+    expect(prevId(items, items[2])).toBe("a1");
+    expect(prevId(items, items[0])).toBeNull();
+  });
+
+  it("placeSpots: trong loại đã chọn; theo Nhóm/Loại mới chỉ cuối mỗi loại để không chen vào giữa loại khác", () => {
+    const line = groupLine(
+      [...items, it_("n1", 5120), it_("n2", 6144)],
+      "g",
+      null
+    );
+    expect(
+      placeSpots(line, { label: "LOẠI A", zh: "甲" }).map((i) => i.id)
+    ).toEqual(["a1", "a2"]);
+    expect(placeSpots(line, null).map((i) => i.id)).toEqual([
+      "a2",
       "b1",
-      "b2",
+      "n1",
+      "n2",
     ]);
   });
 
   it("defaultAfter: món cuối của loại đã chọn; loại mới hoặc theo Nhóm thì cuối Nhóm", () => {
     const line = groupLine(items, "g", null);
     expect(defaultAfter(line, { label: "LOẠI A", zh: "甲" })).toBe("a2");
-    expect(defaultAfter(line, { label: "LOẠI MỚI", zh: "" })).toBe("b2");
-    expect(defaultAfter(line, null)).toBe("b2");
+    expect(defaultAfter(line, { label: "LOẠI MỚI", zh: "" })).toBe("b1");
+    expect(defaultAfter(line, null)).toBe("b1");
     expect(defaultAfter([], null)).toBeNull();
   });
 
   it("sortOrderAfter: nằm giữa món đứng trước và món kế; cuối thì cách một bước; đầu Nhóm thì trước món đầu", () => {
     const line = groupLine(items, "g", null);
     expect(sortOrderAfter(line, "a1")).toBe(1536);
-    expect(sortOrderAfter(line, "b2")).toBe(4096 + SORT_GAP);
+    expect(sortOrderAfter(line, "b1")).toBe(3072 + SORT_GAP);
+    expect(sortOrderAfter(line, "đã-xóa")).toBe(3072 + SORT_GAP); // món đứng trước vừa mất: về cuối, không nhảy lên đầu
     expect(sortOrderAfter(line, null)).toBe(1024 - SORT_GAP);
     expect(sortOrderAfter([], null)).toBe(SORT_GAP);
   });

@@ -23,6 +23,8 @@ import {
   groupCategories,
   groupLine,
   inUseSwitchValue,
+  placeSpots,
+  prevId,
   type ItemFormValues,
   parseItemForm,
   sameCategory,
@@ -137,7 +139,10 @@ export function ItemForm({
   const [cat, setCat] = useState<SheetCategory | null>(null);
   const [newCat, setNewCat] = useState<SheetCategory | null>(null);
   const [after, setAfter] = useState<string | null>(null); // đứng sau món này; null = đầu Nhóm
+  // Nhóm đã chia loại thì món mới phải chọn loại (không ngầm theo tên Nhóm: ảnh sẽ in sai loại).
+  const [catPicked, setCatPicked] = useState(true);
   const [catError, setCatError] = useState<string | null>(null);
+  const [origAfter, setOrigAfter] = useState<string | null | undefined>(); // vị trí lúc mở form sửa
 
   const selfId = initial?.id ?? null;
   const line = useMemo(
@@ -156,18 +161,8 @@ export function ItemForm({
     : cat;
   // Chọn chỗ đứng trong loại đang chọn (Loại mới / theo tên Nhóm: trong cả Nhóm).
   const scopeCat = newCat ? null : cat;
-  const spots = line.filter(
-    (i) =>
-      !i.is_hidden &&
-      (!scopeCat || categoryOf(i.sheet)?.label === scopeCat.label)
-  );
+  const spots = placeSpots(line, scopeCat);
   const startAfter = startOfCategoryAfter(line, scopeCat);
-  // Món đứng ngay trước món đang sửa lúc mở form: không đổi thì không ghi lại thứ tự.
-  const origAfter = useMemo(() => {
-    if (!initial) return undefined;
-    const full = groupLine(items, initial.group_id, null);
-    return full[full.findIndex((i) => i.id === initial.id) - 1]?.id ?? null;
-  }, [items, initial]);
 
   // Chỉ đặt lại form khi mở form hoặc đổi món. Không theo dõi groups: realtime tải lại
   // Danh mục sẽ tạo mảng mới và xóa mất chữ người dùng đang gõ.
@@ -180,15 +175,19 @@ export function ItemForm({
     if (!visible) return;
     const groupId = initial?.group_id ?? defaultGroupRef.current;
     const startCat = initial ? categoryOf(initial.sheet) : null;
-    const full = groupLine(itemsRef.current, groupId, null);
+    const before = initial ? prevId(itemsRef.current, initial) : undefined;
     setValues(initial ? toFormValues(initial) : emptyForm(groupId));
     setCat(startCat);
     setNewCat(null);
     setCatError(null);
+    setCatPicked(
+      !!initial || groupCategories(itemsRef.current, groupId).length === 0
+    );
+    setOrigAfter(before);
     setAfter(
-      initial
-        ? (full[full.findIndex((i) => i.id === initial.id) - 1]?.id ?? null)
-        : defaultAfter(full, startCat)
+      before !== undefined
+        ? before
+        : defaultAfter(groupLine(itemsRef.current, groupId, null), startCat)
     );
     setErrors({});
     setSubmitError(null);
@@ -212,25 +211,36 @@ export function ItemForm({
     setField("group_id", groupId);
     setCat(null);
     setNewCat(null);
+    setCatPicked(groupCategories(items, groupId).length === 0);
     setAfter(defaultAfter(groupLine(items, groupId, selfId), null));
   }
 
   function pickCat(c: SheetCategory | null) {
     setCat(c);
     setNewCat(null);
+    setCatPicked(true);
     setCatError(null);
     setAfter(defaultAfter(line, c));
   }
 
   async function handleSave() {
     const parsed = parseItemForm(values);
-    const noCatName = newCat !== null && !chosenCat?.label;
-    setCatError(noCatName ? "Nhập tên loại" : null);
+    const catProblem = !catPicked
+      ? "Chọn loại cho món"
+      : newCat && !chosenCat?.label
+        ? "Nhập tên loại"
+        : newCat &&
+            cats.some(
+              (c) => c.label.toLocaleUpperCase("vi") === chosenCat?.label
+            )
+          ? "Loại này đã có, chọn ở trên"
+          : null;
+    setCatError(catProblem);
     if (!parsed.ok) {
       setErrors(parsed.errors);
       return;
     }
-    if (noCatName) return;
+    if (catProblem) return;
     const catChanged = !sameCategory(
       initial ? categoryOf(initial.sheet) : null,
       chosenCat
@@ -349,7 +359,7 @@ export function ItemForm({
             ].map(({ key, c }) => (
               <Chip
                 key={key}
-                selected={!newCat && sameCategory(cat, c)}
+                selected={catPicked && !newCat && sameCategory(cat, c)}
                 label={
                   c ? `${c.label}${c.zh ? ` · ${c.zh}` : ""}` : "Theo tên Nhóm"
                 }
@@ -362,6 +372,8 @@ export function ItemForm({
               onPress={() => {
                 setNewCat({ label: "", zh: "" });
                 setCat(null);
+                setCatPicked(true);
+                setCatError(null);
                 setAfter(defaultAfter(line, null));
               }}
             />
@@ -390,7 +402,7 @@ export function ItemForm({
           )}
           {catError && <Text style={styles.error}>{catError}</Text>}
 
-          {line.length > 0 && (
+          {line.length > 0 && catPicked && (
             <>
               <Text style={styles.label}>Đứng sau món</Text>
               <View style={styles.chipRow}>
