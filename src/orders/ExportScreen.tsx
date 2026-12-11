@@ -196,10 +196,11 @@ export function ExportScreen({ branchId, branchName }: Props) {
             branchSheet,
             group,
             items: groupItems,
+            catalog: items,
             qtyByItem,
           })
         : null,
-    [group, kind, branchName, branchSheet, groupItems, qtyByItem]
+    [group, kind, branchName, branchSheet, groupItems, items, qtyByItem]
   );
 
   const isWeb = Platform.OS === "web";

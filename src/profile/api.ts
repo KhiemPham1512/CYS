@@ -4,6 +4,12 @@ import { supabase } from "../lib/supabase";
 
 export type Profile = { display_name: string | null; avatar: string | null };
 
+// Hồ sơ đã tải trong lần mở app này: vào lại màn hiện ngay ảnh/tên, không lóe chữ viết tắt trong lúc chờ mạng.
+// shortcut: chỉ trong bộ nhớ (mở app lần đầu vẫn chờ mạng), không xóa khi đăng xuất (khóa theo userId); cần nhanh từ lần đầu thì lưu máy.
+const cache = new Map<string, Profile>();
+export const cachedProfile = (userId: string): Profile | undefined =>
+  cache.get(userId);
+
 export async function loadProfile(userId: string): Promise<Profile> {
   const { data, error } = await supabase
     .from("profiles")
@@ -11,7 +17,9 @@ export async function loadProfile(userId: string): Promise<Profile> {
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
-  return data ?? { display_name: null, avatar: null };
+  const p = data ?? { display_name: null, avatar: null };
+  cache.set(userId, p);
+  return p;
 }
 
 export async function saveProfile(
@@ -21,6 +29,7 @@ export async function saveProfile(
   const { error } = await supabase
     .from("profiles")
     .upsert({ user_id: userId, ...profile });
+  if (!error) cache.set(userId, profile);
   return { error: error ? "Không lưu được. Kiểm tra mạng." : null };
 }
 

@@ -192,6 +192,19 @@ describe("describeChange", () => {
     ).toEqual([]);
   });
 
+  it("dời vị trí món trên tờ: một dòng 'đã đổi' (số thứ tự nội bộ không có nghĩa với người đọc)", () => {
+    expect(
+      describeChange(
+        entry({
+          table_name: "items",
+          action: "update",
+          old_data: { name: "A", sort_order: 12288 },
+          new_data: { name: "A", sort_order: 11776 },
+        })
+      )
+    ).toEqual(["Vị trí trên tờ: đã đổi"]);
+  });
+
   it("hủy dòng do quay lại sổ kho khác với hủy Ghi dùng thường", () => {
     expect(
       describeChange(

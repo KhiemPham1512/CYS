@@ -1,9 +1,11 @@
 import type {
+  Json,
   ShelfLifeUnit,
   Tables,
   TablesInsert,
 } from "../lib/database.types";
 import { autoTracksInUse } from "../stock/expiry";
+import { compareItems } from "./sections";
 
 export type ItemFormValues = {
   name: string;
@@ -150,3 +152,129 @@ export function parseItemForm(
     },
   };
 }
+
+// Loại in ở cột LOẠI của ảnh Xuất ảnh (khóa category/category_zh trong items.sheet); không có thì ảnh dùng tên Nhóm.
+export type SheetCategory = { label: string; zh: string };
+export type PlaceItem = Pick<
+  Tables<"items">,
+  "id" | "group_id" | "name" | "sort_order" | "is_hidden" | "sheet"
+>;
+
+const asObject = (json: unknown): Record<string, Json> =>
+  typeof json === "object" && json !== null && !Array.isArray(json)
+    ? { ...(json as Record<string, Json>) }
+    : {};
+
+export function categoryOf(sheet: unknown): SheetCategory | null {
+  const s = asObject(sheet);
+  if (typeof s.category !== "string" || !s.category) return null;
+  return {
+    label: s.category,
+    zh: typeof s.category_zh === "string" ? s.category_zh : "",
+  };
+}
+
+// Các món đang hiện cùng Nhóm theo thứ tự trên tờ, bỏ món đang sửa (để chọn "đứng sau món…").
+// Món ẩn không in trên tờ nên không tính: hiện lại thì có thể đứng cùng số với món khác (xếp theo tên).
+export function groupLine(
+  items: readonly PlaceItem[],
+  groupId: string,
+  selfId: string | null
+): PlaceItem[] {
+  return items
+    .filter((i) => i.group_id === groupId && i.id !== selfId && !i.is_hidden)
+    .sort(compareItems);
+}
+
+// Món đứng ngay trước món này trong Nhóm (null = đầu Nhóm): vị trí hiện tại khi mở form sửa.
+export function prevId(
+  items: readonly PlaceItem[],
+  item: PlaceItem
+): string | null {
+  const line = groupLine(items, item.group_id, item.id);
+  return line.filter((i) => compareItems(i, item) < 0).pop()?.id ?? null;
+}
+
+export function groupCategories(
+  items: readonly PlaceItem[],
+  groupId: string
+): SheetCategory[] {
+  const out: SheetCategory[] = [];
+  for (const i of groupLine(items, groupId, null)) {
+    const c = categoryOf(i.sheet);
+    if (c && !out.some((o) => o.label === c.label)) out.push(c);
+  }
+  return out;
+}
+
+export function withCategory(
+  sheet: unknown,
+  cat: SheetCategory | null
+): Record<string, Json> {
+  const s = asObject(sheet);
+  delete s.category;
+  delete s.category_zh;
+  if (cat) {
+    s.category = cat.label;
+    if (cat.zh) s.category_zh = cat.zh;
+  }
+  return s;
+}
+
+const inCategory = (i: PlaceItem, cat: SheetCategory | null) =>
+  !cat || categoryOf(i.sheet)?.label === cat.label;
+
+// Mặc định đứng sau món cuối của loại; loại chưa có món (loại mới) hoặc theo tên Nhóm thì cuối Nhóm.
+export function defaultAfter(
+  line: readonly PlaceItem[],
+  cat: SheetCategory | null
+): string | null {
+  const inCat = line.filter((i) => inCategory(i, cat));
+  return (inCat[inCat.length - 1] ?? line[line.length - 1])?.id ?? null;
+}
+
+// Chỗ được chọn "đứng sau": trong loại đã chọn; theo tên Nhóm / Loại mới thì món không loại hoặc món cuối mỗi loại,
+// vì ảnh chỉ gộp các món liền nhau cùng loại (chen vào giữa sẽ tách một loại thành hai ô).
+export function placeSpots(
+  line: readonly PlaceItem[],
+  cat: SheetCategory | null
+): PlaceItem[] {
+  if (cat) return line.filter((i) => inCategory(i, cat));
+  return line.filter((i, k) => {
+    const c = categoryOf(i.sheet)?.label;
+    return !c || categoryOf(line[k + 1]?.sheet)?.label !== c;
+  });
+}
+
+// Món đứng ngay trước món đầu tiên của loại (null = đầu Nhóm): chọn "Đứng đầu loại".
+export function startOfCategoryAfter(
+  line: readonly PlaceItem[],
+  cat: SheetCategory | null
+): string | null {
+  const first = line.findIndex((i) => inCategory(i, cat));
+  return first > 0 ? line[first - 1].id : null;
+}
+
+// Thứ tự cách nhau SORT_GAP (migration 20261211110000) để chen món vào giữa mà không phải dời món khác.
+export const SORT_GAP = 1024;
+
+export function sortOrderAfter(
+  line: readonly PlaceItem[],
+  afterId: string | null
+): number {
+  const found = line.findIndex((i) => i.id === afterId);
+  // Món đứng trước vừa bị xóa/ẩn ở máy khác: về cuối Nhóm, không nhảy lên đầu.
+  const idx = afterId === null ? -1 : found >= 0 ? found : line.length - 1;
+  const prev = idx >= 0 ? line[idx].sort_order : null;
+  const next = line[idx + 1]?.sort_order;
+  if (prev === null) return next === undefined ? SORT_GAP : next - SORT_GAP;
+  if (next === undefined) return prev + SORT_GAP;
+  // shortcut: chen quá ~10 lần đúng một chỗ thì hết số ở giữa, món đứng cùng số món trước (xếp theo tên); khi gặp thì giãn lại thứ tự cả Nhóm.
+  return Math.floor((prev + next) / 2);
+}
+
+export const sameCategory = (
+  a: SheetCategory | null,
+  b: SheetCategory | null
+): boolean =>
+  (a?.label ?? null) === (b?.label ?? null) && (a?.zh ?? "") === (b?.zh ?? "");

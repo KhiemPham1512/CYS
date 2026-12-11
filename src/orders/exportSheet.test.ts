@@ -5,6 +5,7 @@ import {
   rememberOrdererName,
   sheetStrings,
   stockSheetCell,
+  unitZhLookup,
   type ModelItem,
   type SheetItem,
 } from "./exportSheet";
@@ -129,6 +130,8 @@ describe("buildSheetModel (tờ giấy giống mẫu)", () => {
     id,
     name: `Món ${id}`,
     unit: "Hộp",
+    name_zh: null,
+    unit_zh: null,
     sheet: {},
     ...over,
   });
@@ -187,9 +190,9 @@ describe("buildSheetModel (tờ giấy giống mẫu)", () => {
       ...base,
       items: [
         mi("a", {
+          name_zh: "（中）",
           sheet: {
             name: "Tên in",
-            zh: "（中）",
             note: "1 thùng / 10",
             unit: "Thùng",
             unit_zh: "桶",
@@ -219,6 +222,35 @@ describe("buildSheetModel (tờ giấy giống mẫu)", () => {
         qty: "",
       },
     ]);
+  });
+
+  it("chữ Trung nhập ở Danh mục (name_zh, unit_zh) hiện trên tờ; xóa ở Danh mục thì tờ cũng trống", () => {
+    const m = buildSheetModel({
+      ...base,
+      items: [mi("a", { name_zh: "甲", unit_zh: "盒" }), mi("b")],
+    });
+    expect(m.rows.map((r) => [r.zh, r.unitZh])).toEqual([
+      ["甲", "盒"],
+      ["", ""],
+    ]);
+  });
+
+  it("đơn vị chưa có chữ Trung: lấy theo đơn vị cùng tên đã có (không phân biệt hoa thường, khoảng trắng)", () => {
+    const m = buildSheetModel({
+      ...base,
+      items: [
+        mi("a", { unit: " hộp " }),
+        mi("b", { unit: "Chai", unit_zh: "瓶" }), // tự có thì giữ
+        mi("c", { unit: "Lon" }), // chưa từng có: để trống
+        mi("d", { unit_zh: "盒子", sheet: { unit: "Thùng" } }), // tờ ghi đơn vị riêng: tra theo đơn vị trên tờ
+      ],
+      unitZh: unitZhLookup([
+        { unit: "Hộp", unit_zh: "盒", sheet: {} },
+        { unit: "Chai", unit_zh: "樽", sheet: {} },
+        { unit: "Gói", unit_zh: null, sheet: { unit: "Thùng", unit_zh: "桶" } },
+      ]),
+    });
+    expect(m.rows.map((r) => r.unitZh)).toEqual(["盒", "瓶", "", "桶"]);
   });
 
   it("cột LOẠI: các món liền nhau cùng loại gộp một ô, đếm số dòng", () => {

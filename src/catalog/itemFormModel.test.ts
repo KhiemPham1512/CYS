@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  categoryOf,
+  defaultAfter,
   emptyForm,
+  groupCategories,
+  groupLine,
   inUseSwitchValue,
   parseItemForm,
+  SORT_GAP,
+  placeSpots,
+  prevId,
+  sortOrderAfter,
   toFormValues,
+  withCategory,
+  type PlaceItem,
 } from "./itemFormModel";
 
 describe("parseItemForm", () => {
@@ -264,5 +274,110 @@ describe("inUseSwitchValue", () => {
         track_in_use: false,
       })
     ).toBe(false);
+  });
+});
+
+describe("Loại trên tờ và vị trí món", () => {
+  // Tên hư cấu, không phải dữ liệu thật của quán.
+  const it_ = (
+    id: string,
+    sort_order: number,
+    category?: [string, string],
+    over: Partial<PlaceItem> = {}
+  ): PlaceItem => ({
+    id,
+    group_id: "g",
+    name: `Món ${id}`,
+    sort_order,
+    is_hidden: false,
+    sheet: category ? { category: category[0], category_zh: category[1] } : {},
+    ...over,
+  });
+  const A: [string, string] = ["LOẠI A", "甲"];
+  const B: [string, string] = ["LOẠI B", "乙"];
+  const items = [
+    it_("a1", 1024, A),
+    it_("b1", 3072, B),
+    it_("a2", 2048, A),
+    it_("b2", 4096, B, { is_hidden: true }),
+    it_("x", 1024, undefined, { group_id: "khac" }),
+  ];
+
+  it("categoryOf đọc loại từ dữ liệu in; thiếu tên loại thì không có", () => {
+    expect(categoryOf({ category: "LOẠI A", category_zh: "甲" })).toEqual({
+      label: "LOẠI A",
+      zh: "甲",
+    });
+    expect(categoryOf({ category_zh: "甲" })).toBeNull();
+    expect(categoryOf(null)).toBeNull();
+  });
+
+  it("groupCategories: các loại của Nhóm theo thứ tự trên tờ, không trùng", () => {
+    expect(groupCategories(items, "g")).toEqual([
+      { label: "LOẠI A", zh: "甲" },
+      { label: "LOẠI B", zh: "乙" },
+    ]);
+    expect(groupCategories(items, "khac")).toEqual([]);
+  });
+
+  it("withCategory giữ các khóa in khác, bỏ loại khi chọn theo tên Nhóm", () => {
+    const sheet = { name: "Tên in", category: "CŨ", category_zh: "舊" };
+    expect(withCategory(sheet, { label: "MỚI", zh: "" })).toEqual({
+      name: "Tên in",
+      category: "MỚI",
+    });
+    expect(withCategory(sheet, null)).toEqual({ name: "Tên in" });
+    expect(withCategory("lạ", { label: "MỚI", zh: "新" })).toEqual({
+      category: "MỚI",
+      category_zh: "新",
+    });
+  });
+
+  it("groupLine: món đang hiện cùng Nhóm theo thứ tự, bỏ chính món đang sửa và món ẩn (không in trên tờ)", () => {
+    expect(groupLine(items, "g", "a2").map((i) => i.id)).toEqual(["a1", "b1"]);
+  });
+
+  it("prevId: món đứng ngay trước món đang sửa; đứng đầu thì null", () => {
+    expect(prevId(items, items[2])).toBe("a1");
+    expect(prevId(items, items[0])).toBeNull();
+  });
+
+  it("placeSpots: trong loại đã chọn; theo Nhóm/Loại mới chỉ cuối mỗi loại để không chen vào giữa loại khác", () => {
+    const line = groupLine(
+      [...items, it_("n1", 5120), it_("n2", 6144)],
+      "g",
+      null
+    );
+    expect(
+      placeSpots(line, { label: "LOẠI A", zh: "甲" }).map((i) => i.id)
+    ).toEqual(["a1", "a2"]);
+    expect(placeSpots(line, null).map((i) => i.id)).toEqual([
+      "a2",
+      "b1",
+      "n1",
+      "n2",
+    ]);
+  });
+
+  it("defaultAfter: món cuối của loại đã chọn; loại mới hoặc theo Nhóm thì cuối Nhóm", () => {
+    const line = groupLine(items, "g", null);
+    expect(defaultAfter(line, { label: "LOẠI A", zh: "甲" })).toBe("a2");
+    expect(defaultAfter(line, { label: "LOẠI MỚI", zh: "" })).toBe("b1");
+    expect(defaultAfter(line, null)).toBe("b1");
+    expect(defaultAfter([], null)).toBeNull();
+  });
+
+  it("sortOrderAfter: nằm giữa món đứng trước và món kế; cuối thì cách một bước; đầu Nhóm thì trước món đầu", () => {
+    const line = groupLine(items, "g", null);
+    expect(sortOrderAfter(line, "a1")).toBe(1536);
+    expect(sortOrderAfter(line, "b1")).toBe(3072 + SORT_GAP);
+    expect(sortOrderAfter(line, "đã-xóa")).toBe(3072 + SORT_GAP); // món đứng trước vừa mất: về cuối, không nhảy lên đầu
+    expect(sortOrderAfter(line, null)).toBe(1024 - SORT_GAP);
+    expect(sortOrderAfter([], null)).toBe(SORT_GAP);
+  });
+
+  it("sortOrderAfter: hết chỗ chen (hai số liền nhau) thì đứng cùng số món trước", () => {
+    const line = [it_("p", 5), it_("q", 6)];
+    expect(sortOrderAfter(line, "p")).toBe(5);
   });
 });

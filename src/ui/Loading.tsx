@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
 import { loadingStarted } from "./loadingGate";
-import { fontFamily, useReduceMotion } from "./motion";
+import { fontFamily, loopNativeDriver, useReduceMotion } from "./motion";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -50,7 +50,7 @@ function Ripple() {
         toValue: CYCLE,
         duration: 3100,
         easing: Easing.linear,
-        useNativeDriver: true,
+        useNativeDriver: loopNativeDriver,
       })
     );
     loop.start();
@@ -163,7 +163,7 @@ function Core() {
           toValue: 1,
           duration: 3200,
           easing: Easing.linear,
-          useNativeDriver: true,
+          useNativeDriver: loopNativeDriver,
         })
       ),
       Animated.loop(
@@ -171,7 +171,7 @@ function Core() {
           toValue: 1,
           duration: 5000,
           easing: Easing.linear,
-          useNativeDriver: true,
+          useNativeDriver: loopNativeDriver,
         })
       ),
       Animated.loop(

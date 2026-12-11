@@ -9,7 +9,12 @@ import {
 } from "react-native";
 import { Pressable } from "./Pressable";
 import { cleanDisplayName, initialsOf, MAX_NAME } from "../profile/name";
-import { loadProfile, pickAvatar, saveProfile } from "../profile/api";
+import {
+  cachedProfile,
+  loadProfile,
+  pickAvatar,
+  saveProfile,
+} from "../profile/api";
 import { useTheme } from "../theme/ThemeContext";
 import { PALETTES, type ThemeName } from "../theme/themes";
 import { Bow, Glyph, Logo } from "./icons";
@@ -35,8 +40,12 @@ export function MenuScreen({
   onOpenAdmin?: () => void; // Quản trị trên web đang dùng app tồn kho: quay lại trang Quản trị
 }) {
   const { theme, palette, setTheme } = useTheme();
-  const [name, setName] = useState<string | null>(null);
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [name, setName] = useState<string | null>(
+    () => cachedProfile(userId)?.display_name ?? null
+  );
+  const [avatar, setAvatar] = useState<string | null>(
+    () => cachedProfile(userId)?.avatar ?? null
+  );
   const [loaded, setLoaded] = useState(false); // chưa tải được hồ sơ thì không cho sửa, tránh ghi đè ảnh/tên cũ
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
