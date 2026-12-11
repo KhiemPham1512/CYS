@@ -18,6 +18,7 @@ import { useReduceMotion } from "../ui/motion";
 import { Text } from "../ui/Text";
 import { flipFrom } from "./demoFrames";
 import { GuideDemo } from "./GuideDemo";
+import { GuideVideo } from "./GuideVideo";
 import { ALL_TOPICS, GUIDE_SECTIONS } from "./topics";
 
 // Nền tối theo chủ đề (`night`) phủ kín màn để mắt dồn vào khung minh họa; chữ trắng ở cả hai chủ đề.
@@ -78,7 +79,8 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
   // Nút quay lại Android: đang xem chủ đề thì về mục lục, ở mục lục thì đóng.
   const back = () => (topic ? show(null, 0, -1) : close());
   // Trang chưa có minh họa: tiêu đề vào khung, chú thích không nhắc lại.
-  const bare = !!current && !current.demo && !current.examples;
+  const bare =
+    !!current && !current.demo && !current.examples && !current.video;
 
   // Chuyển trang: trang mới trượt vào từ phía lật (~40% bề ngang) và rõ dần; giảm chuyển động thì chỉ rõ dần.
   // useLayoutEffect: đặt về 0 trước khi vẽ, không lộ một khung trang mới rồi mới chạy hiệu ứng.
@@ -198,6 +200,15 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
                     <Text style={styles.frameHeading}>{current.heading}</Text>
                   ) : null}
                 </View>
+                {current.video ? (
+                  <GuideVideo
+                    key={`${topic.id}-${page}`}
+                    name={current.video}
+                    autoPlay={!reduce}
+                    ink={INK}
+                    scrim="rgba(0, 0, 0, 0.55)"
+                  />
+                ) : null}
               </View>
               <ScrollView
                 style={styles.caption}

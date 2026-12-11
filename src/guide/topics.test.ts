@@ -1,3 +1,4 @@
+import { existsSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseQty } from "../stock/qty";
 import { HOLD_STEPS, PAUSE_STEPS, flipFrom, typingFrame } from "./demoFrames";
@@ -26,6 +27,20 @@ describe("Hướng dẫn", () => {
         parseQty(input, { caseSize: qty.caseSize, byPercent: !!qty.byPercent }),
         input
       ).toEqual({ ok: true, value: qty.value });
+    }
+  });
+
+  it("video hướng dẫn có file thật, nhẹ, mỗi clip dùng một chỗ", () => {
+    const videos = ALL_TOPICS.flatMap((t) => t.pages).flatMap((p) =>
+      p.video ? [p.video] : []
+    );
+    expect(videos.length).toBeGreaterThan(0);
+    expect(new Set(videos).size).toBe(videos.length);
+    for (const v of videos) {
+      const file = `assets/guide/${v}.mp4`;
+      expect(existsSync(file), file).toBe(true);
+      // Đóng gói trong app: giữ APK nhẹ (720×900, không tiếng).
+      expect(statSync(file).size, file).toBeLessThan(500_000);
     }
   });
 

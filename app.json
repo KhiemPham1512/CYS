@@ -34,6 +34,13 @@
         {
           "photosPermission": "Cho phép chọn ảnh đơn nhà cung cấp để đọc hoặc ảnh đại diện."
         }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false,
+          "supportsPictureInPicture": false
+        }
       ]
     ],
     "splash": {
