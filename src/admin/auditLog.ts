@@ -158,6 +158,8 @@ export function describeChange(e: AuditEntry): string[] {
   )
     lines.push("Dữ liệu in trên tờ: đã đổi");
   if (e.table_name === "items") {
+    if ("sort_order" in newD && !same("sort_order"))
+      lines.push("Vị trí trên tờ: đã đổi");
     if (!same("shelf_life") || !same("shelf_life_unit"))
       lines.push(
         `Thời hạn: ${duration(oldD, "shelf_life", "shelf_life_unit")} → ${duration(newD, "shelf_life", "shelf_life_unit")}`

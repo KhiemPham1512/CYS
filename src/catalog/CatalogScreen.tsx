@@ -381,6 +381,7 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
         <ItemForm
           visible={formVisible}
           groups={groups}
+          items={items}
           initial={editingItem}
           branchId={branchId}
           onClose={() => setFormVisible(false)}
