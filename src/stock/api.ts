@@ -1,16 +1,47 @@
 import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables, TablesInsert } from "../lib/database.types";
 import { supabase } from "../lib/supabase";
-import { syncMovements, type MovementCache } from "./movementCache";
+import { debounce } from "../lib/debounce";
+import {
+  decodeLedger,
+  encodeLedger,
+  syncMovements,
+  type MovementCache,
+} from "./movementCache";
+import { clearLedgers, readLedgerText, writeLedgerText } from "./ledgerStore";
 import type { Lot } from "./ledger";
 
 const PAGE = 1000; // giới hạn dòng mỗi lần của PostgREST
 
-// Sổ đã tải theo Chi nhánh, nhớ trong bộ nhớ: lần sau chỉ tải dòng mới (xem movementCache.ts).
+// Sổ đã tải theo Chi nhánh, nhớ trong bộ nhớ và lưu trên máy (ledgerStore): mở app chỉ tải dòng mới (xem movementCache.ts).
 const caches = new Map<string, MovementCache>();
+const unsaved = new Set<string>();
+let epoch = 0; // tăng khi xóa dữ liệu đăng xuất: lần tải đang dở không ghi lại sổ cũ
+let writing: Promise<unknown> = Promise.resolve(); // đăng xuất chờ lần ghi đang chạy rồi mới xóa
+const saveLedgers = debounce(() => {
+  writing = Promise.all(
+    [...unsaved].map((id) => {
+      const cache = caches.get(id);
+      return cache && writeLedgerText(id, encodeLedger(cache));
+    })
+  );
+  unsaved.clear();
+}, 3000);
+const lastSeq = (c?: MovementCache) => c?.rows[c.rows.length - 1]?.seq;
 
+// Lần tải sau bỏ qua cả bản nhớ lẫn bản lưu trên máy, tải đủ sổ.
 export function resetMovementCache(branchId: string): void {
-  caches.delete(branchId);
+  caches.set(branchId, { rows: [] });
+}
+
+// Đăng xuất: máy dùng chung không giữ sổ của quán cũ.
+export async function clearMovementCaches(): Promise<void> {
+  epoch++;
+  saveLedgers.cancel();
+  unsaved.clear();
+  caches.clear();
+  await writing;
+  await clearLedgers();
 }
 
 async function fetchSince(
@@ -45,12 +76,24 @@ async function countMovements(branchId: string): Promise<number> {
 export async function loadMovements(
   branchId: string
 ): Promise<Tables<"stock_movements">[]> {
+  const started = epoch;
+  const known =
+    caches.get(branchId) ?? decodeLedger(await readLedgerText(branchId));
   const next = await syncMovements(
-    caches.get(branchId),
+    known,
     (after) => fetchSince(branchId, after),
     () => countMovements(branchId)
   );
-  caches.set(branchId, next);
+  if (started === epoch) {
+    caches.set(branchId, next);
+    if (
+      next.rows.length !== known?.rows.length ||
+      lastSeq(next) !== lastSeq(known)
+    ) {
+      unsaved.add(branchId);
+      saveLedgers();
+    }
+  }
   return next.rows.slice();
 }
 
