@@ -255,7 +255,9 @@ export type GlyphKey =
   | "settings"
   | "external"
   | "check"
-  | "chevDown";
+  | "chevDown"
+  | "play"
+  | "pause";
 const GLYPHS: Record<GlyphKey, Node[]> = {
   mail: [
     ["rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }],
@@ -340,6 +342,8 @@ const GLYPHS: Record<GlyphKey, Node[]> = {
     p("M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"),
   ],
   check: [p("M20 6 9 17l-5-5")],
+  play: [p("M7 4v16l13-8Z")],
+  pause: [p("M9 5v14"), p("M15 5v14")],
   chevDown: [p("m6 9 6 6 6-6")],
 };
 

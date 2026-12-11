@@ -1,5 +1,7 @@
 // Hướng dẫn: phần dễ chỉ giới thiệu một trang; chỗ khó dùng thì vài trang lật qua lại, mỗi trang một hoạt cảnh chạy lặp.
 // `qty` để test đối chiếu với parseQty, hướng dẫn không nói sai cách gõ. Tên món đều hư cấu (repo công khai).
+import type { GuideVideoKey } from "./videos";
+
 type QtyCheck = { caseSize: number | null; byPercent?: boolean; value: number };
 export type GuideExample = { input: string; meaning: string; qty?: QtyCheck };
 // type: gõ từng ký tự vào ô rồi hiện kết quả. tap: vòng sáng bấm vào ô thứ `target`.
@@ -18,6 +20,7 @@ export type GuidePage = {
   heading: string;
   text: string;
   demo?: GuideDemo;
+  video?: GuideVideoKey; // clip quay màn hình thật, thay cho hoạt cảnh
   examples?: GuideExample[];
 };
 export type GuideTopic = { id: string; title: string; pages: GuidePage[] };
@@ -64,8 +67,17 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Ghi nhanh",
-            text: "Bấm − để trừ một đơn vị, + để trả lại lần trừ gần nhất của mình trong ngày; số lớn thì gõ vào ô (gõ được 1T+3) rồi Lưu. Nút Bàn giao ca mở luồng tin của cả quán: hàng đã ghi dùng và lời nhắn cho ca sau.",
-            demo: { kind: "tap", items: ["−", "3", "+"], target: 2, row: true },
+            text: "Bấm − để trừ 1, lưu ngay. Số lớn thì gõ vào ô (gõ được 1T+3) rồi bấm Lưu. Nút tin nhắn cạnh ô Tìm món mở Bàn giao ca: hàng cả quán đã ghi dùng và lời nhắn cho ca sau.",
+            video: "use",
+          },
+          {
+            heading: "Ghi nhầm",
+            text: "Bấm + để trả lại 1 từ lần trừ gần nhất của chính mình hôm nay. Nhầm số lớn hoặc nhầm của người khác thì báo Quản trị quán: trên web, Trang Quản trị → Nhật ký → menu ở dòng Ghi dùng → Sửa số lượng hoặc Hủy lần ghi này. Chỉ sửa được trong ngày.",
+            demo: {
+              kind: "tap",
+              items: ["Sửa số lượng", "Hủy lần ghi này"],
+              target: 0,
+            },
           },
         ],
       },
@@ -85,7 +97,8 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Tờ gửi nhà cung cấp",
-            text: 'Xuất tờ Đặt hàng hoặc Tồn kho của từng Nhóm thành ảnh: bấm Xem trước rồi Lưu ảnh vào máy. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
+            text: 'Chọn Đơn đặt hàng hoặc Tồn kho dự tính, gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
+            video: "export",
           },
         ],
       },
@@ -210,12 +223,8 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Đếm từng món",
-            text: "Bấm vào món để nhập số đếm được. Món không đếm thì bỏ trống, đừng gõ 0. Nhãn Chưa kiểm là món chưa được đếm kể từ 7h sáng hôm nay.",
-            demo: {
-              kind: "tap",
-              items: ["Trà xanh · Chưa kiểm", "Sữa tươi · Đã đếm: 15 hộp"],
-              target: 0,
-            },
+            text: "Bấm món, gõ số đếm được rồi Xong; món không đếm thì bỏ trống, đừng gõ 0. Đếm xong bấm Lưu: app liệt kê các món lệch so với sổ. Nhãn Chưa kiểm là món chưa được đếm kể từ 7h sáng hôm nay.",
+            video: "count",
           },
           {
             heading: "Gõ sai thì sao",
@@ -231,7 +240,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Số gõ dở được giữ",
-            text: 'Thoát ra giữa chừng không mất số. Mở lại sẽ thấy dòng "Có số gõ dở chưa lưu"; bấm dòng đó nếu muốn xóa hết làm lại. Lưu xong app liệt kê các món lệch so với sổ; muốn xem lại thì bấm nút đồng hồ cạnh ô Tìm món.',
+            text: 'Thoát ra giữa chừng không mất số. Mở lại sẽ thấy dòng "Có số gõ dở chưa lưu"; bấm dòng đó nếu muốn xóa hết làm lại. Muốn xem lại các món lệch lần trước thì bấm nút đồng hồ cạnh ô Tìm món.',
             demo: {
               kind: "tap",
               items: ["Có số gõ dở chưa lưu · Xóa hết", "Lưu"],
@@ -259,13 +268,8 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Ghi ngày cho Lô",
-            text: "Tồn kho → bấm món → Ngày sản xuất: chọn Lô, gõ số lượng và ngày. Trùng ngày với Lô đang có thì app gộp lại.",
-            demo: {
-              kind: "tap",
-              items: ["Ngày sản xuất", "Hàng hư"],
-              target: 0,
-              row: true,
-            },
+            text: "Tồn kho → bấm món → Ngày sản xuất: chọn Lô chưa có ngày, gõ số lượng mang ngày đó rồi gõ ngày, xem ngày đầy đủ dưới ô rồi Lưu. Phần còn lại vẫn ở Lô cũ; trùng ngày với Lô đang có thì app gộp lại.",
+            video: "mfg",
           },
           {
             heading: "Trả hàng hư",
@@ -299,17 +303,13 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Đặt hàng",
-            text: "Gõ số cần đặt theo từng Nhóm nhà cung cấp; số được lưu nháp. Đặt xong với nhà cung cấp thì bấm nút Đặt hàng ở dưới: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
-            demo: { kind: "tap", items: ["Đặt hàng"], target: 0 },
+            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
+            video: "order",
           },
           {
             heading: "Nhận hàng",
-            text: "Giao thiếu hay có hàng hư thì bấm vào dòng đó, gõ Số hàng thiếu / Hàng hư trước; rồi bấm Nhận hàng cho cả Nhóm. Món theo dõi Ngày sản xuất phải gõ ngày. Nhận nhầm thì Gỡ nhận hàng.",
-            demo: {
-              kind: "tap",
-              items: ["Trà xanh · 2 thùng", "Nhận hàng"],
-              target: 1,
-            },
+            text: "Bấm từng món: giao thiếu hay có hàng hư thì gõ Số hàng thiếu / Hàng hư; món theo dõi Ngày sản xuất phải gõ ngày. Xong hết thì bấm Nhận hàng cho cả Nhóm và xác nhận. Nhận nhầm thì Gỡ nhận hàng.",
+            video: "receive",
           },
           {
             heading: "Hàng thiếu",
@@ -328,8 +328,8 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Chụp và đọc",
-            text: "Chọn tối đa 6 ảnh phiếu giao, nên cắt bớt số điện thoại, địa chỉ, giá. App đọc bảng sản phẩm và so với đơn đã đặt; kết quả chỉ để tham khảo, đơn đã đặt không bị sửa.",
-            demo: { kind: "tap", items: ["Chọn ảnh"], target: 0 },
+            text: "Chọn tối đa 6 ảnh phiếu giao (nên cắt bớt số điện thoại, địa chỉ, giá) rồi bấm Đọc ảnh và đối chiếu, chờ vài giây. App so từng dòng với đơn đã đặt và chỉ ra chỗ chưa khớp; kết quả chỉ để tham khảo, đơn đã đặt không bị sửa.",
+            video: "read-order",
           },
           {
             heading: "Tên lạ",
