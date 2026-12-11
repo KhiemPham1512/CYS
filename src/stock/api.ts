@@ -17,13 +17,17 @@ const PAGE = 1000; // giới hạn dòng mỗi lần của PostgREST
 const caches = new Map<string, MovementCache>();
 const unsaved = new Set<string>();
 let epoch = 0; // tăng khi xóa dữ liệu đăng xuất: lần tải đang dở không ghi lại sổ cũ
+let writing: Promise<unknown> = Promise.resolve(); // đăng xuất chờ lần ghi đang chạy rồi mới xóa
 const saveLedgers = debounce(() => {
-  for (const id of unsaved) {
-    const cache = caches.get(id);
-    if (cache) void writeLedgerText(id, encodeLedger(cache));
-  }
+  writing = Promise.all(
+    [...unsaved].map((id) => {
+      const cache = caches.get(id);
+      return cache && writeLedgerText(id, encodeLedger(cache));
+    })
+  );
   unsaved.clear();
 }, 3000);
+const lastSeq = (c?: MovementCache) => c?.rows[c.rows.length - 1]?.seq;
 
 // Lần tải sau bỏ qua cả bản nhớ lẫn bản lưu trên máy, tải đủ sổ.
 export function resetMovementCache(branchId: string): void {
@@ -36,6 +40,7 @@ export async function clearMovementCaches(): Promise<void> {
   saveLedgers.cancel();
   unsaved.clear();
   caches.clear();
+  await writing;
   await clearLedgers();
 }
 
@@ -81,8 +86,10 @@ export async function loadMovements(
   );
   if (started === epoch) {
     caches.set(branchId, next);
-    const last = (c?: MovementCache) => c?.rows[c.rows.length - 1]?.seq;
-    if (next.rows.length !== known?.rows.length || last(next) !== last(known)) {
+    if (
+      next.rows.length !== known?.rows.length ||
+      lastSeq(next) !== lastSeq(known)
+    ) {
       unsaved.add(branchId);
       saveLedgers();
     }
