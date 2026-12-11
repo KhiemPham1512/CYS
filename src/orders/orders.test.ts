@@ -424,4 +424,15 @@ describe("placedDayLabels (chữ ngày hiện cho người dùng = ngày bấm �
     expect(labels.get("2026-12-11")).toBe("11/12");
     expect(labels.get("2026-12-12")).toBe("11/12 tối");
   });
+  it("đặt sau Kiểm kho (đơn ngày mai) vẫn ghi ngày bấm", () => {
+    const labels = placedDayLabels(
+      [o("a", "2026-12-11T09:00:00Z")],
+      ["2026-12-11T08:00:00Z"]
+    );
+    expect([...labels]).toEqual([["2026-12-12", "11/12"]]);
+  });
+  it("ngày bấm theo giờ VN: 17:30Z là 0h30 ngày 12/12", () => {
+    const labels = placedDayLabels([o("a", "2026-12-11T17:30:00Z")], []);
+    expect([...labels]).toEqual([["2026-12-12", "12/12"]]);
+  });
 });

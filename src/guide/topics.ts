@@ -313,7 +313,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Ngày trên đơn",
-            text: 'Ngày trên đơn (tab "Đơn ngày 11/12") và ngày trên ảnh Xuất là ngày bấm Đặt hàng, KHÔNG phải ngày hàng về. Ví dụ tối 11/12 kiểm kho rồi đặt hàng: ảnh và tab Nhận hàng đều ghi 11/12, hàng về hôm sau hay hôm sau nữa vẫn nhận ở tab Đơn ngày 11/12. Nhận đơn ngày cũ trước. Hôm nào đặt cả sáng lẫn tối thì đơn tối ghi "11/12 tối".',
+            text: 'Ngày trên đơn (tab "Đơn ngày 11/12") là ngày bấm Đặt hàng, KHÔNG phải ngày hàng về. Ảnh Xuất in ngày xuất ảnh, nên kiểm kho, đặt hàng và gửi ảnh trong cùng tối thì trùng ngày đặt. Ví dụ tối 11/12 đặt hàng: ảnh và tab Nhận hàng đều ghi 11/12, hàng về hôm sau hay hôm sau nữa vẫn nhận ở tab Đơn ngày 11/12. Nhận đơn ngày cũ trước. Hôm nào đặt cả sáng lẫn tối thì đơn tối ghi "11/12 tối".',
           },
           {
             heading: "Hàng thiếu",

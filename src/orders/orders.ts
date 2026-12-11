@@ -66,13 +66,13 @@ export function placedDayLabels(
     if (at < (first.get(day) ?? Infinity)) first.set(day, at);
   }
   const labels = new Map<string, string>();
-  let prev = "";
+  const used = new Set<string>();
   for (const day of [...first.keys()].sort()) {
     const label = formatDayMonth(
       localDate(new Date(first.get(day)!).toISOString())
     );
-    labels.set(day, label === prev ? `${label} tối` : label);
-    prev = label;
+    labels.set(day, used.has(label) ? `${label} tối` : label);
+    used.add(label);
   }
   return labels;
 }
