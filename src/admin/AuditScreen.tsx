@@ -848,7 +848,8 @@ const styles = themedStyles((c: Palette) => ({
     fontSize: 14,
     color: c.ink,
   },
-  colTime: { width: 64 },
+  // 64 cắt "20:58" thành "20:…" (số 2, 0 rộng hơn 1); số đều độ rộng để giờ nào cũng vừa.
+  colTime: { width: 80, fontVariant: ["tabular-nums"] },
   colWho: { flex: 1.2 },
   colWhat: { flex: 2 },
   colChange: { flex: 3 },
