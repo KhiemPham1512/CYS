@@ -15,6 +15,24 @@ export async function listBranches(): Promise<{
   return { data, error: error ? "Không tải được danh sách Chi nhánh." : null };
 }
 
+// Quán = dòng members của chính mình (mỗi người đúng một quán), kèm tên quán trong cùng một request.
+// Không đọc branch_settings trước: Quản trị cấp cao đọc được mọi quán nên có thể vào nhầm quán.
+export async function loadMyBranch(userId: string): Promise<{
+  data: { branch: Branch; isAdmin: boolean } | null;
+  error: boolean;
+}> {
+  const { data, error } = await supabase
+    .from("members")
+    .select("is_admin, branches(branch_settings(branch_id, branch_name))")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const branch = data?.branches?.branch_settings;
+  return {
+    data: branch ? { branch, isAdmin: data.is_admin } : null,
+    error: !!error,
+  };
+}
+
 export async function isOwner(): Promise<{
   owner: boolean;
   error: string | null;

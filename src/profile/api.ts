@@ -1,14 +1,37 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { supabase } from "../lib/supabase";
 
 export type Profile = { display_name: string | null; avatar: string | null };
 
-// Hồ sơ đã tải trong lần mở app này: vào lại màn hiện ngay ảnh/tên, không lóe chữ viết tắt trong lúc chờ mạng.
-// shortcut: chỉ trong bộ nhớ (mở app lần đầu vẫn chờ mạng), không xóa khi đăng xuất (khóa theo userId); cần nhanh từ lần đầu thì lưu máy.
+// Hồ sơ gần nhất (bộ nhớ + lưu máy): vào màn hiện ngay ảnh/tên, không lóe chữ viết tắt trong lúc chờ mạng.
+// Bản lưu máy xóa khi đăng xuất (tiền tố trong LOCAL_DATA_PREFIXES).
+export const SAVED_PROFILE_PREFIX = "cys.profile:";
 const cache = new Map<string, Profile>();
 export const cachedProfile = (userId: string): Profile | undefined =>
   cache.get(userId);
+
+function remember(userId: string, p: Profile) {
+  cache.set(userId, p);
+  AsyncStorage.setItem(SAVED_PROFILE_PREFIX + userId, JSON.stringify(p)).catch(
+    () => {}
+  );
+}
+
+// Mở app: nạp bản lưu máy vào bộ nhớ để màn Menu dựng ra là có ảnh.
+export async function primeProfile(userId: string): Promise<void> {
+  try {
+    const text = await AsyncStorage.getItem(SAVED_PROFILE_PREFIX + userId);
+    const p = JSON.parse(text ?? "null") as Profile | null;
+    if (p && !cache.has(userId))
+      cache.set(userId, {
+        display_name:
+          typeof p.display_name === "string" ? p.display_name : null,
+        avatar: typeof p.avatar === "string" ? p.avatar : null,
+      });
+  } catch {} // không đọc được: chờ mạng như trước
+}
 
 export async function loadProfile(userId: string): Promise<Profile> {
   const { data, error } = await supabase
@@ -18,7 +41,7 @@ export async function loadProfile(userId: string): Promise<Profile> {
     .maybeSingle();
   if (error) throw error;
   const p = data ?? { display_name: null, avatar: null };
-  cache.set(userId, p);
+  remember(userId, p);
   return p;
 }
 
@@ -29,7 +52,7 @@ export async function saveProfile(
   const { error } = await supabase
     .from("profiles")
     .upsert({ user_id: userId, ...profile });
-  if (!error) cache.set(userId, profile);
+  if (!error) remember(userId, profile);
   return { error: error ? "Không lưu được. Kiểm tra mạng." : null };
 }
 

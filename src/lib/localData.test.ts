@@ -29,6 +29,8 @@ describe("clearLocalData", () => {
         "count-draft:b1",
         "read-order:u1:b1",
         "cys.orderer-names",
+        "cys.home:u1",
+        "cys.profile:u1",
         "cys-theme",
         "shift-seen:u1:b1",
         "sb-xyz-auth-token",
@@ -43,6 +45,8 @@ describe("clearLocalData", () => {
       "count-draft:b1",
       "read-order:u1:b1",
       "cys.orderer-names",
+      "cys.home:u1",
+      "cys.profile:u1",
     ]);
   });
 

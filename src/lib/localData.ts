@@ -7,6 +7,8 @@ export const LOCAL_DATA_PREFIXES = [
   "count-draft:",
   "read-order:",
   "cys.orderer-names",
+  "cys.home:", // SAVED_HOME_PREFIX: quán + vai trò lần gần nhất
+  "cys.profile:", // SAVED_PROFILE_PREFIX: tên + ảnh đại diện
 ] as const;
 
 export async function clearLocalData(
