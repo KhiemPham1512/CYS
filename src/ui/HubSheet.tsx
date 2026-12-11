@@ -29,7 +29,7 @@ import {
   type Ray,
 } from "./hubLayout";
 import { Icon } from "./icons";
-import { fontFamily, useReduceMotion } from "./motion";
+import { fontFamily, loopNativeDriver, useReduceMotion } from "./motion";
 
 const AnimatedSvg = Animated.createAnimatedComponent(Svg);
 const ITEMS = HUB_SECTIONS.flatMap((s) => s.items);
@@ -125,7 +125,7 @@ export function HubSheet({
           toValue: 1,
           duration: ms,
           easing: Easing.linear,
-          useNativeDriver: true,
+          useNativeDriver: loopNativeDriver,
         })
       ); // chạy đến khi đóng Hub hoặc app ra nền (tắt màn hình cũng tính), không tự dừng giữa chừng
     let anims = [

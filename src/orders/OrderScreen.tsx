@@ -195,9 +195,18 @@ export function OrderScreen({ branchId, branchName }: Props) {
       branchSheet,
       group,
       items: groupItems,
+      catalog: items,
       qtyByItem: new Map(groupItems.map((i, idx) => [i.id, rows[idx].qty])),
     });
-  }, [groups, groupId, groupItems, parsed.values, branchName, branchSheet]);
+  }, [
+    groups,
+    groupId,
+    groupItems,
+    items,
+    parsed.values,
+    branchName,
+    branchSheet,
+  ]);
   const draftDate = formatDate(
     businessDay(new Date().toISOString(), countTimes(movements))
   );

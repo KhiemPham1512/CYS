@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
-import { useReduceMotion } from "../ui/motion";
+import { loopNativeDriver, useReduceMotion } from "../ui/motion";
 import { Text } from "../ui/Text";
 import { typingFrame } from "./demoFrames";
 import type { GuideDemo as Demo } from "./topics";
@@ -83,7 +83,7 @@ function TapDemo({ demo }: { demo: Extract<Demo, { kind: "tap" }> }) {
         toValue: 1,
         duration: TAP_CYCLE_MS,
         easing: Easing.linear,
-        useNativeDriver: true,
+        useNativeDriver: loopNativeDriver,
       })
     );
     loop.start();

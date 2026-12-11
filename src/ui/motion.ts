@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
+
+// Dùng cho Animated.loop quanh một Animated.timing: react-native-web 0.21 thấy useNativeDriver: true
+// thì giao vòng lặp cho luồng gốc (không có trên web) nên chỉ chạy một lượt rồi đứng.
+export const loopNativeDriver = Platform.OS !== "web";
 
 // Khi điện thoại bật "Giảm chuyển động": bỏ nảy/trượt, chỉ còn mờ dần rất ngắn.
 export function useReduceMotion(): boolean {

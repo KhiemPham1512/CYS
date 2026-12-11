@@ -109,8 +109,27 @@ export type ModelItem = {
   id: string;
   name: string;
   unit: string;
+  name_zh: string | null;
+  unit_zh: string | null;
   sheet: ItemSheet;
 };
+
+const unitKey = (u: string) => u.normalize("NFC").trim().toLocaleLowerCase();
+
+// Chữ Trung của từng đơn vị đã có trong Danh mục: món mới chỉ cần gõ đúng đơn vị cũ là tờ có chữ Trung.
+// Đơn vị trên tờ (sheet.unit) đi với sheet.unit_zh; còn lại đi với unit_zh của món.
+export function unitZhLookup(
+  items: { unit: string; unit_zh: string | null; sheet: unknown }[]
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const i of items) {
+    const s = sheetStrings(i.sheet, ["unit", "unit_zh"]);
+    const zh = s.unit ? s.unit_zh : i.unit_zh;
+    const key = unitKey(s.unit ?? i.unit);
+    if (zh && !out.has(key)) out.set(key, zh);
+  }
+  return out;
+}
 
 export type SheetModel = {
   title: string;
@@ -143,6 +162,7 @@ export function buildSheetModel(p: {
   };
   items: ModelItem[];
   qtyByItem: Map<string, string>;
+  unitZh?: Map<string, string>; // unitZhLookup của cả Danh mục
 }): SheetModel {
   const branchTitle = p.branch.sheet.title ?? p.branch.name.toUpperCase();
   const lead = p.kind === "order" ? "ĐẶT HÀNG" : "TỒN KHO MỖI NGÀY";
@@ -161,13 +181,15 @@ export function buildSheetModel(p: {
       item.sheet.qty_suffix && raw !== "" && raw !== "0"
         ? `${raw} ${item.sheet.qty_suffix}`
         : raw;
+    const unit = item.sheet.unit ?? item.unit;
+    const ownUnitZh = item.sheet.unit ? item.sheet.unit_zh : item.unit_zh;
     rows.push({
       stt: rows.length + 1,
       name: item.sheet.name ?? item.name,
-      zh: item.sheet.zh ?? "",
+      zh: item.name_zh ?? item.sheet.zh ?? "", // Danh mục là nơi người dùng sửa nên thắng
       note: item.sheet.note ?? "",
-      unit: item.sheet.unit ?? item.unit,
-      unitZh: item.sheet.unit_zh ?? "",
+      unit,
+      unitZh: ownUnitZh ?? p.unitZh?.get(unitKey(unit)) ?? "",
       qty,
     });
     const label = item.sheet.category ?? groupLabel;
@@ -205,7 +227,8 @@ export function sheetModelFor(p: {
   branchName: string;
   branchSheet: unknown;
   group: { name: string; name_zh: string | null; sheet: unknown };
-  items: { id: string; name: string; unit: string; sheet: unknown }[];
+  items: SheetSource[];
+  catalog: SheetSource[]; // cả Danh mục, để tra chữ Trung của đơn vị
   qtyByItem: Map<string, string>;
 }): SheetModel {
   return buildSheetModel({
@@ -223,6 +246,8 @@ export function sheetModelFor(p: {
       id: i.id,
       name: i.name,
       unit: i.unit,
+      name_zh: i.name_zh,
+      unit_zh: i.unit_zh,
       sheet: sheetStrings(i.sheet, [
         "name",
         "zh",
@@ -235,8 +260,14 @@ export function sheetModelFor(p: {
       ]) satisfies ItemSheet,
     })),
     qtyByItem: p.qtyByItem,
+    unitZh: unitZhLookup(p.catalog),
   });
 }
+
+type SheetSource = Pick<
+  Tables<"items">,
+  "id" | "name" | "unit" | "name_zh" | "unit_zh" | "sheet"
+>;
 
 // Cờ "để trống khi 0" ở ảnh Tồn kho, đặt trong dữ liệu in của Nhóm hoặc món (blank_zero).
 export const blankZero = (groupSheet: unknown, itemSheet: unknown): boolean =>
