@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -20,8 +20,7 @@ import { flipFrom } from "./demoFrames";
 import { GuideDemo } from "./GuideDemo";
 import { ALL_TOPICS, GUIDE_SECTIONS } from "./topics";
 
-// Nền tối phủ cả màn để mắt dồn vào khung minh họa; chữ trắng nên giống nhau ở cả hai chủ đề.
-const BACKDROP = "rgba(14, 10, 12, 0.96)";
+// Nền tối theo chủ đề (`night`) phủ kín màn để mắt dồn vào khung minh họa; chữ trắng ở cả hai chủ đề.
 const INK = "#FFFFFF";
 const SOFT = "rgba(255, 255, 255, 0.8)";
 const FAINT = "rgba(255, 255, 255, 0.42)"; // vạch trang bấm được: ≥3:1 trên nền tối
@@ -54,17 +53,42 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
     if (topic && page > 0) show(topic.id, page - 1, -1);
   };
   const current = topic?.pages[page];
+
+  // Mở/đóng: cả bảng rõ dần rồi mờ dần trước khi gỡ, để màn app sáng không bật lên đột ngột sau nền tối.
+  const shown = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
+  useEffect(() => {
+    Animated.timing(shown, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [shown]);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(shown, {
+      toValue: 0,
+      duration: 180,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => onClose());
+  };
+  // Nút quay lại Android: đang xem chủ đề thì về mục lục, ở mục lục thì đóng.
+  const back = () => (topic ? show(null, 0, -1) : close());
   // Trang chưa có minh họa: tiêu đề vào khung, chú thích không nhắc lại.
   const bare = !!current && !current.demo && !current.examples;
 
-  // Chuyển cảnh: mỗi lần đổi trang/mục lục, nội dung trượt nhẹ theo hướng lật và rõ dần (DESIGN.md 180–220ms).
+  // Chuyển trang: trang mới trượt vào từ phía lật (~40% bề ngang) và rõ dần; giảm chuyển động thì chỉ rõ dần.
+  // useLayoutEffect: đặt về 0 trước khi vẽ, không lộ một khung trang mới rồi mới chạy hiệu ứng.
   const enter = useRef(new Animated.Value(0)).current;
   const viewKey = topic ? `${topic.id}-${page}` : "list";
-  useEffect(() => {
+  useLayoutEffect(() => {
     enter.setValue(0);
     Animated.timing(enter, {
       toValue: 1,
-      duration: 200,
+      duration: 260,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -75,7 +99,10 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
       {
         translateX: enter.interpolate({
           inputRange: [0, 1],
-          outputRange: [reduce ? 0 : dir.current * 32, 0],
+          outputRange: [
+            reduce ? 0 : dir.current * Math.min(width, 480) * 0.4,
+            0,
+          ],
         }),
       },
     ],
@@ -107,13 +134,16 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
     <Modal
       visible
       transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      animationType="none"
+      onRequestClose={back}
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View
-        style={[styles.backdrop, { paddingTop: top, paddingBottom: bottom }]}
+      <Animated.View
+        style={[
+          styles.backdrop,
+          { paddingTop: top, paddingBottom: bottom, opacity: shown },
+        ]}
         accessibilityViewIsModal
       >
         <View style={styles.head}>
@@ -133,7 +163,7 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
           <Text style={styles.title} numberOfLines={1}>
             {topic ? topic.title : "Hướng dẫn"}
           </Text>
-          <CloseButton onPress={onClose} color={INK} />
+          <CloseButton onPress={close} color={INK} />
         </View>
 
         {topic && current ? (
@@ -265,7 +295,7 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
             </ScrollView>
           </Animated.View>
         )}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -275,7 +305,7 @@ const CORNER_W = 3;
 const CORNER_OUT = -8; // góc nằm ngoài mép thẻ một chút, như khung ngắm
 
 const styles = themedStyles((c: Palette) => ({
-  backdrop: { flex: 1, backgroundColor: BACKDROP },
+  backdrop: { flex: 1, backgroundColor: c.night },
   head: {
     flexDirection: "row",
     alignItems: "center",

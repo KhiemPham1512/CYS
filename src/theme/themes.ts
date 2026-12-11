@@ -19,6 +19,7 @@ export type Palette = {
   ink: string; // chữ chính
   muted: string; // chữ phụ
   onAccent: string; // chữ trên nền accentDeep
+  night: string; // nền tối của bảng Hướng dẫn (chữ trắng, accent ≥3:1)
   amber: string;
   amberSoft: string;
   red: string;
@@ -50,6 +51,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     ink: "#4A2235",
     muted: "#8A5A6E",
     onAccent: "#FFFFFF",
+    night: "#2E1422",
     ...status,
   },
   blue: {
@@ -65,6 +67,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     ink: "#102A43",
     muted: "#5A6E87",
     onAccent: "#FFFFFF",
+    night: "#0B1D31",
     ...status,
   },
 };
