@@ -59,7 +59,18 @@ import { TabBar } from "./src/ui/TabBar";
 import { AdminWebGate } from "./src/admin/AdminWebGate";
 import { DevScreen } from "./src/admin/DevScreen";
 import { BranchChooser, ModeChooser } from "./src/admin/ModeChooser";
-import { isOwner, listBranches, type Branch } from "./src/branches/api";
+import {
+  isOwner,
+  listBranches,
+  loadMyBranch,
+  type Branch,
+} from "./src/branches/api";
+import {
+  readSavedHome,
+  saveHome,
+  type SavedHome,
+} from "./src/branches/savedHome";
+import { primeProfile } from "./src/profile/api";
 import { adminWebView, type WebMode } from "./src/navigation/adminWeb";
 import { CatalogScreen } from "./src/catalog/CatalogScreen";
 import { CountScreen } from "./src/stock/CountScreen";
@@ -486,33 +497,40 @@ function HomeScreen({
   };
 
   useEffect(() => {
-    // Quán = dòng members của chính mình (mỗi người đúng một quán). Không đọc branch_settings
-    // trước: Quản trị cấp cao đọc được mọi quán nên có thể vào nhầm quán.
+    let fresh = false; // bản lưu đọc xong sau kết quả mạng thì bỏ
+    const show = (h: SavedHome) => {
+      setIsAdmin(h.isAdmin);
+      setOwnerBranches(h.ownerBranches);
+      setOwnBranch(h.branch);
+    };
+    void readSavedHome(userId).then((h) => h && !fresh && show(h));
+    void primeProfile(userId);
     void (async () => {
-      const { data: me, error: meError } = await supabase
-        .from("members")
-        .select("branch_id, is_admin")
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (meError || !me) {
-        setError(!!meError);
-        setOwnBranch(null);
+      const web = Platform.OS === "web";
+      const [me, owner] = await Promise.all([
+        loadMyBranch(userId),
+        web ? isOwner() : null, // người không phải cấp cao nhận false
+      ]);
+      if (me.error) {
+        setError(true);
+        setOwnBranch((b) => b ?? null); // mất mạng: giữ bản lưu nếu đã hiện
         return;
       }
-      const { data, error } = await supabase
-        .from("branch_settings")
-        .select("branch_id, branch_name")
-        .eq("branch_id", me.branch_id)
-        .maybeSingle();
-      // Hỏi quyền cấp cao TRƯỚC khi hết màn chờ: không thì bấm "App tồn kho" sớm sẽ vào app rồi
-      // màn chọn Chi nhánh bật lên giữa chừng. Lỗi khi hỏi thì mở Chi nhánh của chính mình như trước.
-      if (Platform.OS === "web" && me.is_admin && (await isOwner()).owner) {
-        const list = await listBranches();
-        if (list.data) setOwnerBranches(list.data);
+      // Hỏi danh sách quán TRƯỚC khi hết màn chờ: không thì bấm "App tồn kho" sớm sẽ vào app rồi
+      // màn chọn Chi nhánh bật lên giữa chừng. Lỗi khi hỏi thì mở Chi nhánh của chính mình như trước
+      // (bản lưu cũng mất danh sách quán tới lần tải được sau).
+      const ownerBranches =
+        me.data?.isAdmin && owner?.owner ? (await listBranches()).data : null;
+      const home = me.data && { ...me.data, ownerBranches };
+      fresh = true;
+      setError(false);
+      saveHome(userId, home);
+      if (home) show(home);
+      else {
+        setIsAdmin(false);
+        setOwnerBranches(null);
+        setOwnBranch(null);
       }
-      setIsAdmin(me.is_admin);
-      setError(!!error);
-      setOwnBranch(data ?? null);
     })();
   }, [userId]);
 
