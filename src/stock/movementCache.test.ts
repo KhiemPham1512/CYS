@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Tables } from "../lib/database.types";
-import { syncMovements } from "./movementCache";
+import { decodeLedger, encodeLedger, syncMovements } from "./movementCache";
 
 const row = (seq: number) => ({ seq }) as Tables<"stock_movements">;
 const server = (seqs: number[]) => ({
@@ -59,5 +59,25 @@ describe("syncMovements", () => {
     const s = server([1, 2, 3]); // dòng 2 hiện sau khi đã đọc tới 3
     const c = await syncMovements(first, s.since, s.count);
     expect(c.rows.map((r) => r.seq)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("encodeLedger / decodeLedger", () => {
+  it("đọc lại đúng bản đã ghi", () => {
+    const cache = { rows: [row(1), row(5)] };
+    expect(decodeLedger(encodeLedger(cache))).toEqual(cache);
+  });
+
+  it("bỏ bản hỏng, khác phiên bản hoặc sai thứ tự (tải lại từ mạng)", () => {
+    expect(decodeLedger(null)).toBeUndefined();
+    expect(decodeLedger("{hỏng")).toBeUndefined();
+    expect(decodeLedger(JSON.stringify({ v: 0, rows: [] }))).toBeUndefined();
+    expect(decodeLedger(JSON.stringify({ v: 1, rows: {} }))).toBeUndefined();
+    expect(
+      decodeLedger(JSON.stringify({ v: 1, rows: [{ seq: 5 }, { seq: 2 }] }))
+    ).toBeUndefined();
+    expect(
+      decodeLedger(JSON.stringify({ v: 1, rows: [{ seq: "1" }] }))
+    ).toBeUndefined();
   });
 });

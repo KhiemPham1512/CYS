@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { clearMovementCaches } from "../stock/api";
 import { supabase } from "./supabase";
 
 // Xóa dữ liệu công việc trên máy khi đăng xuất để người sau trên máy chung không thấy dữ liệu cũ.
@@ -26,6 +27,6 @@ export async function clearLocalData(
 }
 
 export async function signOutAndClear(scope?: "local"): Promise<void> {
-  await clearLocalData();
+  await Promise.all([clearLocalData(), clearMovementCaches()]);
   await supabase.auth.signOut(scope ? { scope } : undefined);
 }

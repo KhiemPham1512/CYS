@@ -16,7 +16,11 @@ vi.mock("./supabase", () => ({
   },
 }));
 
-import { clearLocalData } from "./localData";
+vi.mock("../stock/api", () => ({ clearMovementCaches: vi.fn() }));
+
+import { clearMovementCaches } from "../stock/api";
+import { supabase } from "./supabase";
+import { clearLocalData, signOutAndClear } from "./localData";
 
 describe("clearLocalData", () => {
   it("chỉ xóa các khóa dữ liệu cục bộ khớp tiền tố, giữ nguyên khóa khác", async () => {
@@ -78,5 +82,13 @@ describe("clearLocalData", () => {
     };
 
     await expect(clearLocalData(storage)).resolves.toBeUndefined();
+  });
+});
+
+describe("signOutAndClear", () => {
+  it("xóa sổ kho lưu trên máy trước khi đăng xuất", async () => {
+    await signOutAndClear();
+    expect(clearMovementCaches).toHaveBeenCalledTimes(1);
+    expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
   });
 });
