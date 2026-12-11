@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseQty } from "../stock/qty";
-import { HOLD_STEPS, PAUSE_STEPS, typingFrame } from "./demoFrames";
+import { HOLD_STEPS, PAUSE_STEPS, flipFrom, typingFrame } from "./demoFrames";
 import { ALL_TOPICS } from "./topics";
 
 describe("Hướng dẫn", () => {
@@ -44,5 +44,21 @@ describe("typingFrame", () => {
     });
     const cycle = 4 + HOLD_STEPS + PAUSE_STEPS;
     expect(typingFrame("1T+3", cycle + 2)).toEqual(typingFrame("1T+3", 2));
+  });
+});
+
+describe("flipFrom", () => {
+  const W = 360;
+  it("vuốt trái sang trang sau, vuốt phải về trang trước", () => {
+    expect(flipFrom(-80, 10, 100, W)).toBe(1);
+    expect(flipFrom(80, -10, 300, W)).toBe(-1);
+  });
+  it("chạm nửa phải sang trang sau, nửa trái về trang trước", () => {
+    expect(flipFrom(2, 3, 250, W)).toBe(1);
+    expect(flipFrom(-3, 0, 90, W)).toBe(-1);
+  });
+  it("kéo dọc hoặc kéo ngắn giữa chừng thì không lật", () => {
+    expect(flipFrom(60, 120, 200, W)).toBe(0);
+    expect(flipFrom(30, 0, 200, W)).toBe(0);
   });
 });

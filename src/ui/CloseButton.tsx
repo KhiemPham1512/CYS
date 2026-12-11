@@ -5,7 +5,13 @@ import type { Palette } from "../theme/themes";
 import { Glyph } from "./icons";
 
 // Nút X đóng khung/hộp, thay cho chữ "Đóng". Vùng bấm 44px theo DESIGN.md.
-export function CloseButton({ onPress }: { onPress: () => void }) {
+export function CloseButton({
+  onPress,
+  color,
+}: {
+  onPress: () => void;
+  color?: string; // trên nền tối (bảng Hướng dẫn) cần màu sáng
+}) {
   const { palette } = useTheme();
   return (
     <Pressable
@@ -15,7 +21,7 @@ export function CloseButton({ onPress }: { onPress: () => void }) {
       hitSlop={6}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <Glyph name="close" color={palette.accentDeep} size={24} />
+      <Glyph name="close" color={color ?? palette.accentDeep} size={24} />
     </Pressable>
   );
 }

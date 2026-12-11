@@ -5,24 +5,33 @@ import {
   type GestureResponderEvent,
   Modal,
   ScrollView,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "../ui/Pressable";
 import { themedStyles } from "../theme/themedStyles";
-import { useTheme } from "../theme/ThemeContext";
 import type { Palette } from "../theme/themes";
 import { CloseButton } from "../ui/CloseButton";
 import { Glyph } from "../ui/icons";
 import { useReduceMotion } from "../ui/motion";
-import { SCRIM } from "../ui/overlay";
 import { Text } from "../ui/Text";
+import { flipFrom } from "./demoFrames";
 import { GuideDemo } from "./GuideDemo";
 import { ALL_TOPICS, GUIDE_SECTIONS } from "./topics";
 
-// Bảng Hướng dẫn kiểu game: mục lục theo nhóm, mỗi chủ đề lật từng trang ‹ ›, trang cuối "Xong" về mục lục.
+// Nền tối phủ cả màn để mắt dồn vào khung minh họa; chữ trắng nên giống nhau ở cả hai chủ đề.
+const BACKDROP = "rgba(14, 10, 12, 0.96)";
+const INK = "#FFFFFF";
+const SOFT = "rgba(255, 255, 255, 0.8)";
+const FAINT = "rgba(255, 255, 255, 0.42)"; // vạch trang bấm được: ≥3:1 trên nền tối
+
+// Bảng Hướng dẫn: mục lục theo nhóm; mỗi chủ đề là các trang "khung minh họa + chú thích + thanh trang".
+// Lật bằng vuốt ngang hoặc chạm nửa trái/phải khung, mũi tên, hoặc bấm vạch trang. Trang cuối "Xong" về mục lục.
 // Chỉ mount khi mở (như ConfirmHost), mỗi lần mở bắt đầu lại từ mục lục.
 export function GuideSheet({ onClose }: { onClose: () => void }) {
-  const { palette } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
   const [topicId, setTopicId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
@@ -45,6 +54,8 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
     if (topic && page > 0) show(topic.id, page - 1, -1);
   };
   const current = topic?.pages[page];
+  // Trang chưa có minh họa: tiêu đề vào khung, chú thích không nhắc lại.
+  const bare = !!current && !current.demo && !current.examples;
 
   // Chuyển cảnh: mỗi lần đổi trang/mục lục, nội dung trượt nhẹ theo hướng lật và rõ dần (DESIGN.md 180–220ms).
   const enter = useRef(new Animated.Value(0)).current;
@@ -69,72 +80,74 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
       },
     ],
   };
-  const appear = useRef(new Animated.Value(reduce ? 1 : 0.94)).current;
-  useEffect(() => {
-    Animated.timing(appear, {
-      toValue: 1,
-      duration: 220,
-      easing: Easing.out(Easing.back(1.4)),
-      useNativeDriver: true,
-    }).start();
-  }, [appear]);
 
-  // Vuốt ngang trên nội dung để lật trang. Đọc chạm thô (không qua responder) để không tranh cử chỉ với ScrollView.
+  // Khung minh họa dọc 4:5, tối đa ~55% chiều cao để chừa chỗ cho chú thích và thanh trang.
+  const frameW = Math.min(width - 48, 400);
+  const frameH = Math.min((frameW * 5) / 4, height * 0.55);
+
+  // Vuốt/chạm trên khung: dùng responder (chạy cả cảm ứng lẫn chuột trên web), chú thích cuộn riêng nên không tranh cử chỉ.
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const swipeHandlers = {
-    onTouchStart: (e: GestureResponderEvent) => {
+  const frameHandlers = {
+    onStartShouldSetResponder: () => true,
+    onResponderGrant: (e: GestureResponderEvent) => {
       touchStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
     },
-    onTouchEnd: (e: GestureResponderEvent) => {
+    onResponderRelease: (e: GestureResponderEvent) => {
       const from = touchStart.current;
       touchStart.current = null;
       if (!from) return;
-      const dx = e.nativeEvent.pageX - from.x;
-      const dy = e.nativeEvent.pageY - from.y;
-      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 2) return;
-      if (dx < 0) next();
-      else prev();
+      const { pageX, pageY } = e.nativeEvent;
+      const d = flipFrom(pageX - from.x, pageY - from.y, pageX, width);
+      if (d === 1) next();
+      else if (d === -1) prev();
     },
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Animated.View
-          style={[styles.card, { transform: [{ scale: appear }] }]}
-          accessibilityViewIsModal
-        >
-          <View style={styles.head}>
-            {topic ? (
-              <Pressable
-                onPress={() => show(null, 0, -1)}
-                accessibilityRole="button"
-                accessibilityLabel="Về mục lục"
-                style={styles.back}
-                hitSlop={6}
-              >
-                <View style={styles.flip}>
-                  <Glyph name="chev" color={palette.accentDeep} size={22} />
-                </View>
-              </Pressable>
-            ) : null}
-            <Text style={styles.title} numberOfLines={1}>
-              {topic ? topic.title : "Hướng dẫn"}
-            </Text>
-            <CloseButton onPress={onClose} />
-          </View>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <View
+        style={[styles.backdrop, { paddingTop: top, paddingBottom: bottom }]}
+        accessibilityViewIsModal
+      >
+        <View style={styles.head}>
+          {topic ? (
+            <Pressable
+              onPress={() => show(null, 0, -1)}
+              accessibilityRole="button"
+              accessibilityLabel="Về mục lục"
+              style={styles.back}
+              hitSlop={6}
+            >
+              <View style={styles.flip}>
+                <Glyph name="chev" color={INK} size={22} />
+              </View>
+            </Pressable>
+          ) : null}
+          <Text style={styles.title} numberOfLines={1}>
+            {topic ? topic.title : "Hướng dẫn"}
+          </Text>
+          <CloseButton onPress={onClose} color={INK} />
+        </View>
 
-          {topic && current ? (
-            <>
-              <Animated.View
-                style={[styles.pane, enterStyle]}
-                {...swipeHandlers}
+        {topic && current ? (
+          <>
+            <Animated.View style={[styles.page, enterStyle]}>
+              <View
+                style={[styles.frame, { width: frameW, height: frameH }]}
+                {...frameHandlers}
               >
-                <ScrollView
-                  style={styles.body}
-                  contentContainerStyle={styles.bodyPad}
-                >
-                  <Text style={styles.heading}>{current.heading}</Text>
+                <View style={[styles.corner, styles.cornerTL]} />
+                <View style={[styles.corner, styles.cornerTR]} />
+                <View style={[styles.corner, styles.cornerBL]} />
+                <View style={[styles.corner, styles.cornerBR]} />
+                <View style={styles.frameInner} pointerEvents="none">
                   {current.demo ? (
                     <GuideDemo
                       key={`${topic.id}-${page}`}
@@ -151,118 +164,128 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
                       ))}
                     </View>
                   ) : null}
-                  <Text style={styles.text}>{current.text}</Text>
-                </ScrollView>
-              </Animated.View>
-              <View style={styles.foot}>
-                {page === 0 ? (
-                  <View style={styles.arrow} />
-                ) : (
-                  <Pressable
-                    onPress={prev}
-                    accessibilityRole="button"
-                    accessibilityLabel="Trang trước"
-                    style={styles.arrow}
-                  >
-                    <View style={styles.flip}>
-                      <Glyph name="chev" color={palette.accentDeep} size={24} />
-                    </View>
-                  </Pressable>
-                )}
-                <View
-                  style={styles.dots}
-                  accessibilityLabel={`Trang ${page + 1} trên ${topic.pages.length}`}
-                >
-                  {topic.pages.map((_, i) => (
-                    <View
-                      key={i}
-                      style={[styles.dot, i === page && styles.dotOn]}
-                    />
-                  ))}
+                  {bare ? (
+                    <Text style={styles.frameHeading}>{current.heading}</Text>
+                  ) : null}
                 </View>
-                {last ? (
-                  <Pressable
-                    onPress={next}
-                    accessibilityRole="button"
-                    style={styles.done}
-                  >
-                    <Text style={styles.doneText}>Xong</Text>
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    onPress={next}
-                    accessibilityRole="button"
-                    accessibilityLabel="Trang sau"
-                    style={styles.arrow}
-                  >
-                    <Glyph name="chev" color={palette.accentDeep} size={24} />
-                  </Pressable>
-                )}
               </View>
-            </>
-          ) : (
-            <Animated.View style={[styles.pane, enterStyle]}>
               <ScrollView
-                style={styles.body}
-                contentContainerStyle={styles.list}
+                style={styles.caption}
+                contentContainerStyle={styles.captionPad}
               >
-                {GUIDE_SECTIONS.map((s) => (
-                  <View key={s.title} style={styles.section}>
-                    <Text style={styles.sectionTitle}>{s.title}</Text>
-                    {s.topics.map((t) => (
-                      <Pressable
-                        key={t.id}
-                        onPress={() => show(t.id, 0, 1)}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [
-                          styles.row,
-                          pressed && styles.rowPressed,
-                        ]}
-                      >
-                        <Text style={styles.rowText}>{t.title}</Text>
-                        <Text style={styles.rowCount}>
-                          {t.pages.length} trang
-                        </Text>
-                        <Glyph name="chev" color={palette.muted} size={18} />
-                      </Pressable>
-                    ))}
-                  </View>
-                ))}
+                {bare ? null : (
+                  <Text style={styles.heading}>{current.heading}</Text>
+                )}
+                <Text style={styles.text}>{current.text}</Text>
               </ScrollView>
             </Animated.View>
-          )}
-        </Animated.View>
+            <View style={styles.foot}>
+              {page === 0 ? (
+                <View style={styles.arrow} />
+              ) : (
+                <Pressable
+                  onPress={prev}
+                  accessibilityRole="button"
+                  accessibilityLabel="Trang trước"
+                  style={styles.arrow}
+                >
+                  <View style={styles.flip}>
+                    <Glyph name="chev" color={INK} size={24} />
+                  </View>
+                </Pressable>
+              )}
+              <View style={styles.bars}>
+                {topic.pages.length > 1 &&
+                  topic.pages.map((_, i) => {
+                    const on = i === page;
+                    return (
+                      <Pressable
+                        key={i}
+                        onPress={() => show(topic.id, i, i < page ? -1 : 1)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Trang ${i + 1} trên ${topic.pages.length}${on ? ", đang xem" : ""}`}
+                        style={styles.bar}
+                      >
+                        <View
+                          style={[styles.barLine, on && styles.barLineOn]}
+                        />
+                        {on ? <View style={styles.diamond} /> : null}
+                      </Pressable>
+                    );
+                  })}
+              </View>
+              {last ? (
+                <Pressable
+                  onPress={next}
+                  accessibilityRole="button"
+                  style={styles.done}
+                >
+                  <Text style={styles.doneText}>Xong</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={next}
+                  accessibilityRole="button"
+                  accessibilityLabel="Trang sau"
+                  style={styles.arrow}
+                >
+                  <Glyph name="chev" color={INK} size={24} />
+                </Pressable>
+              )}
+            </View>
+          </>
+        ) : (
+          <Animated.View style={[styles.page, enterStyle]}>
+            <ScrollView
+              style={styles.list}
+              contentContainerStyle={styles.listPad}
+            >
+              {GUIDE_SECTIONS.map((s) => (
+                <View key={s.title} style={styles.section}>
+                  <Text style={styles.sectionTitle}>{s.title}</Text>
+                  {s.topics.map((t) => (
+                    <Pressable
+                      key={t.id}
+                      onPress={() => show(t.id, 0, 1)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.row,
+                        pressed && styles.rowPressed,
+                      ]}
+                    >
+                      <Text style={styles.rowText}>{t.title}</Text>
+                      <Text style={styles.rowCount}>
+                        {t.pages.length} trang
+                      </Text>
+                      <Glyph name="chev" color={SOFT} size={18} />
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+            </ScrollView>
+          </Animated.View>
+        )}
       </View>
     </Modal>
   );
 }
 
+const CORNER = 26;
+const CORNER_W = 3;
+const CORNER_OUT = -8; // góc nằm ngoài mép thẻ một chút, như khung ngắm
+
 const styles = themedStyles((c: Palette) => ({
-  backdrop: {
-    flex: 1,
-    backgroundColor: SCRIM,
-    justifyContent: "center",
-    padding: 20,
-  },
-  card: {
-    backgroundColor: c.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: c.line,
-    maxWidth: 440,
-    width: "100%",
-    maxHeight: "80%",
-    alignSelf: "center",
-    overflow: "hidden",
-  },
+  backdrop: { flex: 1, backgroundColor: BACKDROP },
   head: {
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: 16,
     paddingRight: 6,
     paddingVertical: 6,
-    backgroundColor: c.accentSoft,
     gap: 4,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
   },
   back: {
     width: 44,
@@ -272,12 +295,71 @@ const styles = themedStyles((c: Palette) => ({
     marginLeft: -10,
   },
   flip: { transform: [{ scaleX: -1 }] },
-  title: { flex: 1, fontSize: 18, fontWeight: "700", color: c.accentDeep },
-  pane: { flexShrink: 1 },
-  body: { flexGrow: 0 },
-  bodyPad: { padding: 20, gap: 14 },
-  heading: { fontSize: 18, fontWeight: "700", color: c.ink },
-  text: { fontSize: 16, lineHeight: 24, color: c.ink },
+  title: { flex: 1, fontSize: 18, fontWeight: "700", color: INK },
+  page: { flex: 1, alignItems: "center" },
+  frame: { marginTop: 16, userSelect: "none" }, // web: kéo chuột để lật không bôi đen chữ
+  frameInner: {
+    flex: 1,
+    borderRadius: 16,
+    backgroundColor: c.surface,
+    padding: 16,
+    gap: 12,
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  frameHeading: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: c.accentDeep,
+    textAlign: "center",
+  },
+  corner: {
+    position: "absolute",
+    width: CORNER,
+    height: CORNER,
+    borderColor: c.accent,
+  },
+  cornerTL: {
+    top: CORNER_OUT,
+    left: CORNER_OUT,
+    borderTopWidth: CORNER_W,
+    borderLeftWidth: CORNER_W,
+  },
+  cornerTR: {
+    top: CORNER_OUT,
+    right: CORNER_OUT,
+    borderTopWidth: CORNER_W,
+    borderRightWidth: CORNER_W,
+  },
+  cornerBL: {
+    bottom: CORNER_OUT,
+    left: CORNER_OUT,
+    borderBottomWidth: CORNER_W,
+    borderLeftWidth: CORNER_W,
+  },
+  cornerBR: {
+    bottom: CORNER_OUT,
+    right: CORNER_OUT,
+    borderBottomWidth: CORNER_W,
+    borderRightWidth: CORNER_W,
+  },
+  caption: { flex: 1, alignSelf: "stretch" },
+  captionPad: {
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 8,
+    gap: 8,
+    maxWidth: 480,
+    width: "100%",
+    alignSelf: "center",
+  },
+  heading: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: INK,
+    textAlign: "center",
+  },
+  text: { fontSize: 16, lineHeight: 24, color: SOFT, textAlign: "center" },
   examples: {
     borderRadius: 16,
     borderWidth: 1,
@@ -304,11 +386,12 @@ const styles = themedStyles((c: Palette) => ({
   foot: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: 8,
     paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: c.line,
+    gap: 8,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
   },
   arrow: {
     width: 64,
@@ -316,9 +399,30 @@ const styles = themedStyles((c: Palette) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  dots: { flexDirection: "row", gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.line },
-  dotOn: { width: 20, backgroundColor: c.accent },
+  bars: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 4,
+  },
+  bar: {
+    flex: 1,
+    maxWidth: 48,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  barLine: { alignSelf: "stretch", height: 2, backgroundColor: FAINT },
+  barLineOn: { backgroundColor: c.accent },
+  diamond: {
+    position: "absolute",
+    width: 12,
+    height: 12,
+    backgroundColor: c.accent,
+    borderWidth: 2,
+    borderColor: INK,
+    transform: [{ rotate: "45deg" }],
+  },
   done: {
     minWidth: 64,
     height: 44,
@@ -329,12 +433,19 @@ const styles = themedStyles((c: Palette) => ({
     backgroundColor: c.accentDeep,
   },
   doneText: { fontSize: 15, fontWeight: "700", color: c.onAccent },
-  list: { padding: 16, gap: 16 },
+  list: { alignSelf: "stretch" },
+  listPad: {
+    padding: 16,
+    gap: 16,
+    maxWidth: 480,
+    width: "100%",
+    alignSelf: "center",
+  },
   section: { gap: 6 },
   sectionTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: c.muted,
+    color: SOFT,
     paddingHorizontal: 4,
   },
   row: {
@@ -344,10 +455,10 @@ const styles = themedStyles((c: Palette) => ({
     paddingHorizontal: 14,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: FAINT,
     gap: 8,
   },
-  rowPressed: { backgroundColor: c.accentSoft },
-  rowText: { flex: 1, fontSize: 16, color: c.ink },
-  rowCount: { fontSize: 13, color: c.muted },
+  rowPressed: { backgroundColor: "rgba(255, 255, 255, 0.1)" },
+  rowText: { flex: 1, fontSize: 16, color: INK },
+  rowCount: { fontSize: 13, color: SOFT },
 }));
