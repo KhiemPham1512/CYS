@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 export type Profile = { display_name: string | null; avatar: string | null };
 
 // Hồ sơ đã tải trong lần mở app này: vào lại màn hiện ngay ảnh/tên, không lóe chữ viết tắt trong lúc chờ mạng.
+// shortcut: chỉ trong bộ nhớ (mở app lần đầu vẫn chờ mạng), không xóa khi đăng xuất (khóa theo userId); cần nhanh từ lần đầu thì lưu máy.
 const cache = new Map<string, Profile>();
 export const cachedProfile = (userId: string): Profile | undefined =>
   cache.get(userId);

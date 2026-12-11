@@ -97,7 +97,6 @@ export function rememberOrdererName(names: string[], name: string): string[] {
 // Dữ liệu "in trên tờ" của món (cột items.sheet); rỗng thì dùng tên/đơn vị trong app.
 export type ItemSheet = {
   name?: string;
-  zh?: string;
   unit?: string;
   unit_zh?: string;
   qty_suffix?: string; // chữ viết kèm số lượng trong ô (vd. "Sấp" → "1 Sấp"), như viết tay trên tờ
@@ -116,17 +115,31 @@ export type ModelItem = {
 
 const unitKey = (u: string) => u.normalize("NFC").trim().toLocaleLowerCase();
 
+// Đơn vị in trên tờ của món: đơn vị riêng của tờ (sheet.unit) đi với sheet.unit_zh; không có thì đơn vị trong Danh mục.
+function printedUnit(
+  unit: string,
+  unitZh: string | null,
+  sheet: Pick<ItemSheet, "unit" | "unit_zh">
+): { unit: string; zh: string | undefined } {
+  return sheet.unit
+    ? { unit: sheet.unit, zh: sheet.unit_zh }
+    : { unit, zh: unitZh ?? undefined };
+}
+
 // Chữ Trung của từng đơn vị đã có trong Danh mục: món mới chỉ cần gõ đúng đơn vị cũ là tờ có chữ Trung.
-// Đơn vị trên tờ (sheet.unit) đi với sheet.unit_zh; còn lại đi với unit_zh của món.
+// shortcut: một đơn vị có nhiều chữ Trung khác nhau thì lấy món gặp trước, cần chọn theo Nhóm thì nâng cấp.
 export function unitZhLookup(
   items: { unit: string; unit_zh: string | null; sheet: unknown }[]
 ): Map<string, string> {
   const out = new Map<string, string>();
   for (const i of items) {
-    const s = sheetStrings(i.sheet, ["unit", "unit_zh"]);
-    const zh = s.unit ? s.unit_zh : i.unit_zh;
-    const key = unitKey(s.unit ?? i.unit);
-    if (zh && !out.has(key)) out.set(key, zh);
+    const u = printedUnit(
+      i.unit,
+      i.unit_zh,
+      sheetStrings(i.sheet, ["unit", "unit_zh"])
+    );
+    const key = unitKey(u.unit);
+    if (u.zh && !out.has(key)) out.set(key, u.zh);
   }
   return out;
 }
@@ -181,15 +194,14 @@ export function buildSheetModel(p: {
       item.sheet.qty_suffix && raw !== "" && raw !== "0"
         ? `${raw} ${item.sheet.qty_suffix}`
         : raw;
-    const unit = item.sheet.unit ?? item.unit;
-    const ownUnitZh = item.sheet.unit ? item.sheet.unit_zh : item.unit_zh;
+    const u = printedUnit(item.unit, item.unit_zh, item.sheet);
     rows.push({
       stt: rows.length + 1,
       name: item.sheet.name ?? item.name,
-      zh: item.name_zh ?? item.sheet.zh ?? "", // Danh mục là nơi người dùng sửa nên thắng
+      zh: item.name_zh ?? "", // chữ Trung cũ của tờ (sheet.zh) đã chép vào name_zh (migration 20261211100000)
       note: item.sheet.note ?? "",
-      unit,
-      unitZh: ownUnitZh ?? p.unitZh?.get(unitKey(unit)) ?? "",
+      unit: u.unit,
+      unitZh: u.zh ?? p.unitZh?.get(unitKey(u.unit)) ?? "",
       qty,
     });
     const label = item.sheet.category ?? groupLabel;
@@ -250,7 +262,6 @@ export function sheetModelFor(p: {
       unit_zh: i.unit_zh,
       sheet: sheetStrings(i.sheet, [
         "name",
-        "zh",
         "unit",
         "unit_zh",
         "qty_suffix",

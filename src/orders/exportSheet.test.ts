@@ -190,9 +190,9 @@ describe("buildSheetModel (tờ giấy giống mẫu)", () => {
       ...base,
       items: [
         mi("a", {
+          name_zh: "（中）",
           sheet: {
             name: "Tên in",
-            zh: "（中）",
             note: "1 thùng / 10",
             unit: "Thùng",
             unit_zh: "桶",
@@ -224,19 +224,14 @@ describe("buildSheetModel (tờ giấy giống mẫu)", () => {
     ]);
   });
 
-  it("chữ Trung nhập ở Danh mục (name_zh, unit_zh) hiện trên tờ, thắng chữ Trung cũ trong dữ liệu in", () => {
+  it("chữ Trung nhập ở Danh mục (name_zh, unit_zh) hiện trên tờ; xóa ở Danh mục thì tờ cũng trống", () => {
     const m = buildSheetModel({
       ...base,
-      items: [
-        mi("a", { name_zh: "甲", unit_zh: "盒" }),
-        mi("b", { name_zh: "乙", sheet: { zh: "舊" } }),
-        mi("c", { sheet: { zh: "丙" } }),
-      ],
+      items: [mi("a", { name_zh: "甲", unit_zh: "盒" }), mi("b")],
     });
     expect(m.rows.map((r) => [r.zh, r.unitZh])).toEqual([
       ["甲", "盒"],
-      ["乙", ""],
-      ["丙", ""],
+      ["", ""],
     ]);
   });
 
