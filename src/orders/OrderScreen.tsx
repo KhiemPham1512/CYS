@@ -13,7 +13,7 @@ import { ItemQtyModal } from "../components/ItemQtyModal";
 import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { loadMovements, subscribeMovements } from "../stock/api";
-import { countTimes, stockByItem, totalQty } from "../stock/ledger";
+import { localDate, stockByItem, totalQty } from "../stock/ledger";
 import { formatItemQty, parseQty } from "../stock/qty";
 import {
   deleteDraft,
@@ -25,12 +25,7 @@ import {
   type OrderLineRow,
   type OrderRow,
 } from "./api";
-import {
-  businessDay,
-  draftGoneElsewhere,
-  incomingByItem,
-  projectedQty,
-} from "./orders";
+import { draftGoneElsewhere, incomingByItem, projectedQty } from "./orders";
 import { DraftSheet } from "./DraftSheet";
 import { orderSheetRows, sheetModelFor } from "./exportSheet";
 import { formatDate } from "../stock/date";
@@ -207,9 +202,8 @@ export function OrderScreen({ branchId, branchName }: Props) {
     branchName,
     branchSheet,
   ]);
-  const draftDate = formatDate(
-    businessDay(new Date().toISOString(), countTimes(movements))
-  );
+  // Như ảnh Xuất: ngày in trên ảnh là hôm nay, không phải Ngày của đơn.
+  const draftDate = formatDate(localDate(new Date().toISOString()));
 
   // Alert xác nhận giữ closure cũ; đọc dữ liệu mới nhất từ ref khi thực sự lưu/đặt.
   const latest = useRef({

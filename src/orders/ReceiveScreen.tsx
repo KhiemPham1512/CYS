@@ -32,6 +32,7 @@ import { loadMovements, subscribeMovements } from "../stock/api";
 import { DayTabs, activeDayOf } from "../ui/DayTabs";
 import {
   businessDay,
+  placedDayLabels,
   pendingBlocks,
   receiveLock,
   receivedBlocks,
@@ -225,6 +226,11 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
       ),
     [orders, countTimes]
   );
+  const labels = useMemo(
+    () => placedDayLabels(orders, countTimes),
+    [orders, countTimes]
+  );
+  const dayLabel = (day: string) => labels.get(day) ?? formatDayMonth(day);
   const lockOf = (day: string) => receiveLock(day, days, placedDays);
   const isLocked = (lock: ReturnType<typeof lockOf>) =>
     lock === "older" || (lock === "noNext" && !isAdmin);
@@ -363,7 +369,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     if (!online || busy.current || block.blocked) return;
     const groupName = groups.find((g) => g.id === block.groupId)?.name ?? "";
     confirmAction({
-      title: `Gỡ nhận hàng ${groupName} (đơn ngày ${formatDayMonth(block.day)})?`,
+      title: `Gỡ nhận hàng ${groupName} (đơn ngày ${dayLabel(block.day)})?`,
       message: `Gỡ ${block.receiptIds.length} lần nhận: tồn kho giảm đúng số đã nhận, hàng quay lại Hàng đang về để nhận lại.`,
       confirmText: "Gỡ nhận hàng",
       destructive: true,
@@ -387,7 +393,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
   ) {
     if (!online || busy.current) return;
     confirmAction({
-      title: `Xóa ${item?.name ?? "món này"} khỏi đơn ngày ${formatDayMonth(day)}?`,
+      title: `Xóa ${item?.name ?? "món này"} khỏi đơn ngày ${dayLabel(day)}?`,
       message:
         "Món bị xóa khỏi đơn đã đặt và khỏi Hàng đang về, không hoàn lại được. Chưa nhận hàng thì mới xóa được.",
       confirmText: "Xóa món",
@@ -494,7 +500,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     }
 
     confirmAction({
-      title: `Nhận ${plan.lines.length} món của ${group.name} (đơn ngày ${formatDayMonth(day)})?`,
+      title: `Nhận ${plan.lines.length} món của ${group.name} (đơn ngày ${dayLabel(day)})?`,
       message:
         lock === "noNext"
           ? "Đây là đơn mới nhất, chưa có đơn ngày sau. Chỉ nhận khi hàng đã thật sự về."
@@ -540,7 +546,12 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
       <ScrollView keyboardShouldPersistTaps="handled">
         <Text style={styles.section}>Hàng đang về</Text>
         {days.length > 0 && (
-          <DayTabs days={days} active={activeDay} onPick={setPickedDay} />
+          <DayTabs
+            days={days}
+            labels={labels}
+            active={activeDay}
+            onPick={setPickedDay}
+          />
         )}
         {groupedLines.list.length === 0 && (
           <Text style={styles.meta}>Không có hàng đang về.</Text>
@@ -591,7 +602,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                 {lock !== "ok" && (
                   <Text style={styles.meta}>
                     {lock === "older"
-                      ? `Nhận đơn ngày ${formatDayMonth(days[0] ?? day)} trước.`
+                      ? `Nhận đơn ngày ${dayLabel(days[0] ?? day)} trước.`
                       : isAdmin
                         ? "Chưa có đơn ngày sau: Quản trị vẫn nhận được nếu hàng đã về."
                         : "Chưa nhận được: đơn này nhận sau khi đã đặt đơn ngày kế tiếp. Hàng đã về thì nhờ Quản trị nhận."}
@@ -622,7 +633,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
               return (
                 <View key={block.key} style={styles.groupBlock}>
                   <Text style={styles.groupHeader}>
-                    {group?.name ?? "?"} · Đơn ngày {formatDayMonth(block.day)}
+                    {group?.name ?? "?"} · Đơn ngày {dayLabel(block.day)}
                   </Text>
                   <Text style={styles.recentLine}>
                     Nhận lúc {localTime(block.receivedAt)} ngày{" "}

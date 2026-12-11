@@ -10,6 +10,7 @@ import {
   receivedBlocks,
   projectedQty,
   draftGoneElsewhere,
+  placedDayLabels,
   receiveLock,
   type Order,
   type OrderLine,
@@ -391,5 +392,47 @@ describe("receiveLock (nhận hàng theo thứ tự ngày)", () => {
     expect(
       receiveLock("2026-11-27", ["2026-11-27"], ["2026-11-27", "2026-11-29"])
     ).toBe("ok");
+  });
+});
+
+describe("placedDayLabels (chữ ngày hiện cho người dùng = ngày bấm Đặt hàng)", () => {
+  const o = (id: string, placed_at: string | null) => ({ id, placed_at });
+
+  it("đặt tối 11/12 (đơn ngày 12/12) thì ghi 11/12, không phải ngày nhận", () => {
+    const labels = placedDayLabels([o("a", "2026-12-11T14:00:00Z")], []);
+    expect(labels.get("2026-12-12")).toBe("11/12");
+  });
+  it("đặt sáng trước Kiểm kho thì ghi đúng hôm đó; nháp bỏ qua", () => {
+    const labels = placedDayLabels(
+      [o("a", "2026-12-11T02:00:00Z"), o("b", null)],
+      []
+    );
+    expect([...labels]).toEqual([["2026-12-11", "11/12"]]);
+  });
+  it("lấy lần bấm sớm nhất của ngày đó (tối hôm trước + sáng hôm sau)", () => {
+    const labels = placedDayLabels(
+      [o("a", "2026-12-12T02:00:00Z"), o("b", "2026-12-11T13:00:00Z")],
+      []
+    );
+    expect(labels.get("2026-12-12")).toBe("11/12");
+  });
+  it("cùng một hôm đặt sáng rồi đặt tối: đơn tối thêm chữ tối để không trùng tab", () => {
+    const labels = placedDayLabels(
+      [o("a", "2026-12-11T02:00:00Z"), o("b", "2026-12-11T14:00:00Z")],
+      []
+    );
+    expect(labels.get("2026-12-11")).toBe("11/12");
+    expect(labels.get("2026-12-12")).toBe("11/12 tối");
+  });
+  it("đặt sau Kiểm kho (đơn ngày mai) vẫn ghi ngày bấm", () => {
+    const labels = placedDayLabels(
+      [o("a", "2026-12-11T09:00:00Z")],
+      ["2026-12-11T08:00:00Z"]
+    );
+    expect([...labels]).toEqual([["2026-12-12", "11/12"]]);
+  });
+  it("ngày bấm theo giờ VN: 17:30Z là 0h30 ngày 12/12", () => {
+    const labels = placedDayLabels([o("a", "2026-12-11T17:30:00Z")], []);
+    expect([...labels]).toEqual([["2026-12-12", "12/12"]]);
   });
 });

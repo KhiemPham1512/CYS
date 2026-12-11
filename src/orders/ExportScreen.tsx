@@ -30,7 +30,11 @@ import { compareGroups, compareItems } from "../catalog/sections";
 import type { Tables } from "../lib/database.types";
 import { loadMovements } from "../stock/api";
 import { formatDate } from "../stock/date";
-import { countTimes as getCountTimes, stockByItem } from "../stock/ledger";
+import {
+  countTimes as getCountTimes,
+  localDate,
+  stockByItem,
+} from "../stock/ledger";
 import {
   loadBranchSheet,
   loadOrders,
@@ -145,7 +149,7 @@ export function ExportScreen({ branchId, branchName }: Props) {
     [items, target]
   );
 
-  // Ô số lượng từng món (chuỗi như viết trên tờ). Cả hai ảnh ghi ngày D.
+  // Ô số lượng từng món (chuỗi như viết trên tờ). Số liệu theo ngày D; chữ ngày in trên ảnh là hôm nay.
   const qtyByItem = useMemo((): Map<string, string> => {
     if (kind === "order") {
       const ordered = orderedOnDay(
@@ -185,7 +189,8 @@ export function ExportScreen({ branchId, branchName }: Props) {
     incoming,
     group,
   ]);
-  const date = formatDate(day);
+  // Ngày in trên ảnh = hôm nay (giờ VN): quán kiểm kho + đặt hàng buổi tối rồi gửi ảnh ngay, hàng về hôm sau.
+  const date = formatDate(localDate(new Date().toISOString()));
 
   const model = useMemo(
     () =>

@@ -31,7 +31,12 @@ import {
 import { formatDate, parseShortDate } from "./date";
 import { loadOrders, subscribeOrders } from "../orders/api";
 import { DayTabs, activeDayOf } from "../ui/DayTabs";
-import { incomingByDay, incomingByItem, projectedQty } from "../orders/orders";
+import {
+  incomingByDay,
+  incomingByItem,
+  placedDayLabels,
+  projectedQty,
+} from "../orders/orders";
 import { loadReceivingData, subscribeReceiving } from "../orders/receivingApi";
 import {
   checkedSince,
@@ -82,6 +87,7 @@ export function StockScreen({ branchId }: Props) {
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [movements, setMovements] = useState<Tables<"stock_movements">[]>([]);
   const [incoming, setIncoming] = useState<Map<string, number>>(new Map());
+  const [dayLabels, setDayLabels] = useState<Map<string, string>>(new Map());
   const [incomingDays, setIncomingDays] = useState<
     Map<string, Map<string, number>>
   >(new Map());
@@ -122,14 +128,11 @@ export function StockScreen({ branchId }: Props) {
       ]);
       if (request !== latestRequest.current) return;
       setIncoming(incomingByItem(ord.orders, ord.lines, rec.receivedLineIds));
+      const counts = countTimes(movs);
       setIncomingDays(
-        incomingByDay(
-          ord.orders,
-          ord.lines,
-          rec.receivedLineIds,
-          countTimes(movs)
-        )
+        incomingByDay(ord.orders, ord.lines, rec.receivedLineIds, counts)
       );
+      setDayLabels(placedDayLabels(ord.orders, counts));
       setGroups(catalog.groups);
       setItems(catalog.items);
       setMovements(movs);
@@ -449,6 +452,7 @@ export function StockScreen({ branchId }: Props) {
         {flag === "incoming" && comingDays.length > 0 && (
           <DayTabs
             days={comingDays}
+            labels={dayLabels}
             active={activeDay}
             onPick={setPickedDay}
             flush
