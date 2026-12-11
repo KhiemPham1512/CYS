@@ -394,7 +394,7 @@ const styles = themedStyles((c: Palette) => ({
     alignSelf: "center",
   },
   arrow: {
-    width: 64,
+    width: 52,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
@@ -403,16 +403,22 @@ const styles = themedStyles((c: Palette) => ({
     flex: 1,
     flexDirection: "row",
     justifyContent: "center",
-    gap: 4,
   },
+  // ≥44px mỗi vạch: 4 trang vẫn vừa màn 320px giữa hai mũi tên 52px.
   bar: {
     flex: 1,
+    minWidth: 44,
     maxWidth: 48,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-  barLine: { alignSelf: "stretch", height: 2, backgroundColor: FAINT },
+  barLine: {
+    alignSelf: "stretch",
+    height: 2,
+    marginHorizontal: 2,
+    backgroundColor: FAINT,
+  },
   barLineOn: { backgroundColor: c.accent },
   diamond: {
     position: "absolute",

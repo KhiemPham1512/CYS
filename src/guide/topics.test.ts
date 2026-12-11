@@ -7,7 +7,11 @@ describe("Hướng dẫn", () => {
   it("mỗi chủ đề có id riêng và ít nhất một trang", () => {
     const ids = ALL_TOPICS.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const t of ALL_TOPICS) expect(t.pages.length).toBeGreaterThan(0);
+    for (const t of ALL_TOPICS) {
+      expect(t.pages.length).toBeGreaterThan(0);
+      // Thanh trang: mỗi vạch ≥44px, 4 vạch là tối đa vừa màn 320px (GuideSheet).
+      expect(t.pages.length, t.id).toBeLessThanOrEqual(4);
+    }
   });
 
   it("ví dụ và hoạt cảnh gõ số khớp đúng cách app đọc số", () => {
