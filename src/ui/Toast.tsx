@@ -20,7 +20,7 @@ export function Toast({
     return () => clearTimeout(t);
   }, [lines, onClose]);
   return (
-    <View style={styles.box} accessibilityLiveRegion="polite">
+    <View style={styles.box} accessibilityRole="alert">
       <View style={styles.text}>
         {lines.map((line, i) => (
           <Text key={i} style={styles.line}>

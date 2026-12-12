@@ -24,7 +24,6 @@ import {
 } from "./api";
 import {
   latestQtyText,
-  localDate,
   stockByItem,
   todaysUses,
   totalQty,
@@ -178,14 +177,20 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     const tracked = items.filter(
       (i) => itemIds.includes(i.id) && tracksInUse(i)
     );
-    const { error: err } = await openInUse(
+    const { error: err, rows } = await openInUse(
       branchId,
       tracked.map((i) => i.id)
     );
     // shortcut: Ghi dùng đã lưu mà Đang dùng lỗi thì chỉ báo, không hoàn tác Ghi dùng.
-    if (err) return setSaveError(err);
-    const today = localDate(new Date().toISOString()); // máy chủ đặt ngày khui theo giờ VN
-    const lines = tracked.flatMap((i) => inUseNotice(i, today) ?? []);
+    if (err) {
+      setSaveError(err);
+      return;
+    }
+    const byId = new Map(tracked.map((i) => [i.id, i]));
+    const lines = rows.flatMap((r) => {
+      const item = byId.get(r.item_id);
+      return (item && inUseNotice(item, r.opened_on)) || [];
+    });
     if (lines.length > 0) setNotice(lines);
   };
 
