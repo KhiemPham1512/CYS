@@ -12,7 +12,7 @@ import { matchesQuery } from "../catalog/search";
 import { compareItems } from "../catalog/sections";
 import type { Tables } from "../lib/database.types";
 import { openInUse } from "./inUseApi";
-import { tracksInUse } from "./expiry";
+import { inUseNotice, tracksInUse } from "./expiry";
 import { useOnline } from "../lib/useOnline";
 import {
   editUse,
@@ -24,6 +24,7 @@ import {
 } from "./api";
 import {
   latestQtyText,
+  localDate,
   stockByItem,
   todaysUses,
   totalQty,
@@ -33,6 +34,7 @@ import {
 import { formatStockQty, parseQty, round4 } from "./qty";
 import { ShiftButton } from "../shift/ShiftChat";
 import { Glyph } from "../ui/icons";
+import { Toast } from "../ui/Toast";
 import { useTheme } from "../theme/ThemeContext";
 
 type Props = { branchId: string; userId: string; isAdmin: boolean };
@@ -52,6 +54,8 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   const [order, setOrder] = useState<Map<string, number> | null>(null);
   const busy = useRef(false); // chống bấm đôi trước khi state kịp cập nhật
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string[] | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
 
   const fetchData = useCallback(async () => {
     setError(false);
@@ -169,17 +173,20 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     }
   }
 
-  // Món có hạn sau khui dài: sau khi lưu Ghi dùng, thêm Đang dùng.
+  // Món có hạn sau khui dài: sau khi lưu Ghi dùng, thêm Đang dùng rồi báo ngày khui → hạn.
   const openTracked = async (itemIds: string[]) => {
+    const tracked = items.filter(
+      (i) => itemIds.includes(i.id) && tracksInUse(i)
+    );
     const { error: err } = await openInUse(
       branchId,
-      itemIds.filter((id) => {
-        const it = items.find((i) => i.id === id);
-        return it ? tracksInUse(it) : false;
-      })
+      tracked.map((i) => i.id)
     );
     // shortcut: Ghi dùng đã lưu mà Đang dùng lỗi thì chỉ báo, không hoàn tác Ghi dùng.
-    if (err) setSaveError(err);
+    if (err) return setSaveError(err);
+    const today = localDate(new Date().toISOString()); // máy chủ đặt ngày khui theo giờ VN
+    const lines = tracked.flatMap((i) => inUseNotice(i, today) ?? []);
+    if (lines.length > 0) setNotice(lines);
   };
 
   const quickUse = (item: Tables<"items">) =>
@@ -326,6 +333,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
         })}
       </ScrollView>
 
+      {notice && <Toast lines={notice} onClose={closeNotice} />}
       <View style={styles.footer}>
         <Pressable
           style={[styles.primary, saveDisabled && styles.disabled]}
