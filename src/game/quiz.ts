@@ -43,12 +43,14 @@ const placeText = (p: { label: string; temp: string }) =>
   `${p.label} (${p.temp})`;
 
 // Bỏ số 0 đầu ("01 ngày" = "1 ngày") để không hiện hai đáp án cùng nghĩa.
+// toLowerCase, không toLocaleLowerCase("vi"): Hermes Android gọi Intl qua Java, chục nghìn lần làm đơ app ~8 s;
+// tiếng Việt không có quy tắc chữ hoa/thường riêng theo locale.
 function normalize(value: string): string {
   return value
     .trim()
     .replace(/\s+/g, " ")
     .replace(/(^|\D)0+(\d)/g, "$1$2")
-    .toLocaleLowerCase("vi");
+    .toLowerCase();
 }
 
 // Món trong Danh mục -> dữ liệu câu hỏi (bỏ món ẩn), dùng chung cho đố vui bật lên và đánh boss.
