@@ -6,6 +6,13 @@ import type {
 } from "../lib/database.types";
 import { autoTracksInUse } from "../stock/expiry";
 import { compareItems } from "./sections";
+import {
+  emptyStorageForm,
+  parseStorageForm,
+  readStorage,
+  toStorageForm,
+  type StorageForm,
+} from "./storage";
 
 export type ItemFormValues = {
   name: string;
@@ -23,6 +30,7 @@ export type ItemFormValues = {
   track_in_use: boolean | null;
   record_by_percent: boolean;
   skip_count: boolean;
+  storage: StorageForm;
 };
 
 export function emptyForm(groupId = ""): ItemFormValues {
@@ -42,6 +50,7 @@ export function emptyForm(groupId = ""): ItemFormValues {
     track_in_use: null,
     record_by_percent: false,
     skip_count: false,
+    storage: emptyStorageForm(),
   };
 }
 
@@ -68,6 +77,7 @@ export function toFormValues(item: Tables<"items">): ItemFormValues {
     track_in_use: item.track_in_use,
     record_by_percent: item.record_by_percent,
     skip_count: item.skip_count,
+    storage: toStorageForm(readStorage(item.storage)),
   };
 }
 
@@ -127,7 +137,12 @@ export function parseItemForm(
     errors.shelf_life_after_open = "Số nguyên lớn hơn 0";
   }
 
-  if (Object.keys(errors).length > 0) {
+  const storage = parseStorageForm(v.storage);
+  if (!storage.ok) {
+    errors.storage = storage.error;
+  }
+
+  if (Object.keys(errors).length > 0 || !storage.ok) {
     return { ok: false, errors };
   }
 
@@ -149,6 +164,7 @@ export function parseItemForm(
       shelf_life_after_open_unit: v.shelf_life_after_open_unit,
       record_by_percent: v.record_by_percent,
       skip_count: v.skip_count,
+      storage: storage.value as Json,
     },
   };
 }

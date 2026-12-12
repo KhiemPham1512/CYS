@@ -82,6 +82,8 @@ import { OwedScreen } from "./src/orders/OwedScreen";
 import { ReceiveScreen } from "./src/orders/ReceiveScreen";
 import { UseScreen } from "./src/stock/UseScreen";
 import { ReadOrderScreen } from "./src/supplier/ReadOrderScreen";
+import { BossGame } from "./src/game/BossGame";
+import { QuizPopup } from "./src/game/QuizPopup";
 
 const LOCKED_MESSAGE = "Người dùng này đã bị khóa. Liên hệ Quản trị.";
 const GUIDE_SEEN_KEY = "cys.guide-seen";
@@ -412,6 +414,7 @@ const TITLES: Record<HomeView, string> = {
   count: "Kiểm kho",
   expiry: "Hạn dùng",
   export: "Xuất ảnh",
+  game: "Mini game",
   dev: "Chế độ phát triển",
 };
 
@@ -594,6 +597,8 @@ function HomeScreen({
         return <ReadOrderScreen userId={userId} branchId={id} />;
       case "catalog":
         return <CatalogScreen branchId={id} isAdmin={isAdmin} />;
+      case "game":
+        return <BossGame branchId={id} />;
       case "dev":
         return (
           <DevScreen
@@ -720,6 +725,7 @@ function HomeScreen({
         />
         <TabBar selected={selectedTab} hubOpen={hubOpen} onSelect={onTab} />
         {guideOpen && <GuideSheet onClose={() => setGuideOpen(false)} />}
+        <QuizPopup branchId={branch.branch_id} userId={userId} />
       </View>
     );
   }

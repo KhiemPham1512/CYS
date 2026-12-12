@@ -18,8 +18,12 @@ describe("thanh tab dưới", () => {
 });
 
 describe("Hub", () => {
-  it("hai nhóm: Đơn hàng và Kho, đủ 7 chức năng", () => {
-    expect(HUB_SECTIONS.map((s) => s.title)).toEqual(["Đơn hàng", "Kho"]);
+  it("ba nhóm: Đơn hàng, Kho và Học, đủ 8 chức năng", () => {
+    expect(HUB_SECTIONS.map((s) => s.title)).toEqual([
+      "Đơn hàng",
+      "Kho",
+      "Học",
+    ]);
     expect(HUB_SECTIONS[0].items.map((i) => i.key)).toEqual([
       "order",
       "receive",
@@ -31,6 +35,7 @@ describe("Hub", () => {
       "expiry",
       "export",
     ]);
+    expect(HUB_SECTIONS[2].items.map((i) => i.key)).toEqual(["game"]);
   });
 
   it("mọi mục Hub đều dùng được, không còn mục 'sắp có'", () => {

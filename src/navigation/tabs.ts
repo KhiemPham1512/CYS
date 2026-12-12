@@ -12,11 +12,19 @@ export type IconKey =
   | "readOrder"
   | "count"
   | "expiry"
-  | "export";
+  | "export"
+  | "game";
 
 export type MainTabKey = "stock" | "use" | "hub" | "catalog" | "menu";
 export type HubKey =
-  "order" | "receive" | "owed" | "readOrder" | "count" | "expiry" | "export";
+  | "order"
+  | "receive"
+  | "owed"
+  | "readOrder"
+  | "count"
+  | "expiry"
+  | "export"
+  | "game";
 
 export const MAIN_TABS: { key: MainTabKey; label: string }[] = [
   { key: "stock", label: "Tồn kho" }, // trang chủ
@@ -46,5 +54,9 @@ export const HUB_SECTIONS: {
       { key: "expiry", label: "Hạn dùng" },
       { key: "export", label: "Xuất ảnh" },
     ],
+  },
+  {
+    title: "Học",
+    items: [{ key: "game", label: "Mini game" }],
   },
 ];

@@ -15,6 +15,7 @@ import {
   withCategory,
   type PlaceItem,
 } from "./itemFormModel";
+import { emptyStorageForm, MAX_STORAGE_CELL } from "./storage";
 
 describe("parseItemForm", () => {
   it("hợp lệ đầy đủ và trim chuỗi", () => {
@@ -34,6 +35,7 @@ describe("parseItemForm", () => {
       track_in_use: true,
       record_by_percent: false,
       skip_count: true,
+      storage: emptyStorageForm(),
     });
     expect(res).toEqual({
       ok: true,
@@ -53,6 +55,7 @@ describe("parseItemForm", () => {
         track_in_use: true,
         record_by_percent: false,
         skip_count: true,
+        storage: {},
       },
     });
   });
@@ -83,6 +86,7 @@ describe("parseItemForm", () => {
         track_in_use: null,
         record_by_percent: false,
         skip_count: false,
+        storage: {},
       },
     });
   });
@@ -142,6 +146,7 @@ describe("toFormValues", () => {
     expect(
       toFormValues({
         sheet: {},
+        storage: {},
         id: "1",
         branch_id: "b1",
         group_id: "g1",
@@ -180,6 +185,7 @@ describe("toFormValues", () => {
       track_in_use: null,
       record_by_percent: true,
       skip_count: true,
+      storage: emptyStorageForm(),
     });
   });
 
@@ -187,6 +193,7 @@ describe("toFormValues", () => {
     for (const val of [null, true, false] as const) {
       const form = toFormValues({
         sheet: {},
+        storage: {},
         id: "1",
         branch_id: "b1",
         group_id: "g1",
@@ -212,6 +219,83 @@ describe("toFormValues", () => {
       expect(form.track_in_use).toBe(val);
       const parsed = parseItemForm(form);
       expect(parsed.ok && parsed.value.track_in_use).toBe(val);
+    }
+  });
+});
+
+describe("bảo quản (storage) trong itemFormModel", () => {
+  it("round-trip toFormValues -> parseItemForm giữ nguyên storage", () => {
+    const storage = {
+      usage: "30ml / ly",
+      note: "Lắc đều trước khi dùng",
+      open: { room: "04 giờ", cool: "03 ngày" },
+      sealed: { cool: "14 ngày", frozen: "30 ngày" },
+    };
+    const form = toFormValues({
+      sheet: {},
+      storage,
+      id: "1",
+      branch_id: "b1",
+      group_id: "g1",
+      name: "Sữa A",
+      name_zh: null,
+      unit: "Hộp",
+      unit_zh: null,
+      case_size: null,
+      track_mfg_date: false,
+      track_in_use: null,
+      shelf_life: 14,
+      shelf_life_unit: "day",
+      shelf_life_from_receipt_days: null,
+      shelf_life_after_open: 3,
+      shelf_life_after_open_unit: "day",
+      record_by_percent: false,
+      skip_count: false,
+      is_hidden: false,
+      created_at: "",
+      updated_at: "",
+      sort_order: 1,
+    });
+    expect(form.storage).toEqual({
+      usage: "30ml / ly",
+      note: "Lắc đều trước khi dùng",
+      open: { room: "04 giờ", cool: "03 ngày", frozen: "" },
+      sealed: { room: "", cool: "14 ngày", frozen: "30 ngày" },
+    });
+    const parsed = parseItemForm(form);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.storage).toEqual(storage);
+    }
+  });
+
+  it("ô bảo quản quá dài báo lỗi ở errors.storage", () => {
+    const res = parseItemForm({
+      ...emptyForm("g1"),
+      name: "Trà B",
+      unit: "Túi",
+      storage: {
+        ...emptyStorageForm(),
+        open: { room: "a".repeat(MAX_STORAGE_CELL + 1), cool: "", frozen: "" },
+      },
+    });
+    expect(res).toEqual({
+      ok: false,
+      errors: { storage: "Mỗi ô tối đa 60 ký tự" },
+    });
+  });
+
+  it("emptyForm khởi tạo storage rỗng và parseItemForm trả storage: {}", () => {
+    const form = emptyForm("g1");
+    expect(form.storage).toEqual(emptyStorageForm());
+    const res = parseItemForm({
+      ...form,
+      name: "Sữa A",
+      unit: "Hộp",
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.storage).toEqual({});
     }
   });
 });

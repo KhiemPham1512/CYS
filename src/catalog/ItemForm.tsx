@@ -16,6 +16,7 @@ import { Text } from "../ui/Text";
 import type { ShelfLifeUnit, Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { saveItem, setHidden } from "./api";
+import { StorageFields } from "./StorageFields";
 import {
   categoryOf,
   defaultAfter,
@@ -540,6 +541,13 @@ export function ItemForm({
               trackColor={switchTrack()}
             />
           </View>
+
+          <StorageFields
+            value={values.storage}
+            onChange={(next) => setField("storage", next)}
+            error={errors.storage}
+            editable={!busy}
+          />
 
           {!online && (
             <Text style={styles.offlineNote} accessibilityRole="alert">

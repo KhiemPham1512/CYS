@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Tables } from "../lib/database.types";
 import { diffItemEdits } from "./bulkEdit";
 import { toFormValues } from "./itemFormModel";
+import { emptyStorageForm } from "./storage";
 
 const item = (over: Partial<Tables<"items">> = {}): Tables<"items"> => ({
   branch_id: "b",
@@ -12,6 +13,7 @@ const item = (over: Partial<Tables<"items">> = {}): Tables<"items"> => ({
   is_hidden: false,
   skip_count: false,
   sheet: {},
+  storage: {},
   name: "Món A",
   name_zh: null,
   record_by_percent: false,
@@ -64,5 +66,41 @@ describe("diffItemEdits", () => {
 
   it("món không có trong bản sửa thì bỏ qua", () => {
     expect(diffItemEdits([item()], {})).toEqual({ updates: [], errors: {} });
+  });
+
+  it("chỉ sửa tên thì chỉ gửi name, không gửi storage", () => {
+    const a = item({
+      storage: { usage: "20ml / ly", open: { cool: "03 ngày" } },
+    });
+    const r = diffItemEdits([a], {
+      i1: { ...toFormValues(a), name: "Sữa A mới" },
+    });
+    expect(r.errors).toEqual({});
+    expect(r.updates).toEqual([{ id: "i1", changes: { name: "Sữa A mới" } }]);
+  });
+
+  it("sửa bảo quản thì gửi storage", () => {
+    const a = item({
+      storage: { usage: "20ml / ly", open: { cool: "03 ngày" } },
+    });
+    const r = diffItemEdits([a], {
+      i1: {
+        ...toFormValues(a),
+        storage: {
+          ...emptyStorageForm(),
+          usage: "25ml / ly",
+          open: { room: "", cool: "05 ngày", frozen: "" },
+        },
+      },
+    });
+    expect(r.errors).toEqual({});
+    expect(r.updates).toEqual([
+      {
+        id: "i1",
+        changes: {
+          storage: { usage: "25ml / ly", open: { cool: "05 ngày" } },
+        },
+      },
+    ]);
   });
 });
