@@ -36,6 +36,14 @@ _Tránh_: NSX, hạn sử dụng (khi ý nói ngày in trên bao bì)
 Khoảng thời gian một Nguyên vật liệu dùng được kể từ Ngày sản xuất, ghi bằng ngày hoặc tháng đúng như trên bảng hạn (không quy đổi); ngày hết hạn của một Lô = Ngày sản xuất + Thời hạn sử dụng (tháng tính theo lịch; hạn theo ngày tính cả ngày sản xuất, ví dụ 30 ngày từ 18/11 dùng được đến hết 17/12).
 _Tránh_: HSD, shelf life
 
+**Bảo quản**:
+Thông tin tra cứu của một Nguyên vật liệu theo tài liệu pha chế của quán: lượng dùng, ghi chú, và thời gian dùng được khi Đã khui / Chưa khui ở Nhiệt độ thường (22°C) / Tủ mát (0–6°C) / Tủ đông (−18°C), ghi bằng chữ đúng như tài liệu (vd. "06 ngày kể từ ngày sản xuất"). Chỉ để xem: không tự tính hạn; hạn trong app vẫn theo Thời hạn sử dụng và hạn sau khui của món (hạn sau khui đặt theo nơi quán thật sự cất món). Mọi người xem ở Danh mục (chạm vào món); chỉ Quản trị quán sửa, trong form món.
+_Tránh_: cách cất, HSD
+
+**Mini game**:
+Trò đố để học Bảo quản, câu hỏi chọn 1 trong 4 đáp án, sinh từ Bảo quản của các món đang hiện (hạn theo ô, món nào, lượng dùng). Hai cách chơi: **đố vui bật lên** khi mở app (tối đa 5 lần mỗi ngày trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng (đánh boss 10 máu trong 60 giây, trả lời sai bị trừ 5 giây). Không lưu điểm, không ghi gì lên máy chủ.
+_Tránh_: quiz, trò chơi
+
 **Lô**:
 Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
 _Tránh_: batch, mẻ

@@ -86,6 +86,7 @@ export type Database = {
           shelf_life_unit: "day" | "month";
           shelf_life_from_receipt_days: number | null;
           skip_count: boolean;
+          storage: Json; // Bảo quản: {usage?, note?, open?, sealed?}, xem src/catalog/storage.ts
           sort_order: number;
           track_in_use: boolean | null; // null = tự theo hạn sau khui (> 7 ngày)
           track_mfg_date: boolean;
@@ -110,6 +111,7 @@ export type Database = {
           shelf_life_unit?: "day" | "month";
           shelf_life_from_receipt_days?: number | null;
           skip_count?: boolean;
+          storage?: Json;
           sort_order?: number;
           track_in_use?: boolean | null;
           track_mfg_date?: boolean;
@@ -134,6 +136,7 @@ export type Database = {
           shelf_life_unit?: "day" | "month";
           shelf_life_from_receipt_days?: number | null;
           skip_count?: boolean;
+          storage?: Json;
           sort_order?: number;
           track_in_use?: boolean | null;
           track_mfg_date?: boolean;

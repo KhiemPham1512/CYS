@@ -22,6 +22,7 @@ import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { loadCatalog, loadCatalogReadOnly, subscribeCatalog } from "./api";
 import { BulkEditScreen } from "./BulkEditScreen";
 import { ItemForm } from "./ItemForm";
+import { StorageSheet } from "./StorageCard";
 import { buildSections, compareGroups } from "./sections";
 
 type Props = {
@@ -52,6 +53,7 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
   const [bulk, setBulk] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<Tables<"items"> | null>(null);
+  const [storageItem, setStorageItem] = useState<Tables<"items"> | null>(null);
 
   // Chỉ nhận kết quả của lần tải mới nhất; lần tải cũ về sau bị bỏ.
   const latestRequest = useRef(0);
@@ -109,6 +111,14 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
     if (!canEdit) return;
     setEditingItem(item);
     setFormVisible(true);
+  }
+
+  function handleItemPress(item: Tables<"items">) {
+    if (canEdit) {
+      openEdit(item);
+    } else {
+      setStorageItem(item);
+    }
   }
 
   if (bulk) {
@@ -296,12 +306,14 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
                     key={item.id}
                     style={({ pressed }) => [
                       styles.tr,
-                      canEdit && pressed && styles.rowPressed,
+                      pressed && styles.rowPressed,
                     ]}
-                    onPress={() => openEdit(item)}
-                    accessibilityRole={canEdit ? "button" : undefined}
+                    onPress={() => handleItemPress(item)}
+                    accessibilityRole="button"
                     accessibilityLabel={
-                      canEdit ? `Sửa món ${item.name}` : undefined
+                      canEdit
+                        ? `Sửa món ${item.name}`
+                        : `Xem bảo quản ${item.name}`
                     }
                   >
                     <Text style={[styles.itemName, styles.colName]}>
@@ -346,10 +358,15 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
           )}
           renderItem={({ item }) => (
             <Pressable
-              style={styles.itemRow}
-              onPress={() => openEdit(item)}
-              disabled={!canEdit}
-              accessibilityRole={canEdit ? "button" : undefined}
+              style={({ pressed }) => [
+                styles.itemRow,
+                pressed && styles.rowPressed,
+              ]}
+              onPress={() => handleItemPress(item)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                canEdit ? `Sửa món ${item.name}` : `Xem bảo quản ${item.name}`
+              }
             >
               <View style={styles.itemMain}>
                 <Text style={styles.itemName}>
@@ -391,6 +408,11 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
           }}
         />
       )}
+
+      <StorageSheet
+        item={canEdit ? null : storageItem}
+        onClose={() => setStorageItem(null)}
+      />
     </View>
   );
 }

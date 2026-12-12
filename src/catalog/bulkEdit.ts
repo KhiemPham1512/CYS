@@ -4,6 +4,7 @@ import {
   toFormValues,
   type ItemFormValues,
 } from "./itemFormModel";
+import { readStorage, sameStorage } from "./storage";
 
 export type ItemChanges = Partial<Omit<TablesInsert<"items">, "branch_id">>;
 
@@ -34,6 +35,17 @@ export function diffItemEdits(
     for (const key of Object.keys(
       parsed.value
     ) as (keyof typeof parsed.value)[]) {
+      if (key === "storage") {
+        if (
+          !sameStorage(
+            readStorage(parsed.value.storage),
+            readStorage(original.value.storage)
+          )
+        ) {
+          changes[key] = parsed.value[key];
+        }
+        continue;
+      }
       if (parsed.value[key] !== original.value[key])
         changes[key] = parsed.value[key];
     }
