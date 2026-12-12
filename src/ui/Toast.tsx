@@ -1,13 +1,14 @@
-import { useEffect } from "react";
-import { View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, PanResponder, View } from "react-native";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
-import { CloseButton } from "./CloseButton";
+import { useReduceMotion } from "./motion";
+import { swipeDismiss } from "./swipe";
 import { Text } from "./Text";
 
 const SHOW_MS = 5000;
 
-// Ô thông báo ngắn: tự ẩn sau 5 s hoặc bấm X. Đổi `lines` (mảng mới) thì đếm lại từ đầu.
+// Ô thông báo ngắn: tự ẩn sau 5 s hoặc vuốt ngang để tắt. Đổi `lines` (mảng mới) thì đếm lại từ đầu.
 export function Toast({
   lines,
   onClose,
@@ -15,38 +16,83 @@ export function Toast({
   lines: string[];
   onClose: () => void;
 }) {
+  const reduceMotion = useReduceMotion();
+  const x = useRef(new Animated.Value(0)).current;
+  // PanResponder tạo một lần nên đọc bản mới nhất qua ref.
+  const latest = useRef({ onClose, reduceMotion });
+  latest.current = { onClose, reduceMotion };
+
   useEffect(() => {
+    x.setValue(0);
     const t = setTimeout(onClose, SHOW_MS);
     return () => clearTimeout(t);
-  }, [lines, onClose]);
+  }, [lines, onClose, x]);
+
+  const pan = useRef(
+    PanResponder.create({
+      // Ô không có gì để bấm nên nhận cú chạm ngay từ đầu (react-native-web chỉ giao cử chỉ kéo cho khung đã nhận chạm).
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, g) => x.setValue(g.dx),
+      onPanResponderRelease: (_, g) => {
+        const dir = swipeDismiss(g.dx, g.vx);
+        if (dir === 0)
+          return Animated.spring(x, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        if (latest.current.reduceMotion) return latest.current.onClose();
+        Animated.timing(x, {
+          toValue: dir * 500,
+          duration: 160,
+          useNativeDriver: true,
+        }).start(() => latest.current.onClose());
+      },
+      onPanResponderTerminate: () =>
+        Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+    })
+  ).current;
+
   return (
-    <View style={styles.box} accessibilityRole="alert">
+    <Animated.View
+      {...pan.panHandlers}
+      style={[
+        styles.box,
+        {
+          transform: [{ translateX: x }],
+          opacity: x.interpolate({
+            inputRange: [-200, 0, 200],
+            outputRange: [0, 1, 0],
+            extrapolate: "clamp",
+          }),
+        },
+      ]}
+      accessibilityRole="alert"
+      accessibilityHint="Vuốt ngang để tắt"
+      accessibilityActions={[{ name: "activate", label: "Tắt thông báo" }]}
+      onAccessibilityAction={onClose}
+    >
       <View style={styles.text}>
         {lines.map((line, i) => (
-          <Text key={i} style={styles.line}>
+          <Text key={i} style={styles.line} selectable={false}>
             {line}
           </Text>
         ))}
       </View>
-      <CloseButton onPress={onClose} />
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = themedStyles((c: Palette) => ({
   box: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
     marginHorizontal: 16,
     marginBottom: 8,
-    paddingLeft: 14,
-    paddingVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: c.line,
     backgroundColor: c.accentSoft,
   },
-  text: { flex: 1, gap: 2, paddingVertical: 6 },
+  text: { gap: 2 },
   line: { fontSize: 15, color: c.ink, fontVariant: ["tabular-nums"] },
 }));
