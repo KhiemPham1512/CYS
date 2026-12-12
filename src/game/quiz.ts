@@ -1,5 +1,7 @@
+import type { Json } from "../lib/database.types";
 import {
   hasStorage,
+  readStorage,
   STORAGE_PLACES,
   STORAGE_STATES,
   type ItemStorage,
@@ -36,12 +38,26 @@ export const POPUP_TITLES = [
   "Hỏi nhanh đáp gọn",
 ];
 
-// Nơi cất kèm nhiệt độ để người chơi hiểu ngay ký hiệu (user yêu cầu 12/12).
+// Nơi cất kèm nhiệt độ: người chơi chưa quen ký hiệu vẫn hiểu câu hỏi.
 const placeText = (p: { label: string; temp: string }) =>
   `${p.label} (${p.temp})`;
 
+// Bỏ số 0 đầu ("01 ngày" = "1 ngày") để không hiện hai đáp án cùng nghĩa.
 function normalize(value: string): string {
-  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/(^|\D)0+(\d)/g, "$1$2")
+    .toLocaleLowerCase("vi");
+}
+
+// Món trong Danh mục -> dữ liệu câu hỏi (bỏ món ẩn), dùng chung cho đố vui bật lên và đánh boss.
+export function toQuizItems(
+  rows: { id: string; name: string; is_hidden: boolean; storage: Json }[]
+): QuizItem[] {
+  return rows
+    .filter((r) => !r.is_hidden)
+    .map((r) => ({ id: r.id, name: r.name, storage: readStorage(r.storage) }));
 }
 
 function shuffle<T>(list: readonly T[], rand: () => number): T[] {

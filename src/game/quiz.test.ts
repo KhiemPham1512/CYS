@@ -8,6 +8,7 @@ import {
   buildQuestions,
   recordPopup,
   shouldShowPopup,
+  toQuizItems,
   type PopupLog,
   type QuizItem,
 } from "./quiz";
@@ -88,6 +89,37 @@ describe("hằng số quiz popup", () => {
       "Nhớ không ta?",
       "Hỏi nhanh đáp gọn",
     ]);
+  });
+});
+
+describe("toQuizItems và đáp án cùng nghĩa", () => {
+  it("toQuizItems bỏ món ẩn, đọc Bảo quản an toàn", () => {
+    const rows = [
+      {
+        id: "a",
+        name: "Sữa A",
+        is_hidden: false,
+        storage: { usage: " 1 vá ", open: { cool: 3 } },
+      },
+      { id: "b", name: "Trà B", is_hidden: true, storage: { usage: "2 vá" } },
+    ];
+    expect(toQuizItems(rows)).toEqual([
+      { id: "a", name: "Sữa A", storage: { usage: "1 vá" } },
+    ]);
+  });
+
+  it("'1 ngày' và '01 ngày' coi là một đáp án (không hiện hai lựa chọn cùng nghĩa)", () => {
+    const items: QuizItem[] = [
+      { id: "a", name: "Sữa A", storage: { open: { cool: "1 ngày" } } },
+      { id: "b", name: "Trà B", storage: { open: { cool: "01 ngày" } } },
+      { id: "c", name: "Siro C", storage: { open: { cool: "3 ngày" } } },
+      { id: "d", name: "Bột D", storage: { open: { cool: "7 ngày" } } },
+    ];
+    // Khác "1 ngày" thật sự chỉ còn 3 và 7 ngày: không đủ 3 đáp án nhiễu nên bỏ câu.
+    const qs = buildQuestions(items, makeRand()).filter((q) =>
+      q.key.startsWith("duration:a:")
+    );
+    expect(qs).toHaveLength(0);
   });
 });
 

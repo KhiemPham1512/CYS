@@ -44,7 +44,6 @@ export function StorageFields({ value, onChange, error, editable }: Props) {
         multiline
         maxLength={MAX_STORAGE_TEXT}
         editable={editable}
-        placeholderTextColor={placeholderColor}
         accessibilityLabel="Lượng dùng"
       />
 
@@ -71,7 +70,6 @@ export function StorageFields({ value, onChange, error, editable }: Props) {
                 value={value[state.key][place.key]}
                 onChangeText={(t) => updateCell(state.key, place.key, t)}
                 placeholder="—"
-                placeholderTextColor={placeholderColor}
                 maxLength={MAX_STORAGE_CELL}
                 editable={editable}
                 accessibilityLabel={`${place.label} — ${state.label}`}
@@ -93,7 +91,6 @@ export function StorageFields({ value, onChange, error, editable }: Props) {
         multiline
         maxLength={MAX_STORAGE_TEXT}
         editable={editable}
-        placeholderTextColor={placeholderColor}
         accessibilityLabel="Ghi chú"
       />
 
@@ -105,9 +102,6 @@ export function StorageFields({ value, onChange, error, editable }: Props) {
     </View>
   );
 }
-
-// Placeholder trung tính đọc được trên nền trắng của cả hai chủ đề.
-const placeholderColor = "#8A8A8A";
 
 const styles = themedStyles((c: Palette) => ({
   section: {

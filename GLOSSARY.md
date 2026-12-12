@@ -41,7 +41,7 @@ Thông tin tra cứu của một Nguyên vật liệu theo tài liệu pha chế
 _Tránh_: cách cất, HSD
 
 **Mini game**:
-Trò đố để học Bảo quản, câu hỏi chọn 1 trong 4 đáp án, sinh từ Bảo quản của các món đang hiện (hạn theo ô, món nào, lượng dùng). Hai cách chơi: **đố vui bật lên** khi mở app (tối đa 5 lần mỗi ngày trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng (đánh boss 10 máu trong 60 giây, trả lời sai bị trừ 5 giây). Không lưu điểm, không ghi gì lên máy chủ.
+Trò đố để học Bảo quản, câu hỏi chọn 1 trong 4 đáp án, sinh từ Bảo quản của các món đang hiện (hạn theo ô, món nào, lượng dùng). Hai cách chơi: **đố vui bật lên** khi mở app (tối đa 5 lần mỗi ngày cho mỗi người trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng (đánh boss 10 máu trong 60 giây, trả lời sai bị trừ 5 giây). Không lưu điểm, không ghi gì lên máy chủ.
 _Tránh_: quiz, trò chơi
 
 **Lô**:

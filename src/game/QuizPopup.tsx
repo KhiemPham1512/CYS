@@ -9,7 +9,6 @@ import {
   type AppStateStatus,
 } from "react-native";
 import { loadCatalog } from "../catalog/api";
-import { readStorage } from "../catalog/storage";
 import { localDate } from "../stock/ledger";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
@@ -22,9 +21,9 @@ import {
   POPUP_TITLES,
   recordPopup,
   shouldShowPopup,
+  toQuizItems,
   type PopupLog,
   type Question,
-  type QuizItem,
 } from "./quiz";
 
 const MAX_QUESTIONS_PER_POPUP = 3;
@@ -113,13 +112,7 @@ export function QuizPopup({
         const { items } = await loadCatalog(branchId);
         if (cancelled || openRef.current) return;
 
-        const quizItems: QuizItem[] = items
-          .filter((item) => !item.is_hidden)
-          .map((item) => ({
-            id: item.id,
-            name: item.name,
-            storage: readStorage(item.storage),
-          }));
+        const quizItems = toQuizItems(items);
 
         const built = buildQuestions(quizItems, Math.random);
         if (built.length === 0) return;
@@ -250,6 +243,9 @@ export function QuizPopup({
         <SheetRise pop style={styles.card}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.prompt}>{question.prompt}</Text>
+          <Text style={styles.hint}>
+            Đã khui: đã mở bao bì · Chưa khui: còn nguyên bao bì
+          </Text>
 
           <View style={styles.choicesWrap}>
             {rows.map((row, rowIdx) => (
@@ -407,6 +403,11 @@ const styles = themedStyles((c: Palette) => ({
     fontWeight: "600",
     color: c.ink,
     lineHeight: 24,
+    textAlign: "center",
+  },
+  hint: {
+    fontSize: 13,
+    color: c.muted,
     textAlign: "center",
   },
   choicesWrap: {

@@ -9,14 +9,18 @@ import {
 import { ActivityIndicator, Animated, ScrollView, View } from "react-native";
 import Svg, { Circle, Ellipse, Path } from "react-native-svg";
 import { loadCatalog } from "../catalog/api";
-import { readStorage } from "../catalog/storage";
 import { useTheme } from "../theme/ThemeContext";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
 import { useReduceMotion } from "../ui/motion";
-import { buildQuestions, type Question, type QuizItem } from "./quiz";
+import {
+  buildQuestions,
+  toQuizItems,
+  type Question,
+  type QuizItem,
+} from "./quiz";
 
 const BOSS_HP = 10;
 const TIME_LIMIT = 60;
@@ -284,13 +288,7 @@ export function BossGame({ branchId }: { branchId: string }) {
     loadCatalog(branchId)
       .then(({ items }) => {
         if (cancelled) return;
-        const visible: QuizItem[] = items
-          .filter((item) => !item.is_hidden)
-          .map((item) => ({
-            id: item.id,
-            name: item.name,
-            storage: readStorage(item.storage),
-          }));
+        const visible = toQuizItems(items);
         setQuizItems(visible);
         setLoading(false);
       })
