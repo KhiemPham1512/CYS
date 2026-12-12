@@ -22,12 +22,18 @@ export function Toast({
   const latest = useRef({ onClose, reduceMotion });
   latest.current = { onClose, reduceMotion };
 
+  // shortcut: đồng hồ 5 s vẫn chạy khi đang kéo nên ô có thể tắt giữa chừng; cần thì dừng đồng hồ lúc nhận chạm.
   useEffect(() => {
     x.setValue(0);
     const t = setTimeout(onClose, SHOW_MS);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      x.stopAnimation();
+    };
   }, [lines, onClose, x]);
 
+  const back = () =>
+    Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
   const pan = useRef(
     PanResponder.create({
       // Ô không có gì để bấm nên nhận cú chạm ngay từ đầu (react-native-web chỉ giao cử chỉ kéo cho khung đã nhận chạm).
@@ -35,11 +41,7 @@ export function Toast({
       onPanResponderMove: (_, g) => x.setValue(g.dx),
       onPanResponderRelease: (_, g) => {
         const dir = swipeDismiss(g.dx, g.vx);
-        if (dir === 0)
-          return Animated.spring(x, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
+        if (dir === 0) return back();
         if (latest.current.reduceMotion) return latest.current.onClose();
         Animated.timing(x, {
           toValue: dir * 500,
@@ -47,8 +49,7 @@ export function Toast({
           useNativeDriver: true,
         }).start(() => latest.current.onClose());
       },
-      onPanResponderTerminate: () =>
-        Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderTerminate: back,
     })
   ).current;
 
@@ -66,10 +67,13 @@ export function Toast({
           }),
         },
       ]}
+      accessible
       accessibilityRole="alert"
       accessibilityHint="Vuốt ngang để tắt"
       accessibilityActions={[{ name: "activate", label: "Tắt thông báo" }]}
-      onAccessibilityAction={onClose}
+      onAccessibilityAction={(e) =>
+        e.nativeEvent.actionName === "activate" && onClose()
+      }
     >
       <View style={styles.text}>
         {lines.map((line, i) => (
