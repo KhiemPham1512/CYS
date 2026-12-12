@@ -190,6 +190,15 @@ export function inUseExpiry(openedOn: string, item: ExpiryItem): string | null {
     : null;
 }
 
+// Câu báo sau Ghi dùng món Đang dùng: "Đã dùng Sữa đặc · 12/12 → 10/01/2027".
+export function inUseNotice(
+  item: ExpiryItem & { name: string },
+  openedOn: string
+): string | null {
+  const until = inUseExpiry(openedOn, item);
+  return until ? `Đã dùng ${item.name} · ${rangeText(openedOn, until)}` : null;
+}
+
 // Kiểm kho đếm ít hơn sổ = đã dùng: món có hạn sau khui dài vào Đang dùng (như Ghi dùng, mỗi món một đơn vị).
 export function openedByCount(
   rows: { item_id: string; qty: number; expected_qty: number }[],

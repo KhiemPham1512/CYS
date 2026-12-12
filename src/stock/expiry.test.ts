@@ -12,6 +12,7 @@ import {
   lotExpiryUnit,
   rangeText,
   inUseExpiry,
+  inUseNotice,
   lotExpiry,
   tracksInUse,
   openedByCount,
@@ -178,6 +179,22 @@ describe("rangeText", () => {
   it("dd/mm → dd/mm, thêm năm cho ngày hết khi sang năm khác", () => {
     expect(rangeText("2026-12-01", "2026-12-05")).toBe("01/12 → 05/12");
     expect(rangeText("2026-10-28", "2027-04-28")).toBe("28/10 → 28/04/2027");
+  });
+});
+
+describe("inUseNotice: thông báo sau Ghi dùng món Đang dùng", () => {
+  it("tên món, ngày khui → ngày cuối còn dùng (tính cả ngày khui)", () => {
+    expect(
+      inUseNotice(
+        { name: "Sữa đặc", ...item({ shelf_life_after_open: 30 }) },
+        "2026-12-12"
+      )
+    ).toBe("Đã dùng Sữa đặc · 12/12 → 10/01/2027");
+  });
+  it("món không có hạn sau khui thì không báo", () => {
+    expect(
+      inUseNotice({ name: "Ly nhựa", ...item() }, "2026-12-12")
+    ).toBeNull();
   });
 });
 
