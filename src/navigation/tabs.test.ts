@@ -38,9 +38,9 @@ describe("Hub", () => {
     expect(HUB_SECTIONS[2].items.map((i) => i.key)).toEqual(["game"]);
   });
 
-  it("mọi mục Hub đều dùng được, không còn mục 'sắp có'", () => {
+  it("chỉ Mini game là 'sắp phát hành' (chưa mở được), mục khác đều dùng được", () => {
     const items = HUB_SECTIONS.flatMap((s) => s.items);
-    expect(items.filter((i) => i.soon)).toEqual([]);
+    expect(items.filter((i) => i.soon).map((i) => i.key)).toEqual(["game"]);
   });
 
   it("điện thoại không còn mục quản trị (Nhật ký, Người dùng, Sửa hàng loạt)", () => {

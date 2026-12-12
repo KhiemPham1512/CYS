@@ -454,6 +454,8 @@ const styles = themedStyles((c: Palette) => ({
     color: c.ink,
     textAlign: "center",
     lineHeight: 20,
+    // Android: chữ đo vừa khít một dòng lúc vẽ lại xuống dòng và bị cắt; giãn đủ ngang nút để tránh
+    alignSelf: "stretch",
   },
   choiceTextCorrect: {
     color: c.green,
