@@ -26,7 +26,7 @@ import { DayTabs, activeDayOf } from "../ui/DayTabs";
 import { loadReceivingData } from "../orders/receivingApi";
 import { sheetStrings } from "../orders/exportSheet";
 import {
-  aliasKey,
+  lineAliasKey,
   suggestItems,
   type CompareStatus,
   type RawLine,
@@ -47,9 +47,9 @@ import {
 const MAX_IMAGES = 6;
 const STATUS_TEXT: Record<CompareStatus, string> = {
   ok: "Đúng",
-  less: "NCC giao ít hơn",
-  more: "NCC giao nhiều hơn",
-  missing: "NCC thiếu món này",
+  less: "Ảnh ít hơn đã đặt",
+  more: "Ảnh nhiều hơn đã đặt",
+  missing: "Ảnh không có món này",
   extra: "Ngoài đơn đã đặt",
 };
 
@@ -138,8 +138,8 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     void fetchData();
   }, [fetchData]);
 
-  // Ảnh NCC là đơn của một ngày: chỉ so với hàng chưa nhận của MỘT Ngày của đơn (mặc định mới nhất), không cộng đơn ngày khác.
-  // Đơn NCC gửi chung nhiều Nhóm: trong ngày đó so với mọi Nhóm, khớp tên trong toàn bộ món.
+  // Ảnh đơn đã đặt là đơn của một ngày: chỉ so với hàng chưa nhận của MỘT Ngày của đơn (mặc định mới nhất), không cộng đơn ngày khác.
+  // Một đơn đặt gồm nhiều Nhóm: trong ngày đó so với mọi Nhóm, khớp tên trong toàn bộ món.
   const blocks = useMemo(
     () => pendingBlocks(orders, lines, receivedLineIds, countTimes),
     [orders, lines, receivedLineIds, countTimes]
@@ -262,7 +262,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     if (failed) {
       const done = next.filter((x) => x).length;
       setMessage(
-        `${failed.error} Đã đọc ${done}/${picked.length} ảnh, bấm đọc lại để đọc tiếp ảnh còn lại. Hoặc tự so phiếu với đơn đã đặt.`
+        `${failed.error} Đã đọc ${done}/${picked.length} ảnh, bấm đọc lại để đọc tiếp ảnh còn lại. Hoặc tự so ảnh với đơn đã đặt.`
       );
       return;
     }
@@ -279,7 +279,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
   async function remember(line: RawLine, itemId: string) {
     setAsking(null);
     // Cập nhật màn hình ngay (mạng chậm thì bảng so sánh không đứng yên làm người dùng bấm lại), lỗi thì trả về như cũ.
-    const key = aliasKey(line.name);
+    const key = lineAliasKey(line.name);
     const before = aliases[key];
     setAliases((a) => ({ ...a, [key]: itemId }));
     if (readOnly) return; // quán theo: chỉ áp cho lần đọc này, không lưu (chỉ quán gốc dạy tên mới)
@@ -402,13 +402,13 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
             )}
             {noLines ? (
               <Text style={styles.error}>
-                Không đọc được dòng nào. Thử ảnh rõ hơn, hoặc tự so phiếu với
-                đơn đã đặt.
+                Không đọc được dòng nào. Thử ảnh rõ hơn, hoặc tự so ảnh với đơn
+                đã đặt.
               </Text>
             ) : (
               <Text style={review.allOk ? styles.okBanner : styles.warnBanner}>
                 {review.allOk
-                  ? "Đã ổn: nhà cung cấp giao khớp đơn đã đặt."
+                  ? "Đã ổn: ảnh khớp đơn đã đặt."
                   : "Có chỗ chưa khớp, xem bên dưới. Đơn đã đặt không bị sửa."}
               </Text>
             )}
@@ -481,7 +481,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
                 <View key={r.itemId} style={[styles.row, bad && styles.rowBad]}>
                   <Text style={styles.name}>{nameOf(r.itemId)}</Text>
                   <Text style={styles.meta}>
-                    Đã đặt {formatItemQty(item, r.ordered)} · NCC{" "}
+                    Đã đặt {formatItemQty(item, r.ordered)} · Trên ảnh{" "}
                     {formatItemQty(item, r.supplied)}
                   </Text>
                   <Text style={bad ? styles.warnText : styles.okText}>

@@ -33,17 +33,15 @@ const namesOf = (i: MatchItem): string[] =>
   i.alt_name && i.alt_name !== i.name ? [i.name, i.alt_name] : [i.name];
 export const nameKey = (name: string) => tokens(vietnamesePart(name)).join(" ");
 
-// sizeTags: khối lượng/dung tích trong ngoặc của phần tên Việt; "(960 cc)" = "(960cc)", "(1,5l)" = "1.5l".
+// sizeTags: khối lượng/dung tích trong phần tên Việt, có ngoặc hay không ("Ly 960cc" như "Ly (960cc)"); "960 cc" = "960cc", "1,5l" = "1.5l".
 export const sizeTags = (name: string): string[] =>
-  [...vietnamesePart(name).matchAll(/\(([^)]*)\)/g)].flatMap((paren) =>
-    [
-      ...normalizeVi(paren[1]).matchAll(
-        /(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|cc)\b/g
-      ),
-    ].map((m) => `${m[1].replace(",", ".")}${m[2]}`)
-  );
+  [
+    ...normalizeVi(vietnamesePart(name)).matchAll(
+      /(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|cc)\b/g
+    ),
+  ].map((m) => `${m[1].replace(",", ".")}${m[2]}`);
 
-// Khóa nhớ tên và gộp dòng: như nameKey nhưng giữ khối lượng/dung tích trong ngoặc, vì "(960cc)" và "(700cc)" là hai món khác nhau.
+// Khóa nhớ tên và gộp dòng: như nameKey nhưng giữ khối lượng/dung tích, vì "960cc" và "700cc" là hai món khác nhau.
 export const aliasKey = (name: string) =>
   [nameKey(name), ...sizeTags(name)].filter(Boolean).join(" ");
 
@@ -87,6 +85,11 @@ function zhKey(name: string): string | null {
   return chars.filter((c) => HAN.test(c) || /\d/.test(c)).join("");
 }
 
+// Khóa lưu khi người dùng chọn món: thêm chữ Trung để hai dòng cùng tên Việt (大杯/小杯) nhớ riêng.
+// Tra thì thử khóa này trước rồi mới tới aliasKey (khóa chung các lần nhớ cũ).
+export const lineAliasKey = (name: string) =>
+  [aliasKey(name), zhKey(name)].filter(Boolean).join(" ");
+
 export type NameMatch = {
   itemId: string;
   via: "alias" | "exact" | "zh" | "fuzzy";
@@ -102,7 +105,8 @@ export function matchSupplierName(
   const alias = aliasKey(supplierName);
   const zh = zhKey(supplierName);
   if (!key && !zh) return null;
-  const aliased = alias ? aliases[alias] : undefined;
+  const aliased =
+    aliases[lineAliasKey(supplierName)] ?? (alias ? aliases[alias] : undefined);
   if (aliased && items.some((i) => i.id === aliased))
     return { itemId: aliased, via: "alias" };
   const exact = key

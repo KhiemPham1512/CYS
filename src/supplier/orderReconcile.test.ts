@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aliasKey,
+  lineAliasKey,
   compareOrders,
   matchSupplierName,
   mergeRawLines,
@@ -309,6 +310,12 @@ describe("aliasKey (khóa nhớ tên NCC)", () => {
     expect(aliasKey(cup("960cc"))).not.toBe(aliasKey(cup("700cc")));
   });
 
+  it("dung tích/khối lượng không trong ngoặc ('Ly X 960cc', 'Hạt 100g') cũng phân biệt khóa, và trùng với cách viết trong ngoặc", () => {
+    expect(aliasKey("Ly X 960cc - 杯")).not.toBe(aliasKey("Ly X 700cc - 杯"));
+    expect(aliasKey("Hạt Y 100g")).not.toBe(aliasKey("Hạt Y 500g"));
+    expect(aliasKey("Ly X 960cc - 杯")).toBe(aliasKey(cup("960cc")));
+  });
+
   it("viết cách chữ hoặc dấu phẩy vẫn là cùng dung tích; 1,5l khác 5l", () => {
     expect(aliasKey("Ly X (960 cc)")).toBe(aliasKey("Ly X (960cc)"));
     expect(aliasKey("Ly X (1,5l)")).toBe(aliasKey("Ly X (1.5l)"));
@@ -417,5 +424,48 @@ describe("toItemQty: đơn vị bao ngoài lạ không bị tính nhầm là đ�
     expect(
       toItemQty({ qty: 1, unit: "Kiện", pack: "12 lon/thùng" }, can)
     ).toEqual({ ok: false });
+  });
+});
+
+describe("hai loại ly cùng tên Việt, chỉ khác chữ Trung hoặc dung tích", () => {
+  const big: MatchItem = {
+    id: "big",
+    name: "Ly lớn",
+    unit: "Thùng",
+    case_size: null,
+  };
+  const small: MatchItem = {
+    id: "small",
+    name: "Ly nhỏ",
+    unit: "Thùng",
+    case_size: null,
+  };
+
+  it("khóa nhớ riêng từng dòng theo chữ Trung; dòng không có chữ Trung giữ khóa chung", () => {
+    expect(lineAliasKey("Ly X - 大杯")).not.toBe(lineAliasKey("Ly X - 小杯"));
+    expect(lineAliasKey("Hàng X 1kg")).toBe(aliasKey("Hàng X 1kg"));
+  });
+
+  it("khóa riêng thắng khóa chung cũ: nhớ dòng 大杯 không đổi dòng 小杯", () => {
+    const aliases = { "ly x": "small", [lineAliasKey("Ly X - 大杯")]: "big" };
+    expect(
+      matchSupplierName("Ly X - 大杯", [big, small], aliases)?.itemId
+    ).toBe("big");
+    expect(
+      matchSupplierName("Ly X - 小杯", [big, small], aliases)?.itemId
+    ).toBe("small");
+  });
+
+  it("gộp ảnh chồng nhau không bỏ dòng ly khác dung tích cùng số thùng", () => {
+    const line = (name: string): RawLine => ({
+      name,
+      qty: 2,
+      unit: "Thùng",
+      pack: null,
+      orderCode: "S1",
+    });
+    expect(
+      mergeRawLines([[line("Ly X 960cc - 杯")], [line("Ly X 700cc - 杯")]])
+    ).toHaveLength(2);
   });
 });
