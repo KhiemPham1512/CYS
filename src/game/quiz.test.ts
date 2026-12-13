@@ -23,7 +23,7 @@ function makeRand(seed = 123456): () => number {
 }
 
 function normalize(value: string): string {
-  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 function makeRichItems(): QuizItem[] {

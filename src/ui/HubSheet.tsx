@@ -244,7 +244,7 @@ export function HubSheet({
               accessibilityRole="button"
               accessibilityLabel={
                 item.soon
-                  ? `${item.label} (sắp có)`
+                  ? `${item.label} (sắp phát hành)`
                   : badge
                     ? `${item.label}, ${badge} việc chờ`
                     : item.label
@@ -292,7 +292,7 @@ export function HubSheet({
               </Text>
               {item.soon && (
                 <Text style={[styles.soon, { color: palette.muted }]}>
-                  Sắp có
+                  Sắp phát hành
                 </Text>
               )}
             </Pressable>

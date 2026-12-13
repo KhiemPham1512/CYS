@@ -57,6 +57,6 @@ export const HUB_SECTIONS: {
   },
   {
     title: "Học",
-    items: [{ key: "game", label: "Mini game" }],
+    items: [{ key: "game", label: "Mini game", soon: true }],
   },
 ];

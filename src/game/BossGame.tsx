@@ -809,6 +809,7 @@ const styles = themedStyles((c: Palette) => ({
     color: c.ink,
     textAlign: "center",
     lineHeight: 22,
+    alignSelf: "stretch", // như QuizPopup: tránh chữ bị cắt khi Android vẽ lệch phép đo
   },
   choiceCorrectText: {
     color: c.green,
