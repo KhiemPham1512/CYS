@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { supabase } from "../lib/supabase";
+import { refreshWebPush, unregisterWebPush } from "./webPush";
 
 const UNREGISTER_TIMEOUT_MS = 3000;
 
@@ -18,6 +19,9 @@ async function registerToken(token: unknown): Promise<void> {
 }
 
 export async function registerPush(): Promise<void> {
+  if (Platform.OS === "web") {
+    return refreshWebPush();
+  }
   if (Platform.OS !== "android") return;
   try {
     if (!handlerConfigured) {
@@ -88,23 +92,32 @@ export function watchPushToken(): () => void {
 }
 
 export async function unregisterPush(): Promise<void> {
-  if (Platform.OS !== "android") return;
+  if (Platform.OS !== "android" && Platform.OS !== "web") return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const work = (async () => {
-      try {
-        let token = rememberedToken;
-        rememberedToken = null;
-        if (!token) {
-          const { data } = await Notifications.getDevicePushTokenAsync();
-          if (typeof data === "string") token = data;
-        }
-        if (!token) return;
-        await supabase.rpc("unregister_push_device", { p_token: token });
-      } catch {
-        // Bỏ qua lỗi để không chặn quá trình đăng xuất.
-      }
-    })();
+    const work =
+      Platform.OS === "web"
+        ? (async () => {
+            try {
+              await unregisterWebPush();
+            } catch {
+              // Bỏ qua lỗi để không chặn quá trình đăng xuất.
+            }
+          })()
+        : (async () => {
+            try {
+              let token = rememberedToken;
+              rememberedToken = null;
+              if (!token) {
+                const { data } = await Notifications.getDevicePushTokenAsync();
+                if (typeof data === "string") token = data;
+              }
+              if (!token) return;
+              await supabase.rpc("unregister_push_device", { p_token: token });
+            } catch {
+              // Bỏ qua lỗi để không chặn quá trình đăng xuất.
+            }
+          })();
     // Giới hạn thời gian chờ để đăng xuất không bị treo khi mất mạng.
     const timeout = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, UNREGISTER_TIMEOUT_MS);

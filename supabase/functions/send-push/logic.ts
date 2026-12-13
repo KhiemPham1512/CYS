@@ -12,6 +12,11 @@ import type { ShelfLifeUnit } from "../_shared/lib/database.types.ts";
 
 export type Kind = "shift" | "expiry" | "update";
 export type PushText = { title: string; body: string };
+export type Device = {
+  token: string;
+  p256dh: string | null;
+  auth: string | null;
+};
 export type PushRequest =
   | { kind: "shift"; messageId: string }
   | { kind: "expiry" }
@@ -215,4 +220,78 @@ export function updateText(versionName: string, notes: string): PushText {
     title: `Có bản mới ${versionName}`,
     body: clip(notes, 120) || "Mở app để tải bản mới.",
   };
+}
+
+const WEB_PUSH_HOSTS = new Set([
+  "fcm.googleapis.com",
+  "web.push.apple.com",
+  "updates.push.services.mozilla.com",
+]);
+const WNS_HOST_RE = /^[a-z0-9-]+\.notify\.windows\.com$/;
+
+export function isWebPushEndpoint(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      u.username === "" &&
+      u.password === "" &&
+      u.port === "" &&
+      (WEB_PUSH_HOSTS.has(u.hostname) || WNS_HOST_RE.test(u.hostname))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function webPushPayload(kind: Kind, text: PushText): string {
+  return JSON.stringify({ kind, title: text.title, body: text.body });
+}
+
+// Tin Hạn dùng dùng chung topic để tin mới thay tin cũ nếu chưa tới máy.
+export function webPushOptions(kind: Kind): {
+  ttl: number;
+  urgency: "high" | "normal";
+  topic?: string;
+} {
+  if (kind === "shift") return { ttl: 86400, urgency: "high" };
+  if (kind === "expiry")
+    return { ttl: 43200, urgency: "normal", topic: "expiry" };
+  return { ttl: 86400, urgency: "normal" };
+}
+
+export function isGoneStatus(status: number): boolean {
+  return status === 404 || status === 410;
+}
+
+const isNonEmptyString = (v: unknown): v is string =>
+  typeof v === "string" && v.length > 0;
+
+function isEcP256Jwk(v: unknown, needPrivate: boolean): v is JsonWebKey {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const k = v as Record<string, unknown>;
+  return (
+    k.kty === "EC" &&
+    k.crv === "P-256" &&
+    isNonEmptyString(k.x) &&
+    isNonEmptyString(k.y) &&
+    (!needPrivate || isNonEmptyString(k.d))
+  );
+}
+
+export function parseVapidKeys(
+  raw: string | undefined
+): { publicKey: JsonWebKey; privateKey: JsonWebKey } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+      return null;
+    const { publicKey, privateKey } = parsed as Record<string, unknown>;
+    if (!isEcP256Jwk(publicKey, false) || !isEcP256Jwk(privateKey, true))
+      return null;
+    return { publicKey, privateKey };
+  } catch {
+    return null;
+  }
 }

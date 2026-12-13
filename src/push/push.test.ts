@@ -14,9 +14,15 @@ const mockNotifications = vi.hoisted(() => ({
 
 const mockRpc = vi.hoisted(() => vi.fn());
 
+const mockWebPush = vi.hoisted(() => ({
+  refreshWebPush: vi.fn(async () => {}),
+  unregisterWebPush: vi.fn(async () => {}),
+}));
+
 vi.mock("react-native", () => ({ Platform: mockPlatform }));
 vi.mock("expo-notifications", () => mockNotifications);
 vi.mock("../lib/supabase", () => ({ supabase: { rpc: mockRpc } }));
+vi.mock("./webPush", () => mockWebPush);
 
 // Nạp lại module cho mỗi test để cô lập trạng thái cục bộ (handler đã gắn, token đã nhớ).
 async function loadPush() {
@@ -261,5 +267,64 @@ describe("push (Android FCM)", () => {
 
     cleanup();
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("push (Web)", () => {
+  beforeEach(() => {
+    mockPlatform.OS = "web";
+    vi.clearAllMocks();
+    mockWebPush.refreshWebPush.mockResolvedValue(undefined);
+    mockWebPush.unregisterWebPush.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("registerPush trên web gọi refreshWebPush và không gọi expo-notifications", async () => {
+    const { registerPush } = await loadPush();
+
+    await registerPush();
+
+    expect(mockWebPush.refreshWebPush).toHaveBeenCalledTimes(1);
+    expect(mockNotifications.setNotificationHandler).not.toHaveBeenCalled();
+    expect(
+      mockNotifications.setNotificationChannelAsync
+    ).not.toHaveBeenCalled();
+    expect(mockNotifications.getPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockNotifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockNotifications.getDevicePushTokenAsync).not.toHaveBeenCalled();
+    expect(mockNotifications.addPushTokenListener).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("unregisterPush trên web gọi unregisterWebPush", async () => {
+    const { unregisterPush } = await loadPush();
+
+    await unregisterPush();
+
+    expect(mockWebPush.unregisterWebPush).toHaveBeenCalledTimes(1);
+    expect(mockNotifications.getDevicePushTokenAsync).not.toHaveBeenCalled();
+  });
+
+  it("unregisterPush trên web vẫn thoát trong vòng 3 giây khi unregisterWebPush treo", async () => {
+    const { unregisterPush } = await loadPush();
+
+    vi.useFakeTimers();
+    mockWebPush.unregisterWebPush.mockImplementation(
+      () => new Promise(() => {})
+    );
+
+    let settled = false;
+    const pending = unregisterPush().then(() => {
+      settled = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await pending;
+
+    expect(settled).toBe(true);
+    expect(mockWebPush.unregisterWebPush).toHaveBeenCalledTimes(1);
   });
 });

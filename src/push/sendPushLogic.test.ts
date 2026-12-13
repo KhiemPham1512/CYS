@@ -4,11 +4,16 @@ import {
   expiryText,
   fcmMessage,
   isDeadToken,
+  isGoneStatus,
+  isWebPushEndpoint,
   parseRequest,
   parseServiceAccount,
+  parseVapidKeys,
   shiftText,
   signGoogleJwt,
   updateText,
+  webPushOptions,
+  webPushPayload,
 } from "../../supabase/functions/send-push/logic.ts";
 import type { Movement } from "../stock/ledger";
 
@@ -252,5 +257,172 @@ describe("expiryDigest", () => {
       expired: 0,
       soon: 0,
     });
+  });
+});
+
+describe("isWebPushEndpoint", () => {
+  it.each([
+    "https://fcm.googleapis.com/fcm/send/du-lieu-mau",
+    "https://web.push.apple.com/QBaBcDefMau",
+    "https://updates.push.services.mozilla.com/wpush/v2/mau",
+    "https://wns2-sg2p.notify.windows.com/w/?token=mau",
+  ])("chấp nhận endpoint hợp lệ %s", (url) => {
+    expect(isWebPushEndpoint(url)).toBe(true);
+  });
+
+  it.each([
+    "http://web.push.apple.com/x",
+    "https://web.push.apple.com.evil.example/x",
+    "https://web.push.apple.com@evil.example/x",
+    "https://u:p@web.push.apple.com/x",
+    "https://u@web.push.apple.com/x",
+    "https://:p@web.push.apple.com/x",
+    "https://web.push.apple.com:8443/x",
+    "https://a.b.notify.windows.com/x",
+    "https://notify.windows.com/x",
+    "rác",
+    "",
+  ])("từ chối endpoint xấu %s", (url) => {
+    expect(isWebPushEndpoint(url)).toBe(false);
+  });
+});
+
+describe("webPushPayload", () => {
+  it("đóng gói JSON gồm kind, title, body", () => {
+    const raw = webPushPayload("shift", {
+      title: "Bàn giao ca · An",
+      body: "Hết sữa tươi",
+    });
+    expect(JSON.parse(raw)).toEqual({
+      kind: "shift",
+      title: "Bàn giao ca · An",
+      body: "Hết sữa tươi",
+    });
+    expect(
+      JSON.parse(
+        webPushPayload("expiry", {
+          title: "Hạn dùng",
+          body: "2 món đã hết hạn",
+        })
+      )
+    ).toEqual({
+      kind: "expiry",
+      title: "Hạn dùng",
+      body: "2 món đã hết hạn",
+    });
+  });
+});
+
+describe("webPushOptions", () => {
+  it("trả ttl, urgency và topic theo loại", () => {
+    expect(webPushOptions("shift")).toEqual({ ttl: 86400, urgency: "high" });
+    expect(webPushOptions("expiry")).toEqual({
+      ttl: 43200,
+      urgency: "normal",
+      topic: "expiry",
+    });
+    expect(webPushOptions("update")).toEqual({
+      ttl: 86400,
+      urgency: "normal",
+    });
+  });
+});
+
+describe("isGoneStatus", () => {
+  it("chỉ true với 404 và 410", () => {
+    expect(isGoneStatus(404)).toBe(true);
+    expect(isGoneStatus(410)).toBe(true);
+    expect(isGoneStatus(200)).toBe(false);
+    expect(isGoneStatus(400)).toBe(false);
+    expect(isGoneStatus(401)).toBe(false);
+    expect(isGoneStatus(429)).toBe(false);
+    expect(isGoneStatus(500)).toBe(false);
+  });
+});
+
+describe("parseVapidKeys", () => {
+  const validPublicKey = {
+    kty: "EC",
+    crv: "P-256",
+    x: "x-khoa-cong-khai-mau",
+    y: "y-khoa-cong-khai-mau",
+  };
+  const validPrivateKey = {
+    ...validPublicKey,
+    d: "d-khoa-bi-mat-mau",
+  };
+
+  it("đọc cặp JWK EC P-256 hợp lệ", () => {
+    const raw = JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: validPrivateKey,
+    });
+    expect(parseVapidKeys(raw)).toEqual({
+      publicKey: validPublicKey,
+      privateKey: validPrivateKey,
+    });
+  });
+
+  it.each([
+    undefined,
+    "",
+    "{hong",
+    "[]",
+    "null",
+    JSON.stringify({}),
+    JSON.stringify({ publicKey: validPublicKey }),
+    JSON.stringify({ privateKey: validPrivateKey }),
+    JSON.stringify({ publicKey: null, privateKey: validPrivateKey }),
+    JSON.stringify({ publicKey: validPublicKey, privateKey: null }),
+    JSON.stringify({
+      publicKey: { ...validPublicKey, kty: "RSA" },
+      privateKey: validPrivateKey,
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: { ...validPrivateKey, kty: "RSA" },
+    }),
+    JSON.stringify({
+      publicKey: { ...validPublicKey, crv: "P-384" },
+      privateKey: validPrivateKey,
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: { ...validPrivateKey, crv: "P-384" },
+    }),
+    JSON.stringify({
+      publicKey: { ...validPublicKey, x: "" },
+      privateKey: validPrivateKey,
+    }),
+    JSON.stringify({
+      publicKey: { ...validPublicKey, y: "" },
+      privateKey: validPrivateKey,
+    }),
+    JSON.stringify({
+      publicKey: { kty: "EC", crv: "P-256", x: 123, y: "y" },
+      privateKey: validPrivateKey,
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: { ...validPrivateKey, x: "" },
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: { ...validPrivateKey, y: "" },
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: validPublicKey,
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: { ...validPrivateKey, d: "" },
+    }),
+    JSON.stringify({
+      publicKey: validPublicKey,
+      privateKey: { ...validPrivateKey, d: 123 },
+    }),
+  ])("từ chối %s", (raw) => {
+    expect(parseVapidKeys(raw)).toBeNull();
   });
 });

@@ -1,19 +1,30 @@
-// Edge Function: gửi thông báo đẩy Android qua FCM HTTP v1 (migration 20261214100000).
+// Edge Function: gửi thông báo đẩy qua FCM HTTP v1 (Android) và Web Push (trình duyệt).
 // Gọi từ DB (trigger tin Bàn giao ca, pg_cron Hạn dùng 7h sáng) kèm khóa Vault push_secret, hoặc từ
 // scripts/publish-apk.mjs bằng JWT Quản trị cấp cao (bản mới). Deploy verify_jwt = false vì tự kiểm quyền.
-// Khóa service account Firebase chỉ ở secret FCM_SERVICE_ACCOUNT.
+// Secret FCM_SERVICE_ACCOUNT là service account Firebase; WEB_PUSH_VAPID_KEYS là JSON cặp JWK { publicKey, privateKey }.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  ApplicationServer,
+  importVapidKeys,
+  PushMessageError,
+} from "jsr:@negrel/webpush@0.5.0";
 import { localDate, type Movement } from "../_shared/stock/ledger.ts";
 import {
   expiryDigest,
   expiryText,
   fcmMessage,
   isDeadToken,
+  isGoneStatus,
+  isWebPushEndpoint,
   parseRequest,
   parseServiceAccount,
+  parseVapidKeys,
   shiftText,
   signGoogleJwt,
   updateText,
+  webPushOptions,
+  webPushPayload,
+  type Device,
   type DigestItem,
   type Kind,
   type PushText,
@@ -47,28 +58,33 @@ function must<T>(res: {
   return res.data as T;
 }
 
-async function tokensOf(userIds: string[]): Promise<string[]> {
+async function devicesOf(userIds: string[]): Promise<Device[]> {
   if (userIds.length === 0) return [];
-  const rows = must(
-    await admin.from("push_devices").select("token").in("user_id", userIds)
-  ) as { token: string }[];
-  return rows.map((r) => r.token);
+  return must(
+    await admin
+      .from("push_devices")
+      .select("token, p256dh, auth")
+      .in("user_id", userIds)
+  ) as Device[];
 }
 
-type Batch = { kind: Kind; text: PushText; tokens: string[] };
+type Batch = { kind: Kind; text: PushText; devices: Device[] };
 
-// Bản mới: mọi máy, trừ tài khoản đang bị khóa (Quản trị cấp cao không thuộc quán nào vẫn nhận).
-async function updateTokens(): Promise<string[]> {
+// Bản mới: mọi máy Android (web tự cập nhật), trừ tài khoản đang bị khóa (Quản trị cấp cao không thuộc quán nào vẫn nhận).
+async function updateDevices(): Promise<Device[]> {
   const [devices, locked] = await Promise.all([
-    admin.from("push_devices").select("token, user_id"),
+    admin
+      .from("push_devices")
+      .select("token, p256dh, auth, user_id")
+      .is("p256dh", null),
     admin.from("members").select("user_id").eq("is_locked", true),
   ]);
   const lockedIds = new Set(
     (must(locked) as { user_id: string }[]).map((m) => m.user_id)
   );
-  return (must(devices) as { token: string; user_id: string }[])
+  return (must(devices) as (Device & { user_id: string })[])
     .filter((d) => !lockedIds.has(d.user_id))
-    .map((d) => d.token);
+    .map(({ token, p256dh, auth }) => ({ token, p256dh, auth }));
 }
 
 async function shiftBatch(messageId: string): Promise<Batch[]> {
@@ -110,7 +126,7 @@ async function shiftBatch(messageId: string): Promise<Batch[]> {
         msg.body,
         msg.image_path !== null
       ),
-      tokens: await tokensOf(members.map((m) => m.user_id)),
+      devices: await devicesOf(members.map((m) => m.user_id)),
     },
   ];
 }
@@ -150,8 +166,8 @@ async function expiryBatches(): Promise<Batch[]> {
   const today = localDate(new Date().toISOString());
   const batches: Batch[] = [];
   for (const [branchId, userIds] of byBranch) {
-    const tokens = await tokensOf(userIds);
-    if (tokens.length === 0) continue;
+    const devices = await devicesOf(userIds);
+    if (devices.length === 0) continue;
     const [items, inUse, movements] = await Promise.all([
       admin.from("items").select(ITEM_COLUMNS).eq("branch_id", branchId),
       admin
@@ -169,7 +185,7 @@ async function expiryBatches(): Promise<Batch[]> {
         today
       )
     );
-    if (text) batches.push({ kind: "expiry", text, tokens });
+    if (text) batches.push({ kind: "expiry", text, devices });
   }
   return batches;
 }
@@ -224,8 +240,9 @@ Deno.serve(async (req) => {
     }
 
     const sa = parseServiceAccount(Deno.env.get("FCM_SERVICE_ACCOUNT"));
-    if (!sa) {
-      console.error("FCM_SERVICE_ACCOUNT missing or invalid");
+    const vapid = parseVapidKeys(Deno.env.get("WEB_PUSH_VAPID_KEYS"));
+    if (!sa && !vapid) {
+      console.error("push not configured");
       return fail(503, "Chưa cấu hình thông báo.");
     }
 
@@ -238,47 +255,105 @@ Deno.serve(async (req) => {
               {
                 kind: "update",
                 text: updateText(body.versionName, body.notes),
-                tokens: await updateTokens(),
+                devices: await updateDevices(),
               },
             ];
 
     const jobs = batches.flatMap((b) =>
-      b.tokens.map((token) => ({ ...b, token }))
+      b.devices.map((device) => ({ kind: b.kind, text: b.text, device }))
     );
     if (jobs.length === 0) return json(200, { sent: 0, failed: 0, removed: 0 });
 
-    const bearer = await accessToken(sa);
-    const endpoint = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+    const fcmJobs = jobs.filter((j) => j.device.p256dh === null);
+    const webJobs = jobs.filter(
+      (j) =>
+        j.device.p256dh !== null &&
+        j.device.auth !== null &&
+        isWebPushEndpoint(j.device.token)
+    );
+
     let sent = 0;
     let failed = 0;
     const dead: string[] = [];
-    for (let i = 0; i < jobs.length; i += 10) {
-      await Promise.all(
-        jobs.slice(i, i + 10).map(async (j) => {
-          try {
-            const res = await fetch(endpoint, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${bearer}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify(fcmMessage(j.token, j.kind, j.text)),
-            });
-            if (res.ok) {
-              sent++;
-              await res.body?.cancel();
-              return;
-            }
-            failed++;
-            if (isDeadToken(res.status, await res.json().catch(() => null)))
-              dead.push(j.token);
-            else console.error(`FCM ${res.status}`);
-          } catch {
-            failed++;
-          }
-        })
-      );
+
+    if (fcmJobs.length > 0) {
+      if (!sa) {
+        console.error("FCM_SERVICE_ACCOUNT missing");
+        failed += fcmJobs.length;
+      } else {
+        const bearer = await accessToken(sa);
+        const endpoint = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+        for (let i = 0; i < fcmJobs.length; i += 10) {
+          await Promise.all(
+            fcmJobs.slice(i, i + 10).map(async (j) => {
+              try {
+                const res = await fetch(endpoint, {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${bearer}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify(
+                    fcmMessage(j.device.token, j.kind, j.text)
+                  ),
+                });
+                if (res.ok) {
+                  sent++;
+                  await res.body?.cancel();
+                  return;
+                }
+                failed++;
+                if (isDeadToken(res.status, await res.json().catch(() => null)))
+                  dead.push(j.device.token);
+                else console.error(`FCM ${res.status}`);
+              } catch {
+                failed++;
+              }
+            })
+          );
+        }
+      }
     }
+
+    if (webJobs.length > 0) {
+      if (!vapid) {
+        console.error("WEB_PUSH_VAPID_KEYS missing");
+        failed += webJobs.length;
+      } else {
+        const server = await ApplicationServer.new({
+          contactInformation: url, // VAPID chỉ cần một URL https liên hệ được
+          vapidKeys: await importVapidKeys(vapid),
+        });
+        for (let i = 0; i < webJobs.length; i += 10) {
+          await Promise.all(
+            webJobs.slice(i, i + 10).map(async (j) => {
+              try {
+                const sub = server.subscribe({
+                  endpoint: j.device.token,
+                  keys: { p256dh: j.device.p256dh!, auth: j.device.auth! },
+                });
+                await sub.pushTextMessage(
+                  webPushPayload(j.kind, j.text),
+                  webPushOptions(j.kind)
+                );
+                sent++;
+              } catch (e) {
+                failed++;
+                if (
+                  e instanceof PushMessageError &&
+                  isGoneStatus(e.response.status)
+                )
+                  dead.push(j.device.token);
+                else if (e instanceof PushMessageError)
+                  console.error(`WebPush ${e.response.status}`);
+                else console.error("WebPush error");
+              }
+            })
+          );
+        }
+      }
+    }
+
     if (dead.length > 0)
       must(await admin.from("push_devices").delete().in("token", dead));
     return json(200, { sent, failed, removed: dead.length });
