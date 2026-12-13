@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { unregisterPush } from "../push/push";
 import { clearMovementCaches } from "../stock/api";
 import { supabase } from "./supabase";
 
@@ -48,7 +49,12 @@ export async function saveForUser(
 }
 
 export async function signOutAndClear(scope?: "local"): Promise<void> {
-  await Promise.all([clearLocalData(), clearMovementCaches()]);
+  // Hủy token push trước khi signOut vì RPC cần phiên đăng nhập hiện tại.
+  await Promise.all([
+    clearLocalData(),
+    clearMovementCaches(),
+    unregisterPush(),
+  ]);
   await supabase.auth.signOut(scope ? { scope } : undefined);
   await clearLocalData(); // bản lưu ghi trong lúc đang đăng xuất
 }

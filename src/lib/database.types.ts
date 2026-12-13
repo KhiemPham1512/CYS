@@ -374,6 +374,14 @@ export type Database = {
         Args: { p_line: string };
         Returns: undefined;
       };
+      register_push_device: {
+        Args: { p_token: string };
+        Returns: undefined;
+      };
+      unregister_push_device: {
+        Args: { p_token: string };
+        Returns: undefined;
+      };
       audit_feed: {
         Args: {
           p_branch: string;

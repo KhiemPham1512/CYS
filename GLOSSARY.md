@@ -117,6 +117,10 @@ _Tránh_: xóa Ghi dùng, hoàn tác
 Dòng thời gian chung của một Chi nhánh để ca sau biết ca trước đã làm gì: các Ghi dùng (đã Hủy thì không hiện), các đơn vị Đang dùng tự Hết vì khui đơn vị mới (người làm là "Hệ thống") và các Tin nhắn bàn giao, xếp theo giờ, chia theo ngày. Mặc định xem 3 ngày gần nhất, xem thêm từng 3 ngày. Mỗi Người dùng có số việc chưa đọc: việc của người khác hoặc Hệ thống từ lần cuối mình mở xem. Mỗi Chi nhánh một Bàn giao ca riêng: Nhân viên và Quản trị quán chỉ thấy của quán mình, Quản trị cấp cao xem được mọi quán. Mở từ nút trên đầu màn Ghi dùng.
 _Tránh_: nhật ký ca, chat nhóm
 
+**Thông báo đẩy**:
+Thông báo hiện trên thanh thông báo điện thoại Android kể cả khi đã tắt app, gửi cho mọi người đang hoạt động (không bị khóa) của Chi nhánh: **Tin nhắn bàn giao mới** (trừ người gửi; tin đến máy chủ trễ quá 10 phút thì bỏ), **Hạn dùng** lúc 7h sáng (số món Hết hạn và Gần hết, giống màn Hạn dùng; không có thì không báo), **Có bản mới** khi đăng APK (mọi máy, trừ tài khoản bị khóa). Mỗi loại là một kênh riêng, tắt từng loại trong Cài đặt thông báo của Android. Web không có. Đăng xuất thì máy thôi nhận.
+_Tránh_: push, noti
+
 **Tin nhắn bàn giao**:
 Lời nhắn một Người dùng gửi vào Bàn giao ca của Chi nhánh mình: chữ (tối đa 1000 ký tự) hoặc một ảnh chọn từ máy (ảnh chụp, hoặc ảnh động GIF làm "sticker"; tối đa 3 MB). Ảnh giữ 30 ngày rồi tự xóa, tin vẫn còn và ghi ảnh đã xóa. Gửi rồi không ai sửa được; chỉ Quản trị quán xóa được (dọn tin nhầm/rác, xóa cả ảnh).
 _Tránh_: ghi chú ca, bình luận
