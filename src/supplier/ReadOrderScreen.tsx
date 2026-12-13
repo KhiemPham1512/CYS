@@ -26,7 +26,7 @@ import { DayTabs, activeDayOf } from "../ui/DayTabs";
 import { loadReceivingData } from "../orders/receivingApi";
 import { sheetStrings } from "../orders/exportSheet";
 import {
-  aliasKey,
+  lineAliasKey,
   suggestItems,
   type CompareStatus,
   type RawLine,
@@ -138,8 +138,8 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     void fetchData();
   }, [fetchData]);
 
-  // Ảnh NCC là đơn của một ngày: chỉ so với hàng chưa nhận của MỘT Ngày của đơn (mặc định mới nhất), không cộng đơn ngày khác.
-  // Đơn NCC gửi chung nhiều Nhóm: trong ngày đó so với mọi Nhóm, khớp tên trong toàn bộ món.
+  // Ảnh đơn đã đặt là đơn của một ngày: chỉ so với hàng chưa nhận của MỘT Ngày của đơn (mặc định mới nhất), không cộng đơn ngày khác.
+  // Một đơn đặt gồm nhiều Nhóm: trong ngày đó so với mọi Nhóm, khớp tên trong toàn bộ món.
   const blocks = useMemo(
     () => pendingBlocks(orders, lines, receivedLineIds, countTimes),
     [orders, lines, receivedLineIds, countTimes]
@@ -279,7 +279,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
   async function remember(line: RawLine, itemId: string) {
     setAsking(null);
     // Cập nhật màn hình ngay (mạng chậm thì bảng so sánh không đứng yên làm người dùng bấm lại), lỗi thì trả về như cũ.
-    const key = aliasKey(line.name);
+    const key = lineAliasKey(line.name);
     const before = aliases[key];
     setAliases((a) => ({ ...a, [key]: itemId }));
     if (readOnly) return; // quán theo: chỉ áp cho lần đọc này, không lưu (chỉ quán gốc dạy tên mới)

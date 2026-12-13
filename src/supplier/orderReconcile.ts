@@ -85,6 +85,11 @@ function zhKey(name: string): string | null {
   return chars.filter((c) => HAN.test(c) || /\d/.test(c)).join("");
 }
 
+// Khóa lưu khi người dùng chọn món: thêm chữ Trung để hai dòng cùng tên Việt (大杯/小杯) nhớ riêng.
+// Tra thì thử khóa này trước rồi mới tới aliasKey (khóa chung các lần nhớ cũ).
+export const lineAliasKey = (name: string) =>
+  [aliasKey(name), zhKey(name)].filter(Boolean).join(" ");
+
 export type NameMatch = {
   itemId: string;
   via: "alias" | "exact" | "zh" | "fuzzy";
@@ -100,7 +105,8 @@ export function matchSupplierName(
   const alias = aliasKey(supplierName);
   const zh = zhKey(supplierName);
   if (!key && !zh) return null;
-  const aliased = alias ? aliases[alias] : undefined;
+  const aliased =
+    aliases[lineAliasKey(supplierName)] ?? (alias ? aliases[alias] : undefined);
   if (aliased && items.some((i) => i.id === aliased))
     return { itemId: aliased, via: "alias" };
   const exact = key

@@ -37,7 +37,7 @@ Khoảng thời gian một Nguyên vật liệu dùng được kể từ Ngày s
 _Tránh_: HSD, shelf life
 
 **Bảo quản**:
-Thông tin tra cứu của một Nguyên vật liệu theo tài liệu pha chế của quán: lượng dùng, ghi chú, và thời gian dùng được khi Đã khui / Chưa khui ở Nhiệt độ thường (22°C) / Tủ mát (0–6°C) / Tủ đông (−18°C), ghi bằng chữ đúng như tài liệu (vd. "06 ngày kể từ ngày sản xuất"). Chỉ để xem: không tự tính hạn; hạn trong app vẫn theo Thời hạn sử dụng và hạn sau khui của món (hạn sau khui đặt theo nơi quán thật sự cất món). Mọi người xem ở Danh mục (chạm vào món); chỉ Quản trị quán sửa, trong form món ở Trang Quản trị (Danh mục trong App tồn kho chỉ để xem, kể cả với Quản trị).
+Thông tin tra cứu của một Nguyên vật liệu theo tài liệu pha chế của quán: lượng dùng, ghi chú, và thời gian dùng được khi Đã khui / Chưa khui ở Nhiệt độ thường (22°C) / Tủ mát (0–6°C) / Tủ đông (−18°C), ghi bằng chữ đúng như tài liệu (vd. "06 ngày kể từ ngày sản xuất"). Chỉ để xem: không tự tính hạn; hạn trong app vẫn theo Thời hạn sử dụng và hạn sau khui của món (hạn sau khui đặt theo nơi quán thật sự cất món). Mọi người xem ở Danh mục (chạm vào món); chỉ Quản trị quán sửa, trong form món ở Trang Quản trị; Danh mục trong App tồn kho chỉ để xem.
 _Tránh_: cách cất, HSD
 
 **Mini game**:
@@ -98,7 +98,7 @@ Số ảnh đơn nhà cung cấp mỗi Người dùng được gửi đọc tron
 _Tránh_: quota, rate limit
 
 **Tên nhà cung cấp**:
-Cách nhà cung cấp gọi một Nguyên vật liệu trên đơn của họ (kèm tên Trung, mô tả quy cách như "12 lon/thùng"); tên lạ chưa khớp thì hỏi một lần rồi nhớ cho các lần sau. Chỉ Chi nhánh gốc nhớ tên mới (các Chi nhánh khác nhận theo); ở Chi nhánh khác tên lạ phải chọn món mỗi lần.
+Cách nhà cung cấp gọi một Nguyên vật liệu trên đơn của họ (kèm tên Trung, mô tả quy cách như "12 lon/thùng"); tên lạ chưa khớp thì hỏi một lần rồi nhớ cho các lần sau, nhớ riêng theo dung tích/khối lượng và chữ Trung (Ly 700cc khác Ly 960cc, 大杯 khác 小杯). Chỉ Chi nhánh gốc nhớ tên mới (các Chi nhánh khác nhận theo); ở Chi nhánh khác tên lạ phải chọn món mỗi lần.
 _Tránh_: tên ngoài, alias
 
 **Nhận bù**:
