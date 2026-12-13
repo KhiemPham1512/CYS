@@ -14,9 +14,24 @@ export type Database = {
   public: {
     Tables: {
       branch_settings: {
-        Row: { branch_id: string; branch_name: string; sheet: Json };
-        Insert: { branch_id: string; branch_name: string; sheet?: Json };
-        Update: { branch_id?: string; branch_name?: string; sheet?: Json };
+        Row: {
+          branch_id: string;
+          branch_name: string;
+          sheet: Json;
+          shifts: string[];
+        };
+        Insert: {
+          branch_id: string;
+          branch_name: string;
+          sheet?: Json;
+          shifts?: string[];
+        };
+        Update: {
+          branch_id?: string;
+          branch_name?: string;
+          sheet?: Json;
+          shifts?: string[];
+        };
         Relationships: [
           {
             foreignKeyName: "branch_settings_branch_id_fkey";
@@ -432,6 +447,7 @@ export type Database = {
           p_title: string;
           p_order_zh: string;
           p_stock_zh: string;
+          p_shifts?: string[];
         };
         Returns: undefined;
       };

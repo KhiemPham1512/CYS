@@ -169,6 +169,29 @@ describe("describeChange", () => {
     ).toEqual(["Sửa Ngày sản xuất 18/10 → 28/10: 3"]);
   });
 
+  it("đổi giờ ca của Chi nhánh: liệt kê 3 ca cũ → mới", () => {
+    const shifts = (end3: string) => [
+      "08:00:00",
+      "12:00:00",
+      "12:00:00",
+      "17:00:00",
+      "17:00:00",
+      end3,
+    ];
+    expect(
+      describeChange(
+        entry({
+          table_name: "branch_settings",
+          action: "update",
+          old_data: { branch_name: "A", shifts: shifts("23:00:00") },
+          new_data: { branch_name: "A", shifts: shifts("23:30:00") },
+        })
+      )
+    ).toEqual([
+      "Giờ ca: 08:00–12:00, 12:00–17:00, 17:00–23:00 → 08:00–12:00, 12:00–17:00, 17:00–23:30",
+    ]);
+  });
+
   it("đổi dữ liệu in trên tờ: một dòng 'đã đổi' (không phơi nội dung), kể cả khi chỉ đổi cột này", () => {
     expect(
       describeChange(

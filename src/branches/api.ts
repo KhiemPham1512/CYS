@@ -58,23 +58,25 @@ export type BranchSheet = {
   stock_zh?: string;
 };
 
-export async function loadBranchSheet(branchId: string) {
+export async function loadBranchSettings(branchId: string) {
   const { data, error } = await supabase
     .from("branch_settings")
-    .select("sheet")
+    .select("sheet, shifts")
     .eq("branch_id", branchId)
     .maybeSingle();
   return {
     sheet: (data?.sheet ?? {}) as BranchSheet,
-    error: error ? "Không tải được chữ trên tờ." : null,
+    shifts: data?.shifts ?? [],
+    error: error ? "Không tải được Cài đặt Chi nhánh." : null,
   };
 }
 
-// Chữ để trống: tờ dùng mặc định (tên quán viết hoa, không chữ Trung).
+// Chữ để trống: tờ dùng mặc định (tên quán viết hoa, không chữ Trung). shifts: 6 mốc "HH:MM" (src/branches/shifts.ts).
 export async function updateBranch(
   branchId: string,
   name: string,
-  sheet: Required<BranchSheet>
+  sheet: Required<BranchSheet>,
+  shifts: string[]
 ) {
   const { error } = await supabase.rpc("update_branch", {
     p_branch: branchId,
@@ -82,6 +84,7 @@ export async function updateBranch(
     p_title: sheet.title,
     p_order_zh: sheet.order_zh,
     p_stock_zh: sheet.stock_zh,
+    p_shifts: shifts,
   });
   return { error: rpcError(error) };
 }

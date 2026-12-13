@@ -1,5 +1,6 @@
 import { VN_OFFSET_MS } from "../stock/ledger";
 import { formatDayMonth } from "../stock/expiry";
+import { shiftText } from "../branches/shifts";
 export type AuditEntry = {
   table_name: string; // items | item_groups | branch_settings | members | stock_movements
   action: string; // insert | update | delete, hoặc loại biến động kho (use, count, ...)
@@ -150,6 +151,14 @@ export function describeChange(e: AuditEntry): string[] {
     const f = (d: Record<string, unknown>) =>
       BOOLEAN_FIELDS.has(key) ? yesNoFor(key, d[key]) : show(d[key]);
     lines.push(`${label}: ${f(oldD)} → ${f(newD)}`);
+  }
+  if (e.table_name === "branch_settings" && "shifts" in newD) {
+    const text = (v: unknown) => {
+      const t = Array.isArray(v) ? v.map((x) => shiftText(String(x))) : [];
+      return [0, 2, 4].map((i) => `${t[i]}–${t[i + 1]}`).join(", ");
+    };
+    if (text(oldD.shifts) !== text(newD.shifts))
+      lines.push(`Giờ ca: ${text(oldD.shifts)} → ${text(newD.shifts)}`);
   }
   // Dữ liệu in trên tờ (Xuất ảnh): chỉ báo đã đổi, không liệt kê nội dung.
   if (
