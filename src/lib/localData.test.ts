@@ -21,6 +21,11 @@ vi.mock("./supabase", () => ({
 
 vi.mock("../stock/api", () => ({ clearMovementCaches: vi.fn() }));
 
+const mockUnregisterPush = vi.hoisted(() =>
+  vi.fn(async (): Promise<void> => {})
+);
+vi.mock("../push/push", () => ({ unregisterPush: mockUnregisterPush }));
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { clearMovementCaches } from "../stock/api";
 import { supabase } from "./supabase";
@@ -108,6 +113,44 @@ describe("signOutAndClear", () => {
     });
     await signOutAndClear();
     expect(AsyncStorage.getAllKeys).toHaveBeenCalledTimes(2);
+  });
+
+  it("hủy đăng ký push trước khi đăng xuất (còn phiên cho RPC)", async () => {
+    mockUnregisterPush.mockClear();
+    const order: string[] = [];
+    let resolveUnregister!: () => void;
+    mockUnregisterPush.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          order.push("unregisterPush:start");
+          resolveUnregister = () => {
+            order.push("unregisterPush:end");
+            resolve();
+          };
+        })
+    );
+    vi.mocked(supabase.auth.signOut).mockImplementationOnce(async () => {
+      order.push("signOut");
+      return { error: null };
+    });
+
+    const pending = signOutAndClear();
+    await vi.waitFor(
+      () => {
+        expect(mockUnregisterPush).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 100 }
+    );
+    expect(order).toEqual(["unregisterPush:start"]);
+
+    resolveUnregister();
+    await pending;
+
+    expect(order).toEqual([
+      "unregisterPush:start",
+      "unregisterPush:end",
+      "signOut",
+    ]);
   });
 });
 

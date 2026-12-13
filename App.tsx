@@ -54,6 +54,7 @@ import { MenuScreen } from "./src/ui/MenuScreen";
 import { fontFamily, useReduceMotion } from "./src/ui/motion";
 import { Splash, SPLASH_BG } from "./src/ui/Splash";
 import { UpdateBanner } from "./src/update/UpdateBanner";
+import { registerPush, watchPushToken } from "./src/push/push";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TabBar } from "./src/ui/TabBar";
 import { AdminWebGate } from "./src/admin/AdminWebGate";
@@ -127,6 +128,14 @@ function Root() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Đăng ký nhận thông báo đẩy cho người đang đăng nhập (đổi người trên cùng máy thì token chuyển sang người mới).
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    void registerPush();
+    return watchPushToken();
+  }, [userId]);
 
   const styles = useMemo(() => makeStyles(palette), [palette]);
   // Font lỗi thì dùng font hệ thống, không treo màn trắng.

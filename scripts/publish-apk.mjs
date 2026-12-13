@@ -61,4 +61,14 @@ await up(
 console.log(
   `OK: ${versionName} (versionCode ${versionCode}), ${(apk.length / 1048576).toFixed(1)} MB`
 );
+// Báo bản mới lên điện thoại; lỗi chỉ in ra, bản đã đăng xong (thanh "Có bản mới" trong app vẫn hiện).
+const { data: pushed, error: pushError } = await supabase.functions.invoke(
+  "send-push",
+  { body: { kind: "update", versionName, notes } }
+);
+console.log(
+  pushError
+    ? `Chưa gửi được thông báo bản mới: ${pushError.message}`
+    : `Đã gửi thông báo bản mới: ${JSON.stringify(pushed)}`
+);
 console.log(bucket.getPublicUrl("latest.json").data.publicUrl);
