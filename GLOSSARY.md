@@ -118,7 +118,7 @@ Dòng thời gian chung của một Chi nhánh để ca sau biết ca trước �
 _Tránh_: nhật ký ca, chat nhóm
 
 **Tin nhắn bàn giao**:
-Lời nhắn một Người dùng gửi vào Bàn giao ca của Chi nhánh mình (tối đa 1000 ký tự). Gửi rồi không ai sửa được; chỉ Quản trị quán xóa được (dọn tin nhầm/rác).
+Lời nhắn một Người dùng gửi vào Bàn giao ca của Chi nhánh mình: chữ (tối đa 1000 ký tự) hoặc một ảnh chọn từ máy (ảnh chụp, hoặc ảnh động GIF làm "sticker"; tối đa 3 MB). Ảnh giữ 30 ngày rồi tự xóa, tin vẫn còn và ghi ảnh đã xóa. Gửi rồi không ai sửa được; chỉ Quản trị quán xóa được (dọn tin nhầm/rác, xóa cả ảnh).
 _Tránh_: ghi chú ca, bình luận
 
 **Điều chỉnh tồn kho**:

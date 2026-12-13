@@ -1,7 +1,23 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { File } from "expo-file-system";
+import * as ImageManipulator from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 import { subscribeTables } from "../lib/subscribeTables";
 import { supabase } from "../lib/supabase";
 import { initialsOf } from "../profile/name";
+import {
+  expiredNames,
+  imageFormat,
+  isGif,
+  MAX_IMAGE_BYTES,
+  resizeFor,
+  SHIFT_IMAGE_BUCKET,
+  shiftImagePath,
+  urlsToSign,
+  type ImageFormat,
+  type SignedUrl,
+} from "./images";
 import { buildTimeline, type ShiftEvent } from "./timeline";
 
 export const MAX_MESSAGE = 1000;
@@ -36,7 +52,7 @@ export async function loadShiftEvents(
       .limit(LIMIT),
     supabase
       .from("shift_messages")
-      .select("id, body, created_by, created_at")
+      .select("id, body, image_path, created_by, created_at")
       .eq("branch_id", branchId)
       .gte("created_at", since)
       .lt("created_at", end)
@@ -67,8 +83,10 @@ export async function sendShiftMessage(
 }
 
 // Chỉ Quản trị quán xóa được (RLS); người khác xóa thì DB bỏ qua, không báo lỗi.
+// Tin có ảnh thì xóa luôn file; xóa file lỗi thì bỏ qua (lần dọn ảnh quá 30 ngày sẽ xóa).
 export async function deleteShiftMessage(
-  id: string
+  id: string,
+  image?: string
 ): Promise<{ error: string | null }> {
   const { data, error } = await supabase
     .from("shift_messages")
@@ -76,7 +94,117 @@ export async function deleteShiftMessage(
     .eq("id", id)
     .select("id");
   if (error) return { error: "Không xóa được. Kiểm tra mạng." };
-  return { error: data.length === 0 ? "Không có quyền xóa tin này." : null };
+  if (data.length === 0) return { error: "Không có quyền xóa tin này." };
+  if (image)
+    void supabase.storage
+      .from(SHIFT_IMAGE_BUCKET)
+      .remove([image])
+      .catch(() => {});
+  return { error: null };
+}
+
+export type PickedImage = { bytes: Uint8Array; format: ImageFormat };
+
+const readBytes = async (uri: string): Promise<Uint8Array> =>
+  Platform.OS === "web"
+    ? new Uint8Array(await (await fetch(uri)).arrayBuffer())
+    : new File(uri).bytes();
+
+// Chọn một ảnh từ máy. GIF (sticker) giữ nguyên file; ảnh khác thu cạnh dài về 1280px, JPEG (~200 KB).
+// null nếu hủy; lỗi đọc file ném ra.
+export async function pickShiftImage(): Promise<
+  PickedImage | { error: string } | null
+> {
+  const res = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    quality: 1, // không nén lại ở bước chọn: Android sẽ đổi GIF thành ảnh tĩnh
+  });
+  const asset = res.canceled ? undefined : res.assets[0];
+  if (!asset) return null;
+  const format = imageFormat(asset.mimeType, asset.uri);
+  if (format === "gif") {
+    const bytes = await readBytes(asset.uri);
+    if (!isGif(bytes)) return { error: "Không đọc được ảnh này." };
+    if (bytes.length > MAX_IMAGE_BYTES)
+      return { error: "Ảnh động quá lớn (tối đa 3 MB)." };
+    return { bytes, format };
+  }
+  const resize = resizeFor(asset.width, asset.height);
+  const out = await ImageManipulator.manipulateAsync(
+    asset.uri,
+    resize ? [{ resize }] : [],
+    { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG }
+  );
+  const bytes = await readBytes(out.uri);
+  if (bytes.length > MAX_IMAGE_BYTES)
+    return { error: "Ảnh quá lớn (tối đa 3 MB)." };
+  return { bytes, format };
+}
+
+// Tải ảnh lên thư mục của quán rồi gửi tin chỉ có ảnh. Gửi tin lỗi thì file mồ côi tự bị dọn sau 30 ngày.
+export async function sendShiftImage(
+  branchId: string,
+  image: PickedImage
+): Promise<{ error: string | null }> {
+  const path = shiftImagePath(branchId, image.format);
+  const up = await supabase.storage
+    .from(SHIFT_IMAGE_BUCKET)
+    .upload(path, image.bytes, {
+      contentType: image.format === "gif" ? "image/gif" : "image/jpeg",
+      upsert: false,
+    });
+  if (up.error) return { error: "Không gửi được ảnh. Kiểm tra mạng." };
+  const { error } = await supabase
+    .from("shift_messages")
+    .insert({ branch_id: branchId, image_path: path });
+  return { error: error ? "Không gửi được ảnh. Kiểm tra mạng." : null };
+}
+
+// Link xem ảnh (bucket riêng tư) giữ trong bộ nhớ để realtime tải lại không làm ảnh tải lại.
+const signed = new Map<string, SignedUrl>();
+const SIGN_SECONDS = 6 * 60 * 60;
+
+export async function signShiftImages(
+  paths: string[]
+): Promise<Map<string, string | null>> {
+  const need = urlsToSign(paths, signed, Date.now());
+  if (need.length > 0) {
+    const expiresAt = Date.now() + SIGN_SECONDS * 1000;
+    const { data } = await supabase.storage
+      .from(SHIFT_IMAGE_BUCKET)
+      .createSignedUrls(need, SIGN_SECONDS);
+    for (const r of data ?? [])
+      if (r.path && r.signedUrl)
+        signed.set(r.path, { url: r.signedUrl, expiresAt });
+  }
+  // null = không xin được link (file đã bị xóa hoặc lỗi): khung báo "Không tải được ảnh" thay vì chờ mãi.
+  return new Map(paths.map((p) => [p, signed.get(p)?.url ?? null]));
+}
+
+// Ảnh giữ 30 ngày: mở Bàn giao ca thì máy thành viên xóa ảnh quá hạn của quán (RLS chỉ cho xóa ảnh quá 30 ngày).
+// Mỗi quán một lần mỗi lần mở app; lỗi (mạng, máy chủ) thì lần mở khung sau dọn lại.
+// shortcut: mỗi lần mở app dọn tối đa 100 ảnh cũ nhất mỗi quán; quán gửi > 100 ảnh/ngày thì lặp list/remove trong hàm.
+const cleaned = new Set<string>();
+export async function cleanupShiftImages(
+  branchId: string,
+  nowIso: string
+): Promise<void> {
+  if (cleaned.has(branchId)) return;
+  cleaned.add(branchId);
+  try {
+    const bucket = supabase.storage.from(SHIFT_IMAGE_BUCKET);
+    const list = await bucket.list(branchId, {
+      limit: 100,
+      sortBy: { column: "created_at", order: "asc" },
+    });
+    if (list.error) throw list.error;
+    const names = expiredNames(branchId, list.data, nowIso);
+    if (names.length === 0) return;
+    const { error } = await bucket.remove(names);
+    if (error) throw error;
+  } catch {
+    cleaned.delete(branchId);
+  }
 }
 
 // Tên + ảnh đại diện của người cùng Chi nhánh; chưa đặt tên thì email, chưa có ảnh thì chữ cái đầu.

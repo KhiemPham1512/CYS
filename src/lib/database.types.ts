@@ -226,10 +226,11 @@ export type Database = {
           id: string;
           branch_id: string;
           body: string;
+          image_path: string | null; // ảnh ở bucket shift-images, giữ 30 ngày
           created_by: string;
           created_at: string;
         };
-        Insert: { branch_id: string; body: string };
+        Insert: { branch_id: string; body?: string; image_path?: string };
         Update: never; // không sửa tin; Quản trị quán chỉ xóa
         Relationships: [];
       };
