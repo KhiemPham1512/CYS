@@ -382,6 +382,10 @@ export type Database = {
         Args: { p_token: string };
         Returns: undefined;
       };
+      register_web_push: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string };
+        Returns: undefined;
+      };
       audit_feed: {
         Args: {
           p_branch: string;

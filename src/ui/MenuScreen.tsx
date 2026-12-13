@@ -20,6 +20,7 @@ import { PALETTES, type ThemeName } from "../theme/themes";
 import { Bow, Glyph, Logo } from "./icons";
 import { TextInput } from "./TextInput";
 import { fontFamily } from "./motion";
+import { WebPushCard } from "../push/WebPushCard";
 
 // Menu ≡: tài khoản, chi nhánh, kết nối, chủ đề, đăng xuất.
 export function MenuScreen({
@@ -237,6 +238,8 @@ export function MenuScreen({
           </Text>
         </Pressable>
       )}
+
+      <WebPushCard />
 
       <Text style={[styles.group, { color: palette.muted }]}>CHỦ ĐỀ</Text>
       <View style={styles.themes}>
