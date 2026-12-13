@@ -68,14 +68,14 @@ describe("alias tên nhà cung cấp", () => {
     expect(await loadAliases("b1")).toEqual({ "hang x": "i1" });
   });
 
-  it("saveAlias thêm mới theo khóa đã chuẩn hóa (bỏ tên Trung, khối lượng)", async () => {
+  it("saveAlias thêm mới theo khóa đã chuẩn hóa (bỏ tên Trung, giữ khối lượng)", async () => {
     insert.mockResolvedValue({ error: null });
     expect(await saveAlias("b1", "Hàng X 1kg - 某", "i1")).toEqual({
       error: null,
     });
     expect(insert).toHaveBeenCalledWith({
       branch_id: "b1",
-      alias_key: "hang x",
+      alias_key: "hang x 1kg",
       item_id: "i1",
     });
     expect(update).not.toHaveBeenCalled();

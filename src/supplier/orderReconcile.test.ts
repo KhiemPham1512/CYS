@@ -309,6 +309,12 @@ describe("aliasKey (khóa nhớ tên NCC)", () => {
     expect(aliasKey(cup("960cc"))).not.toBe(aliasKey(cup("700cc")));
   });
 
+  it("dung tích/khối lượng không trong ngoặc ('Ly X 960cc', 'Hạt 100g') cũng phân biệt khóa, và trùng với cách viết trong ngoặc", () => {
+    expect(aliasKey("Ly X 960cc - 杯")).not.toBe(aliasKey("Ly X 700cc - 杯"));
+    expect(aliasKey("Hạt Y 100g")).not.toBe(aliasKey("Hạt Y 500g"));
+    expect(aliasKey("Ly X 960cc - 杯")).toBe(aliasKey(cup("960cc")));
+  });
+
   it("viết cách chữ hoặc dấu phẩy vẫn là cùng dung tích; 1,5l khác 5l", () => {
     expect(aliasKey("Ly X (960 cc)")).toBe(aliasKey("Ly X (960cc)"));
     expect(aliasKey("Ly X (1,5l)")).toBe(aliasKey("Ly X (1.5l)"));

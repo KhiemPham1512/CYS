@@ -87,9 +87,14 @@ export function Toast({
 }
 
 const styles = themedStyles((c: Palette) => ({
+  // Nổi ở đầu khung cha (khung cha phải là View chiếm cả màn), đè lên nội dung.
   box: {
-    marginHorizontal: 16,
-    marginBottom: 8,
+    position: "absolute",
+    top: 8,
+    left: 16,
+    right: 16,
+    zIndex: 10,
+    boxShadow: "0 6px 16px rgba(0, 0, 0, 0.22)",
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 14,

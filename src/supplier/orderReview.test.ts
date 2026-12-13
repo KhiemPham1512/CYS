@@ -208,3 +208,39 @@ describe("món trong app có sẵn quy cách trong tên", () => {
     expect(r.unknown.map((l) => l.qty)).not.toContain(2);
   });
 });
+
+describe("hai loại ly chỉ khác dung tích ghi không ngoặc", () => {
+  const big: MatchItem = {
+    id: "big",
+    name: "Ly lớn (960cc)",
+    unit: "Thùng",
+    case_size: null,
+  };
+  const small: MatchItem = {
+    id: "small",
+    name: "Ly nhỏ (700cc)",
+    unit: "Thùng",
+    case_size: null,
+  };
+
+  it("đã chọn món cho dòng 700cc thì dòng 960cc không bị kéo theo", () => {
+    const r = reviewSupplierOrder({
+      images: [
+        [
+          raw({ name: "Ly Nhựa HP 960cc - 杯", unit: "Thùng", qty: 2 }),
+          raw({ name: "Ly Nhựa HP 700cc - 杯", unit: "Thùng", qty: 2 }),
+        ],
+      ],
+      items: [big, small],
+      aliases: { "ly nhua hp 700cc": "small" },
+      ordered: new Map([
+        ["big", 2],
+        ["small", 2],
+      ]),
+    });
+    expect(r.matched.map((m) => [m.line.name, m.itemId])).toEqual([
+      ["Ly Nhựa HP 700cc - 杯", "small"],
+    ]);
+    expect(r.unknown.map((l) => l.name)).toEqual(["Ly Nhựa HP 960cc - 杯"]);
+  });
+});

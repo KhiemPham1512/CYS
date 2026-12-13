@@ -605,7 +605,8 @@ function HomeScreen({
       case "readOrder":
         return <ReadOrderScreen userId={userId} branchId={id} />;
       case "catalog":
-        return <CatalogScreen branchId={id} isAdmin={isAdmin} />;
+        // App tồn kho chỉ xem Danh mục; sửa món ở Trang Quản trị (AdminConsole).
+        return <CatalogScreen branchId={id} isAdmin={false} />;
       case "game":
         return <BossGame branchId={id} />;
       case "dev":
