@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce } from "../lib/debounce";
 import {
+  cleanupShiftImages,
   deleteShiftMessage,
   loadLastSeen,
   loadShiftEvents,
   loadShiftPeople,
   saveLastSeen,
+  sendShiftImage,
   sendShiftMessage,
+  signShiftImages,
   subscribeShift,
+  type PickedImage,
   type ShiftPerson,
 } from "./api";
+import { imageExpired } from "./images";
 import { countUnread, windowStart, type ShiftEvent } from "./timeline";
 
 export const SHIFT_DAYS = 3; // mặc định xem 3 ngày gần nhất (GLOSSARY: Bàn giao ca)
@@ -84,7 +89,8 @@ export function useShift(branchId: string, userId: string, open: boolean) {
     setOlderDays(0);
     void reloadRef.current();
     loadPeople();
-  }, [open, loadPeople]);
+    void cleanupShiftImages(branchId, nowIso());
+  }, [open, loadPeople, branchId]);
 
   // Đang mở khung thì mọi việc đã hiện coi như đã xem. Lấy mốc muộn nhất giữa giờ máy và việc mới nhất
   // để giờ máy lệch máy chủ không làm tin vừa xem thành chưa đọc.
@@ -125,9 +131,18 @@ export function useShift(branchId: string, userId: string, open: boolean) {
     [branchId, reload]
   );
 
+  const sendImage = useCallback(
+    async (image: PickedImage) => {
+      const result = await sendShiftImage(branchId, image);
+      if (!result.error) void reload();
+      return result;
+    },
+    [branchId, reload]
+  );
+
   const remove = useCallback(
-    async (id: string) => {
-      const result = await deleteShiftMessage(id);
+    async (id: string, image?: string) => {
+      const result = await deleteShiftMessage(id, image);
       if (!result.error) {
         setOlder((prev) => prev.filter((e) => e.id !== id));
         void reload();
@@ -141,6 +156,27 @@ export function useShift(branchId: string, userId: string, open: boolean) {
     const have = new Set(recent.map((e) => e.id));
     return [...older.filter((e) => !have.has(e.id)), ...recent];
   }, [older, recent]);
+
+  // Link xem ảnh của các tin đang hiện (chỉ khi mở khung); ảnh quá 30 ngày đã bị dọn nên không xin link.
+  const [images, setImages] = useState<Map<string, string | null>>(new Map());
+  useEffect(() => {
+    if (!open) return;
+    const now = nowIso();
+    const paths = events.flatMap((e) =>
+      e.kind === "message" && e.image && !imageExpired(e.at, now)
+        ? [e.image]
+        : []
+    );
+    if (paths.length === 0) return;
+    let live = true;
+    signShiftImages(paths).then(
+      (m) => live && setImages(m),
+      () => {}
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, events]);
 
   const unread = useMemo(
     () => (lastSeen === undefined ? 0 : countUnread(recent, lastSeen, userId)),
@@ -158,7 +194,9 @@ export function useShift(branchId: string, userId: string, open: boolean) {
     loadOlder,
     loadingOlder,
     olderDays,
+    images,
     send,
+    sendImage,
     remove,
   };
 }

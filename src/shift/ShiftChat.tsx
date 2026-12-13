@@ -7,6 +7,8 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,7 +24,8 @@ import { Glyph } from "../ui/icons";
 import { Loading } from "../ui/Loading";
 import { Text } from "../ui/Text";
 import { TextInput } from "../ui/TextInput";
-import { MAX_MESSAGE, type ShiftPerson } from "./api";
+import { MAX_MESSAGE, pickShiftImage, type ShiftPerson } from "./api";
+import { imageExpired } from "./images";
 import {
   chatRows,
   dayLabel,
@@ -112,6 +115,7 @@ function ShiftChat({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null); // link ảnh đang xem lớn
 
   // Tự cuộn xuống việc mới chỉ khi đang ở cuối; đang đọc tin cũ thì không kéo đi.
   // shortcut: ScrollView không ảo hóa, đủ cho vài ngày; tải nhiều ngày thì đổi sang FlatList.
@@ -162,6 +166,24 @@ function ShiftChat({
     }
   }
 
+  // Chọn ảnh/GIF là gửi luôn thành một tin riêng; chữ đang gõ giữ nguyên trong ô.
+  async function sendImage() {
+    if (!online || sending) return;
+    setSending(true);
+    try {
+      const picked = await pickShiftImage();
+      if (!picked) return;
+      if ("error" in picked) return setNotice(picked.error);
+      const { error: err } = await shift.sendImage(picked);
+      if (err) return setNotice(err);
+      atBottom.current = true;
+    } catch {
+      setNotice("Không gửi được ảnh. Kiểm tra mạng.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function older() {
     atBottom.current = false; // phần cũ hiện ở trên, giữ chỗ đang xem
     const ok = await shift.loadOlder();
@@ -175,10 +197,12 @@ function ShiftChat({
       confirmText: "Xóa",
       destructive: true,
       onConfirm: () =>
-        void shift.remove(e.id).then(
-          (r) => r.error && setNotice(r.error),
-          () => setNotice("Không xóa được. Kiểm tra mạng.")
-        ),
+        void shift
+          .remove(e.id, e.kind === "message" ? e.image : undefined)
+          .then(
+            (r) => r.error && setNotice(r.error),
+            () => setNotice("Không xóa được. Kiểm tra mạng.")
+          ),
     });
   }
 
@@ -237,7 +261,7 @@ function ShiftChat({
               {events.length === 0 && (
                 <Text style={styles.stateText}>
                   {shift.olderDays === 0
-                    ? `Chưa có gì trong ${SHIFT_DAYS} ngày gần nhất. Lời nhắn cho ca sau và các lần Ghi dùng sẽ hiện ở đây.`
+                    ? `Chưa có gì trong ${SHIFT_DAYS} ngày gần nhất. Lời nhắn, ảnh cho ca sau và các lần Ghi dùng sẽ hiện ở đây.`
                     : "Không có gì trong những ngày này."}
                 </Text>
               )}
@@ -260,6 +284,12 @@ function ShiftChat({
                           mine={r.userId === me}
                           person={people.get(r.userId)}
                           items={items}
+                          imageUrl={
+                            r.kind === "message" && r.image
+                              ? shift.images.get(r.image)
+                              : undefined
+                          }
+                          onOpenImage={setViewing}
                           onDelete={
                             isAdmin && r.kind === "message"
                               ? () => askDelete(r)
@@ -282,6 +312,17 @@ function ShiftChat({
             </Text>
           )}
           <View style={styles.composerRow}>
+            <Pressable
+              style={[styles.imageBtn, (!online || sending) && styles.disabled]}
+              disabled={!online || sending}
+              onPress={() => void sendImage()}
+              accessibilityRole="button"
+              accessibilityLabel={
+                sending ? "Đang gửi" : "Gửi ảnh hoặc ảnh động"
+              }
+            >
+              <Glyph name="image" color={palette.accentDeep} size={24} />
+            </Pressable>
             <TextInput
               style={styles.input}
               multiline
@@ -307,6 +348,31 @@ function ShiftChat({
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={viewing !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setViewing(null)}
+      >
+        <View
+          style={[styles.viewer, { paddingTop: top, paddingBottom: bottom }]}
+        >
+          <View style={styles.viewerBar}>
+            <CloseButton onPress={() => setViewing(null)} color="#FFFFFF" />
+          </View>
+          {viewing && (
+            <Image
+              source={{ uri: viewing }}
+              style={styles.flex}
+              resizeMode="contain"
+              accessibilityLabel="Ảnh Bàn giao ca"
+            />
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -327,6 +393,8 @@ function EventRow({
   mine,
   person,
   items,
+  imageUrl,
+  onOpenImage,
   onDelete,
 }: {
   e: Exclude<ChatRow, { kind: "system" }>;
@@ -334,9 +402,12 @@ function EventRow({
   mine: boolean;
   person?: ShiftPerson;
   items: Map<string, Tables<"items">>;
+  imageUrl?: string | null;
+  onOpenImage: (url: string) => void;
   onDelete?: () => void;
 }) {
   const name = person?.name ?? "Người dùng";
+  const tail = head && (mine ? styles.tailMine : styles.tailOther);
   return (
     <View style={[styles.row, mine && styles.rowMine, head && styles.rowHead]}>
       {!mine &&
@@ -347,7 +418,15 @@ function EventRow({
             {mine ? localTime(e.at) : `${name} · ${localTime(e.at)}`}
           </Text>
         )}
-        {e.kind === "message" ? (
+        {e.kind === "message" && e.image ? (
+          <ShiftImage
+            url={imageUrl}
+            expired={imageExpired(e.at, new Date().toISOString())}
+            style={tail}
+            onOpen={onOpenImage}
+            onDelete={onDelete}
+          />
+        ) : e.kind === "message" ? (
           <Pressable
             onPress={onDelete}
             onLongPress={onDelete}
@@ -356,19 +435,14 @@ function EventRow({
             style={[
               styles.bubble,
               mine ? styles.bubbleMine : styles.bubbleOther,
-              head && (mine ? styles.tailMine : styles.tailOther),
+              tail,
             ]}
           >
             <Text style={mine ? styles.bodyMine : styles.body}>{e.body}</Text>
           </Pressable>
         ) : (
           // Thẻ Ghi dùng: tên món trái, số lượng đậm phải, đọc lướt theo cột.
-          <View
-            style={[
-              styles.uses,
-              head && (mine ? styles.tailMine : styles.tailOther),
-            ]}
-          >
+          <View style={[styles.uses, tail]}>
             <Text style={styles.usesLabel}>Ghi dùng</Text>
             {e.lines.map((l, i) => (
               <View
@@ -387,6 +461,73 @@ function EventRow({
         )}
       </View>
     </View>
+  );
+}
+
+// Ảnh trong tin: rộng cố định, cao theo tỉ lệ ảnh (giới hạn 1:2..2:1 để ảnh dài không chiếm hết màn).
+// Chạm xem lớn; Quản trị quán giữ để xóa.
+function ShiftImage({
+  url,
+  expired,
+  style,
+  onOpen,
+  onDelete,
+}: {
+  url?: string | null; // undefined = đang xin link, null = không xin được
+  expired: boolean;
+  style: StyleProp<ViewStyle>;
+  onOpen: (url: string) => void;
+  onDelete?: () => void;
+}) {
+  const [ratio, setRatio] = useState(4 / 3);
+  const [failed, setFailed] = useState(url === null);
+  // Link mới (xin lại sau lỗi hoặc hết hạn) thì thử tải lại. getSize chạy cả web lẫn app (onLoad trên web không trả kích thước).
+  useEffect(() => {
+    setFailed(url === null);
+    if (!url) return;
+    let live = true;
+    Image.getSize(
+      url,
+      (w, h) => live && w && h && setRatio(Math.min(2, Math.max(0.5, w / h))),
+      () => {}
+    );
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (!url || failed)
+    return (
+      <Pressable
+        onLongPress={onDelete}
+        disabled={!onDelete}
+        accessibilityHint={onDelete ? "Giữ để xóa tin" : undefined}
+        style={[styles.photo, styles.photoEmpty, style]}
+      >
+        <Text style={styles.photoNote}>
+          {expired
+            ? "Ảnh quá 30 ngày đã tự xóa"
+            : failed
+              ? "Không tải được ảnh"
+              : "Đang tải ảnh…"}
+        </Text>
+      </Pressable>
+    );
+  return (
+    <Pressable
+      onPress={() => onOpen(url)}
+      onLongPress={onDelete}
+      accessibilityRole="button"
+      accessibilityLabel="Ảnh, chạm để xem lớn"
+      accessibilityHint={onDelete ? "Giữ để xóa tin" : undefined}
+      style={[styles.photo, style]}
+    >
+      <Image
+        source={{ uri: url }}
+        style={[styles.photoImg, { aspectRatio: ratio }]}
+        resizeMode="cover"
+        onError={() => setFailed(true)}
+      />
+    </Pressable>
   );
 }
 
@@ -560,6 +701,32 @@ const styles = themedStyles((c: Palette) => ({
     color: c.ink,
     backgroundColor: c.bg,
   },
+  imageBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photo: {
+    width: 220,
+    maxWidth: "100%",
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+  },
+  photoImg: { width: "100%" },
+  photoEmpty: {
+    minHeight: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 12,
+  },
+  photoNote: { fontSize: 13, color: c.muted, textAlign: "center" },
+  viewer: { flex: 1, backgroundColor: "#000000" },
+  viewerBar: { alignItems: "flex-end", paddingHorizontal: 8 },
   sendBtn: {
     width: 48,
     height: 48,

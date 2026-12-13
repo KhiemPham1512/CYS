@@ -13,7 +13,14 @@ export type ShiftEvent =
       qty: number;
     }
   | { kind: "replaced"; id: string; at: string; itemId: string } // Hệ thống: khui đơn vị mới nên đơn vị cũ Hết
-  | { kind: "message"; id: string; at: string; userId: string; body: string };
+  | {
+      kind: "message";
+      id: string;
+      at: string;
+      userId: string;
+      body: string; // rỗng khi tin chỉ có ảnh
+      image?: string; // đường dẫn trong bucket shift-images
+    };
 
 type MovementRow = Pick<
   Tables<"stock_movements">,
@@ -26,7 +33,7 @@ type InUseRow = Pick<
 type MessageRow = Pick<
   Tables<"shift_messages">,
   "id" | "body" | "created_by" | "created_at"
->;
+> & { image_path?: string | null };
 
 export function buildTimeline(input: {
   movements: MovementRow[];
@@ -61,6 +68,7 @@ export function buildTimeline(input: {
       at: m.created_at,
       userId: m.created_by,
       body: m.body,
+      ...(m.image_path ? { image: m.image_path } : {}),
     })),
   ];
   return events.sort(

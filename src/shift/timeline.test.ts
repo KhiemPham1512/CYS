@@ -108,6 +108,32 @@ describe("buildTimeline", () => {
     expect(events).toEqual([]);
   });
 
+  it("tin có ảnh mang đường dẫn ảnh, chữ có thể rỗng", () => {
+    const events = buildTimeline({
+      movements: [],
+      inUse: [],
+      messages: [
+        {
+          id: "m1",
+          body: "",
+          image_path: "br/1.gif",
+          created_by: A,
+          created_at: "2026-12-08T04:00:00Z",
+        },
+      ],
+    });
+    expect(events).toEqual<ShiftEvent[]>([
+      {
+        kind: "message",
+        id: "m1",
+        at: "2026-12-08T04:00:00Z",
+        userId: A,
+        body: "",
+        image: "br/1.gif",
+      },
+    ]);
+  });
+
   it("cùng giờ thì giữ thứ tự ổn định theo id", () => {
     const at = "2026-12-08T03:00:00Z";
     const events = buildTimeline({
