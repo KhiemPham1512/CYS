@@ -74,6 +74,20 @@ do $$ begin
 end $$;
 reset role;
 
+-- Gửi tin Bàn giao ca: trigger xếp một lời gọi send-push (pg_net) mà không làm hỏng việc ghi tin.
+insert into public.branches (id) values ('00000000-0000-0000-0000-0000000000a1');
+insert into public.members (branch_id, user_id, is_admin, is_locked) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a', false, false);
+create temp table queued_before as select count(*) as n from net.http_request_queue;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.shift_messages (branch_id, body) values ('00000000-0000-0000-0000-0000000000a1', 'Ca sau nhận hàng');
+reset role;
+do $$ begin
+  assert (select count(*) from public.shift_messages where body = 'Ca sau nhận hàng') = 1, 'tin vẫn ghi được';
+  assert (select count(*) from net.http_request_queue) = (select n from queued_before) + 1, 'trigger xếp đúng một lời gọi send-push';
+end $$;
+
 -- service_role kiểm khóa: sai thì false.
 set local role service_role;
 do $$ begin

@@ -57,6 +57,20 @@ async function tokensOf(userIds: string[]): Promise<string[]> {
 
 type Batch = { kind: Kind; text: PushText; tokens: string[] };
 
+// Bản mới: mọi máy, trừ tài khoản đang bị khóa (Quản trị cấp cao không thuộc quán nào vẫn nhận).
+async function updateTokens(): Promise<string[]> {
+  const [devices, locked] = await Promise.all([
+    admin.from("push_devices").select("token, user_id"),
+    admin.from("members").select("user_id").eq("is_locked", true),
+  ]);
+  const lockedIds = new Set(
+    (must(locked) as { user_id: string }[]).map((m) => m.user_id)
+  );
+  return (must(devices) as { token: string; user_id: string }[])
+    .filter((d) => !lockedIds.has(d.user_id))
+    .map((d) => d.token);
+}
+
 async function shiftBatch(messageId: string): Promise<Batch[]> {
   const msg = must(
     await admin
@@ -179,9 +193,16 @@ async function accessToken(
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return fail(405, "Chỉ nhận POST");
-  if (Number(req.headers.get("Content-Length") ?? 0) > 10_000)
-    return fail(413, "Yêu cầu quá lớn");
-  const body = parseRequest(await req.json().catch(() => null));
+  // Đếm sau khi đọc: Content-Length bỏ qua được bằng body chunked.
+  const raw = await req.text().catch(() => "");
+  if (raw.length > 10_000) return fail(413, "Yêu cầu quá lớn");
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // body hỏng: parseRequest trả null
+  }
+  const body = parseRequest(parsed);
   if (!body) return fail(400, "Yêu cầu không hợp lệ");
 
   try {
@@ -217,11 +238,7 @@ Deno.serve(async (req) => {
               {
                 kind: "update",
                 text: updateText(body.versionName, body.notes),
-                tokens: (
-                  must(await admin.from("push_devices").select("token")) as {
-                    token: string;
-                  }[]
-                ).map((r) => r.token),
+                tokens: await updateTokens(),
               },
             ];
 

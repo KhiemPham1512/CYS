@@ -118,7 +118,7 @@ Dòng thời gian chung của một Chi nhánh để ca sau biết ca trước �
 _Tránh_: nhật ký ca, chat nhóm
 
 **Thông báo đẩy**:
-Thông báo hiện trên thanh thông báo điện thoại Android kể cả khi đã tắt app, gửi cho mọi người đang hoạt động (không bị khóa) của Chi nhánh: **Tin nhắn bàn giao mới** (trừ người gửi), **Hạn dùng** lúc 7h sáng (số món Hết hạn và Gần hết, giống màn Hạn dùng; không có thì không báo), **Có bản mới** khi đăng APK (mọi máy). Mỗi loại là một kênh riêng, tắt từng loại trong Cài đặt thông báo của Android. Web không có. Đăng xuất thì máy thôi nhận.
+Thông báo hiện trên thanh thông báo điện thoại Android kể cả khi đã tắt app, gửi cho mọi người đang hoạt động (không bị khóa) của Chi nhánh: **Tin nhắn bàn giao mới** (trừ người gửi; tin đến máy chủ trễ quá 10 phút thì bỏ), **Hạn dùng** lúc 7h sáng (số món Hết hạn và Gần hết, giống màn Hạn dùng; không có thì không báo), **Có bản mới** khi đăng APK (mọi máy, trừ tài khoản bị khóa). Mỗi loại là một kênh riêng, tắt từng loại trong Cài đặt thông báo của Android. Web không có. Đăng xuất thì máy thôi nhận.
 _Tránh_: push, noti
 
 **Tin nhắn bàn giao**:
