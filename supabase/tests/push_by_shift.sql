@@ -80,6 +80,19 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+set local role anon;
+do $$ begin
+  begin
+    perform public.claim_use_push('00000000-0000-0000-0000-0000000000da', '00000000-0000-0000-0000-0000000000d1');
+    assert false, 'anon không nhận được lô';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from private.use_push_queue;
+    assert false, 'anon không đọc được hàng đợi';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 reset role;
 do $$ begin
   assert not has_function_privilege('anon', 'public.claim_use_push(uuid, uuid)', 'execute'), 'anon không nhận lô';

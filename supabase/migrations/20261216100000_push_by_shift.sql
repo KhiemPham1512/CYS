@@ -66,6 +66,8 @@ create trigger stock_movements_use_push
 
 -- send-push gọi sau khi chờ: nhận (xóa) lô khi người đó đã ngừng ghi 10 giây; trả mốc bắt đầu lô và ca của lần ghi cuối.
 -- Không trả dòng nào = còn đang ghi (lời gọi sau sẽ nhận) hoặc lô đã được nhận.
+-- shortcut: nhận lô rồi mới gửi, send-push lỗi giữa chừng thì lô đó mất tin; mỗi lần ghi là một lời gọi chờ 11 giây
+-- (Free: 500k lời gọi/tháng), quán đông thì gom bằng cron theo giây thay cho chờ trong Edge Function.
 create function public.claim_use_push(p_branch uuid, p_user uuid)
 returns table (since timestamptz, shift int)
 language sql
@@ -91,6 +93,8 @@ create table private.expiry_push_days (
 revoke all on private.expiry_push_days from public, anon, authenticated;
 
 -- Chạy mỗi 5 phút: quán đang trong Ca 1 mà hôm nay chưa báo thì đánh dấu rồi gửi (mỗi quán tối đa một tin một ngày).
+-- shortcut: đánh dấu trước khi gửi nên send-push lỗi thì quán mất tin hôm đó (không gửi trùng); cần chắc chắn thì
+-- send-push ghi ngày đã gửi thay cho cron.
 create function private.push_expiry_due()
 returns void
 language plpgsql
@@ -116,5 +120,5 @@ end;
 $$;
 revoke all on function private.push_expiry_due() from public, anon, authenticated;
 
-select cron.unschedule('push-expiry');
+select cron.unschedule(jobid) from cron.job where jobname = 'push-expiry';
 select cron.schedule('push-expiry-shift', '*/5 * * * *', $$select private.push_expiry_due()$$);
