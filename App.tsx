@@ -54,7 +54,7 @@ import { MenuScreen } from "./src/ui/MenuScreen";
 import { fontFamily, useReduceMotion } from "./src/ui/motion";
 import { Splash, SPLASH_BG } from "./src/ui/Splash";
 import { UpdateBanner } from "./src/update/UpdateBanner";
-import { registerPush, watchPushToken } from "./src/push/push";
+import { onPushOpen, registerPush, watchPushToken } from "./src/push/push";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TabBar } from "./src/ui/TabBar";
 import { AdminWebGate } from "./src/admin/AdminWebGate";
@@ -469,6 +469,14 @@ function HomeScreen({
     return () => sub.remove();
   }, []);
   const [devMode, setDevMode] = useState(false);
+  // Bấm thông báo Hạn dùng (cả khi app đang tắt) thì mở thẳng màn Hạn dùng.
+  useEffect(
+    () =>
+      onPushOpen(() =>
+        setNav((s) => navGo(navCloseHub(s), { view: "expiry", hub: false }))
+      ),
+    []
+  );
   // Hướng dẫn: lần đầu vào app trên máy này tự mở mục lục; sau đó mở bằng nút ? ở Tồn kho.
   const [guideOpen, setGuideOpen] = useState(false);
   const hasBranch = !!branch;

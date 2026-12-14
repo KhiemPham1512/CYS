@@ -1,16 +1,15 @@
 // Logic thuần của send-push (chạy được cả Deno lẫn Vitest): đọc yêu cầu, ký JWT Google, dựng tin FCM, chữ thông báo.
 // Hạn dùng tính bằng bản chép logic của app (_shared, sinh bởi scripts/sync-function-shared.mjs) để khớp màn Hạn dùng.
 import {
-  expiryTabs,
+  daysLeft,
   inUseExpiry,
   lotExpiry,
-  lotExpiryUnit,
   type ExpiryItem,
 } from "../_shared/stock/expiry.ts";
 import { stockByItem, type Movement } from "../_shared/stock/ledger.ts";
-import type { ShelfLifeUnit } from "../_shared/lib/database.types.ts";
+import { formatItemQty } from "../_shared/stock/qty.ts";
 
-export type Kind = "shift" | "expiry" | "update";
+export type Kind = "shift" | "expiry" | "use";
 export type PushText = { title: string; body: string };
 export type Device = {
   token: string;
@@ -19,8 +18,8 @@ export type Device = {
 };
 export type PushRequest =
   | { kind: "shift"; messageId: string }
-  | { kind: "expiry" }
-  | { kind: "update"; versionName: string; notes: string };
+  | { kind: "expiry"; branchIds: string[] }
+  | { kind: "use"; branchId: string; userId: string };
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,18 +32,25 @@ export function parseRequest(json: unknown): PushRequest | null {
     return typeof b.message_id === "string" && UUID_RE.test(b.message_id)
       ? { kind: "shift", messageId: b.message_id }
       : null;
-  if (b.kind === "expiry") return { kind: "expiry" };
-  if (b.kind === "update") {
-    const { versionName, notes = "" } = b;
+  if (b.kind === "expiry") {
     if (
-      typeof versionName !== "string" ||
-      versionName.length > 20 ||
-      !/^[0-9][0-9.]*$/.test(versionName) ||
-      typeof notes !== "string" ||
-      notes.length > 500
+      !Array.isArray(b.branch_ids) ||
+      b.branch_ids.length === 0 ||
+      b.branch_ids.length > 200 ||
+      !b.branch_ids.every(
+        (id): id is string => typeof id === "string" && UUID_RE.test(id)
+      )
     )
       return null;
-    return { kind: "update", versionName, notes };
+    return { kind: "expiry", branchIds: [...new Set(b.branch_ids)] };
+  }
+  if (b.kind === "use") {
+    return typeof b.branch_id === "string" &&
+      UUID_RE.test(b.branch_id) &&
+      typeof b.user_id === "string" &&
+      UUID_RE.test(b.user_id)
+      ? { kind: "use", branchId: b.branch_id, userId: b.user_id }
+      : null;
   }
   return null;
 }
@@ -164,62 +170,99 @@ export function shiftText(
 }
 
 export type DigestItem = ExpiryItem & { id: string; is_hidden: boolean };
+export type DueItem = DigestItem & { name: string };
 
-// Số món Hết hạn / Gần hết, dựng dòng y như màn Hạn dùng (src/stock/ExpiryScreen.tsx); món có ở cả hai tính là Hết hạn.
-export function expiryDigest(
-  items: DigestItem[],
+// Các món còn 0..2 ngày (Lô và Đang dùng), dựng dòng như màn Hạn dùng (src/stock/ExpiryScreen.tsx).
+export function expiryDue(
+  items: DueItem[],
   movements: Movement[],
   inUse: { item_id: string; opened_on: string }[],
   today: string
-): { expired: number; soon: number } {
-  type Row = { itemId: string; until: string | null; unit: ShelfLifeUnit };
+): { name: string; days: number }[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   const lots = stockByItem(movements);
-  const lotRows: Row[] = [];
+  const minDays = new Map<string, { name: string; days: number }>();
+
+  const record = (item: DueItem, until: string | null) => {
+    if (!until) return;
+    const days = daysLeft(until, today);
+    if (days < 0 || days > 2) return;
+    const prev = minDays.get(item.id);
+    if (!prev || days < prev.days)
+      minDays.set(item.id, { name: item.name, days });
+  };
+
   for (const item of items) {
     if (item.is_hidden) continue;
     for (const lot of lots.get(item.id) ?? []) {
       const until = lotExpiry(lot, item);
       if (!until || !(lot.mfgDate ?? lot.enteredOn)) continue;
-      lotRows.push({ itemId: item.id, until, unit: lotExpiryUnit(lot, item) });
+      record(item, until);
     }
   }
-  const openRows: Row[] = inUse.flatMap((u) => {
+  for (const u of inUse) {
     const item = byId.get(u.item_id);
-    return item
-      ? [
-          {
-            itemId: item.id,
-            until: inUseExpiry(u.opened_on, item),
-            unit: item.shelf_life_after_open_unit,
-          },
-        ]
-      : [];
-  });
-  const tabs = expiryTabs(lotRows, openRows, today);
-  const expired = new Set(tabs.expired.map((r) => r.itemId));
-  const soon = new Set(
-    tabs.soon.map((r) => r.itemId).filter((id) => !expired.has(id))
+    if (!item) continue;
+    record(item, inUseExpiry(u.opened_on, item));
+  }
+
+  return [...minDays.values()].sort(
+    (a, b) => a.days - b.days || a.name.localeCompare(b.name, "vi")
   );
-  return { expired: expired.size, soon: soon.size };
 }
 
-export function expiryText(d: {
-  expired: number;
-  soon: number;
-}): PushText | null {
-  const parts = [
-    d.expired > 0 ? `${d.expired} món đã hết hạn` : null,
-    d.soon > 0 ? `${d.soon} món gần hết` : null,
-  ].filter((p): p is string => p !== null);
-  return parts.length ? { title: "Hạn dùng", body: parts.join(" · ") } : null;
+export function expiryDueText(
+  list: { name: string; days: number }[]
+): PushText | null {
+  if (list.length === 0) return null;
+  const shown = list.slice(0, 8).map((entry) => {
+    const name = entry.name.trim().slice(0, 40);
+    const label = entry.days === 0 ? "hôm nay" : `${entry.days} ngày`;
+    return `${name} (${label})`;
+  });
+  const rest = list.length - 8;
+  const body =
+    rest > 0 ? `${shown.join(", ")} và ${rest} món khác` : shown.join(", ");
+  return { title: "Hạn dùng · sắp hết", body };
 }
 
-export function updateText(versionName: string, notes: string): PushText {
-  return {
-    title: `Có bản mới ${versionName}`,
-    body: clip(notes, 120) || "Mở app để tải bản mới.",
-  };
+export function useLines(
+  uses: { id: string; item_id: string; qty: number }[],
+  voidedIds: Set<string>,
+  items: Map<
+    string,
+    {
+      name: string;
+      case_size: number | null;
+      unit: string;
+      record_by_percent: boolean;
+    }
+  >
+): { name: string; qty: string }[] {
+  const totals = new Map<string, number>();
+  for (const u of uses) {
+    if (voidedIds.has(u.id) || !items.has(u.item_id)) continue;
+    totals.set(u.item_id, (totals.get(u.item_id) ?? 0) + u.qty);
+  }
+  const lines: { name: string; qty: string }[] = [];
+  for (const [itemId, sum] of totals) {
+    if (sum <= 0) continue;
+    const item = items.get(itemId)!;
+    lines.push({ name: item.name, qty: formatItemQty(item, sum) });
+  }
+  return lines;
+}
+
+export function useText(
+  senderName: string | null,
+  shift: number,
+  lines: { name: string; qty: string }[]
+): PushText | null {
+  if (lines.length === 0) return null;
+  const name = senderName?.trim().slice(0, 40);
+  const title = name ? `Ca ${shift} · ${name} dùng` : `Ca ${shift} · Ghi dùng`;
+  const body = clip(lines.map((l) => `${l.qty} ${l.name}`).join(", "), 160);
+  return { title, body };
 }
 
 const WEB_PUSH_HOSTS = new Set([
@@ -257,7 +300,7 @@ export function webPushOptions(kind: Kind): {
   if (kind === "shift") return { ttl: 86400, urgency: "high" };
   if (kind === "expiry")
     return { ttl: 43200, urgency: "normal", topic: "expiry" };
-  return { ttl: 86400, urgency: "normal" };
+  return { ttl: 3600, urgency: "normal" };
 }
 
 export function isGoneStatus(status: number): boolean {

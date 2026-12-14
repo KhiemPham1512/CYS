@@ -6,10 +6,14 @@ const mockNotifications = vi.hoisted(() => ({
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
   setNotificationHandler: vi.fn(),
   setNotificationChannelAsync: vi.fn(async () => null),
+  deleteNotificationChannelAsync: vi.fn(async () => null),
   getPermissionsAsync: vi.fn(),
   requestPermissionsAsync: vi.fn(),
   getDevicePushTokenAsync: vi.fn(),
   addPushTokenListener: vi.fn(),
+  getLastNotificationResponse: vi.fn(),
+  clearLastNotificationResponse: vi.fn(),
+  addNotificationResponseReceivedListener: vi.fn(),
 }));
 
 const mockRpc = vi.hoisted(() => vi.fn());
@@ -35,6 +39,7 @@ describe("push (Android FCM)", () => {
     mockPlatform.OS = "android";
     vi.clearAllMocks();
     mockNotifications.setNotificationChannelAsync.mockResolvedValue(null);
+    mockNotifications.deleteNotificationChannelAsync.mockResolvedValue(null);
     mockNotifications.getPermissionsAsync.mockResolvedValue({
       status: "granted",
       canAskAgain: true,
@@ -50,11 +55,17 @@ describe("push (Android FCM)", () => {
     mockNotifications.addPushTokenListener.mockReturnValue({
       remove: vi.fn(),
     });
+    mockNotifications.getLastNotificationResponse.mockReturnValue(null);
+    mockNotifications.clearLastNotificationResponse.mockReturnValue(undefined);
+    mockNotifications.addNotificationResponseReceivedListener.mockReturnValue({
+      remove: vi.fn(),
+    });
     mockRpc.mockResolvedValue({ data: null, error: null });
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("đã cấp quyền: tạo kênh, cấu hình handler một lần và gọi RPC đăng ký token", async () => {
@@ -87,12 +98,18 @@ describe("push (Android FCM)", () => {
       })
     );
     expect(mockNotifications.setNotificationChannelAsync).toHaveBeenCalledWith(
-      "update",
+      "use",
       expect.objectContaining({
-        name: "Bản cập nhật",
+        name: "Ghi dùng",
         importance: mockNotifications.AndroidImportance.DEFAULT,
       })
     );
+    expect(
+      mockNotifications.setNotificationChannelAsync
+    ).not.toHaveBeenCalledWith("update", expect.anything());
+    expect(
+      mockNotifications.deleteNotificationChannelAsync
+    ).toHaveBeenCalledWith("update");
 
     expect(mockNotifications.requestPermissionsAsync).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith("register_push_device", {
@@ -268,6 +285,148 @@ describe("push (Android FCM)", () => {
     cleanup();
     expect(remove).toHaveBeenCalledTimes(1);
   });
+
+  it("registerPush bỏ qua lỗi khi xóa kênh update cũ", async () => {
+    mockNotifications.deleteNotificationChannelAsync.mockRejectedValue(
+      new Error("channel error")
+    );
+
+    const { registerPush } = await loadPush();
+    await expect(registerPush()).resolves.toBeUndefined();
+
+    expect(mockRpc).toHaveBeenCalledWith("register_push_device", {
+      p_token: "fcm-token-1",
+    });
+  });
+
+  it("onPushOpen trên Android xử lý last response loại expiry rồi xóa, bỏ qua loại khác", async () => {
+    mockNotifications.getLastNotificationResponse.mockReturnValue({
+      notification: {
+        request: {
+          content: { data: { kind: "expiry" } },
+          trigger: null,
+        },
+      },
+    });
+
+    const { onPushOpen } = await loadPush();
+    expect(onPushOpen).toBeTypeOf("function");
+
+    const cb = vi.fn();
+    const off = onPushOpen(cb);
+
+    expect(mockNotifications.getLastNotificationResponse).toHaveBeenCalledTimes(
+      1
+    );
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledWith("expiry");
+    expect(
+      mockNotifications.clearLastNotificationResponse
+    ).toHaveBeenCalledTimes(1);
+    off();
+
+    vi.clearAllMocks();
+    mockNotifications.getLastNotificationResponse.mockReturnValue({
+      notification: {
+        request: {
+          content: { data: { kind: "shift" } },
+          trigger: null,
+        },
+      },
+    });
+
+    const offOther = onPushOpen(cb);
+    expect(cb).not.toHaveBeenCalled();
+    expect(
+      mockNotifications.clearLastNotificationResponse
+    ).not.toHaveBeenCalled();
+    offOther();
+  });
+
+  it("onPushOpen trên Android lắng nghe cả content.data và trigger.remoteMessage.data, gỡ khi unsubscribe", async () => {
+    let listener: ((response: unknown) => void) | undefined;
+    const remove = vi.fn();
+    mockNotifications.addNotificationResponseReceivedListener.mockImplementation(
+      (cb) => {
+        listener = cb;
+        return { remove };
+      }
+    );
+
+    const { onPushOpen } = await loadPush();
+    expect(onPushOpen).toBeTypeOf("function");
+
+    const cb = vi.fn();
+    const off = onPushOpen(cb);
+
+    expect(
+      mockNotifications.addNotificationResponseReceivedListener
+    ).toHaveBeenCalledTimes(1);
+    expect(listener).toBeTypeOf("function");
+
+    listener?.({
+      notification: {
+        request: {
+          content: { data: { kind: "use" } },
+          trigger: null,
+        },
+      },
+    });
+    expect(cb).not.toHaveBeenCalled();
+    expect(
+      mockNotifications.clearLastNotificationResponse
+    ).not.toHaveBeenCalled();
+
+    listener?.({
+      notification: {
+        request: {
+          content: { data: { kind: "expiry" } },
+          trigger: null,
+        },
+      },
+    });
+    expect(cb).toHaveBeenNthCalledWith(1, "expiry");
+    expect(
+      mockNotifications.clearLastNotificationResponse
+    ).toHaveBeenCalledTimes(1);
+
+    listener?.({
+      notification: {
+        request: {
+          content: { data: {} },
+          trigger: { remoteMessage: { data: { kind: "expiry" } } },
+        },
+      },
+    });
+    expect(cb).toHaveBeenNthCalledWith(2, "expiry");
+    expect(
+      mockNotifications.clearLastNotificationResponse
+    ).toHaveBeenCalledTimes(2);
+
+    off();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("onPushOpen trên nền tảng khác (iOS) là no-op", async () => {
+    mockPlatform.OS = "ios";
+    const { onPushOpen } = await loadPush();
+    expect(onPushOpen).toBeTypeOf("function");
+
+    const cb = vi.fn();
+    const off = onPushOpen(cb);
+    off();
+
+    expect(cb).not.toHaveBeenCalled();
+    expect(
+      mockNotifications.getLastNotificationResponse
+    ).not.toHaveBeenCalled();
+    expect(
+      mockNotifications.addNotificationResponseReceivedListener
+    ).not.toHaveBeenCalled();
+    expect(
+      mockNotifications.clearLastNotificationResponse
+    ).not.toHaveBeenCalled();
+  });
 });
 
 describe("push (Web)", () => {
@@ -280,6 +439,7 @@ describe("push (Web)", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("registerPush trên web gọi refreshWebPush và không gọi expo-notifications", async () => {
@@ -326,5 +486,82 @@ describe("push (Web)", () => {
 
     expect(settled).toBe(true);
     expect(mockWebPush.unregisterWebPush).toHaveBeenCalledTimes(1);
+  });
+
+  it("onPushOpen trên web xử lý query ?open=expiry và xóa query khỏi URL", async () => {
+    const replaceState = vi.fn();
+    const addEventListener = vi.fn();
+    const removeEventListener = vi.fn();
+    vi.stubGlobal("location", { search: "?open=expiry", pathname: "/kho" });
+    vi.stubGlobal("history", { replaceState });
+    vi.stubGlobal("navigator", {
+      serviceWorker: { addEventListener, removeEventListener },
+    });
+
+    const { onPushOpen } = await loadPush();
+    expect(onPushOpen).toBeTypeOf("function");
+
+    const cb = vi.fn();
+    const off = onPushOpen(cb);
+
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledWith("expiry");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/kho");
+    off();
+  });
+
+  it("onPushOpen trên web bỏ qua query khác và xử lý message từ service worker, gỡ khi unsubscribe", async () => {
+    const replaceState = vi.fn();
+    let swListener: ((event: { data?: unknown }) => void) | undefined;
+    const addEventListener = vi.fn(
+      (type: string, fn: (event: { data?: unknown }) => void) => {
+        if (type === "message") swListener = fn;
+      }
+    );
+    const removeEventListener = vi.fn();
+    vi.stubGlobal("location", { search: "?open=shift", pathname: "/" });
+    vi.stubGlobal("history", { replaceState });
+    vi.stubGlobal("navigator", {
+      serviceWorker: { addEventListener, removeEventListener },
+    });
+
+    const { onPushOpen } = await loadPush();
+    expect(onPushOpen).toBeTypeOf("function");
+
+    const cb = vi.fn();
+    const off = onPushOpen(cb);
+
+    expect(cb).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(addEventListener).toHaveBeenCalledWith(
+      "message",
+      expect.any(Function)
+    );
+
+    swListener?.({ data: { type: "open", kind: "shift" } });
+    swListener?.({ data: { type: "other", kind: "expiry" } });
+    expect(cb).not.toHaveBeenCalled();
+
+    swListener?.({ data: { type: "open", kind: "expiry" } });
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledWith("expiry");
+
+    off();
+    expect(removeEventListener).toHaveBeenCalledWith("message", swListener);
+  });
+
+  it("onPushOpen trên web không lỗi khi thiếu navigator.serviceWorker", async () => {
+    vi.stubGlobal("location", { search: "", pathname: "/" });
+    vi.stubGlobal("history", { replaceState: vi.fn() });
+    vi.stubGlobal("navigator", {});
+
+    const { onPushOpen } = await loadPush();
+    expect(onPushOpen).toBeTypeOf("function");
+
+    const cb = vi.fn();
+    const off = onPushOpen(cb);
+    off();
+
+    expect(cb).not.toHaveBeenCalled();
   });
 });

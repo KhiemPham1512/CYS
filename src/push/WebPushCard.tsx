@@ -68,7 +68,7 @@ export function WebPushCard() {
         {state === "off" && (
           <>
             <Text style={[styles.text, { color: palette.muted }]}>
-              Nhận tin Bàn giao ca và Hạn dùng cả khi đã đóng app.
+              Nhận tin Bàn giao ca, Ghi dùng và Hạn dùng cả khi đã đóng app.
             </Text>
             <Pressable
               style={[
