@@ -438,6 +438,10 @@ export type Database = {
         Args: { p_user: string; p_to: string };
         Returns: undefined;
       };
+      delete_branch: {
+        Args: { p_branch: string; p_confirm: string };
+        Returns: undefined;
+      };
       set_owner: {
         Args: { p_user: string; p_owner: boolean };
         Returns: undefined;

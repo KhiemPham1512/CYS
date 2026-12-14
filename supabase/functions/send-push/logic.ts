@@ -127,12 +127,19 @@ export async function signGoogleJwt(
 }
 
 // Kênh Android trùng tên loại: người dùng tắt từng loại trong Cài đặt thông báo.
+// Hạn dùng có tag như web (sw.js): tin hôm nay thay tin hôm qua thay vì chồng lên.
 export function fcmMessage(token: string, kind: Kind, text: PushText) {
   return {
     message: {
       token,
       notification: { title: text.title, body: text.body },
-      android: { priority: "HIGH", notification: { channel_id: kind } },
+      android: {
+        priority: "HIGH",
+        notification:
+          kind === "expiry"
+            ? { channel_id: kind, tag: kind }
+            : { channel_id: kind },
+      },
       data: { kind },
     },
   };

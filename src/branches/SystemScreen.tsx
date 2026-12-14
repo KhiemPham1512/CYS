@@ -27,6 +27,7 @@ import { splitSystemUsers, type RoleFilter } from "./systemUsers";
 import { parseShifts, SHIFT_COUNT, shiftText } from "./shifts";
 import {
   createBranch,
+  deleteBranch,
   loadBranchSettings,
   moveMember,
   setOwner,
@@ -156,6 +157,7 @@ export function SystemScreen({
           {editFor === b.branch_id && (
             <EditBranchForm
               branch={b}
+              memberCount={users ? (counts.get(b.branch_id) ?? 0) : null}
               disabled={!online}
               onClose={() => setEditFor(null)}
               onSaved={async () => {
@@ -618,11 +620,13 @@ function NewBranchForm({
 // Tên Chi nhánh, giờ 3 ca + chữ trên tờ xuất ảnh của quán này (riêng từng quán, không theo Danh mục gốc).
 function EditBranchForm({
   branch,
+  memberCount,
   disabled,
   onClose,
   onSaved,
 }: {
   branch: Branch;
+  memberCount: number | null; // null: chưa tải xong danh sách Người dùng
   disabled: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -635,6 +639,7 @@ function EditBranchForm({
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmName, setConfirmName] = useState("");
 
   useEffect(() => {
     let live = true; // đóng form khi đang tải thì bỏ kết quả
@@ -672,9 +677,19 @@ function EditBranchForm({
     await onSaved();
   }
 
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    const res = await deleteBranch(branch.branch_id, confirmName);
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    await onSaved();
+  }
+
   // Xem trước đúng cách tờ ghép tiêu đề (src/orders/exportSheet.ts).
   const shownTitle = title.trim() || name.trim().toUpperCase();
   const off = disabled || busy || !loaded;
+  const cannotDelete = off || confirmName !== branch.branch_name;
   const timeInput = (i: number, label: string) => (
     <TextInput
       style={[styles.input, styles.shiftInput]}
@@ -746,6 +761,44 @@ function EditBranchForm({
         >
           <Text style={styles.smallButtonText}>Hủy</Text>
         </Pressable>
+      </View>
+      <View style={styles.deleteBox}>
+        <Text style={styles.label}>Xóa Chi nhánh</Text>
+        {memberCount !== 0 ? (
+          <Text style={styles.muted}>
+            {memberCount === null
+              ? "Đang đếm Người dùng của quán…"
+              : `Quán còn ${memberCount} người. Chuyển quán hoặc xóa họ trước rồi mới xóa được quán.`}
+          </Text>
+        ) : (
+          <>
+            <Text style={styles.muted}>
+              {`Xóa hết Danh mục, sổ kho, đơn, nhận hàng, Bàn giao ca và Nhật ký của quán. Không hoàn lại được. Gõ "${branch.branch_name}" để xác nhận.`}
+            </Text>
+            <TextInput
+              style={styles.input}
+              value={confirmName}
+              onChangeText={setConfirmName}
+              placeholder={branch.branch_name}
+              accessibilityLabel="Gõ tên quán để xác nhận xóa"
+              maxLength={100}
+              editable={!off}
+            />
+            <Pressable
+              style={[styles.dangerButton, cannotDelete && styles.disabled]}
+              disabled={cannotDelete}
+              onPress={() => void remove()}
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled: cannotDelete,
+              }}
+            >
+              <Text style={styles.buttonText}>
+                {busy ? "Đang xóa…" : "Xóa Chi nhánh"}
+              </Text>
+            </Pressable>
+          </>
+        )}
       </View>
     </View>
   );
@@ -947,6 +1000,21 @@ const styles = themedStyles((c: Palette) => ({
   },
   buttonText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
   disabled: { opacity: 0.5 },
+  deleteBox: {
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: c.line,
+  },
+  dangerButton: {
+    backgroundColor: c.red,
+    borderRadius: 8,
+    padding: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
   error: { color: c.red },
   ok: { color: c.accentDeep },
 }));

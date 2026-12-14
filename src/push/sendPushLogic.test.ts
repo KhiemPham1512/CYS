@@ -172,6 +172,12 @@ describe("fcmMessage / isDeadToken", () => {
       },
     });
   });
+  it("Hạn dùng có tag: tin mới thay tin cũ trên Android", () => {
+    expect(
+      fcmMessage("tok", "expiry", { title: "T", body: "B" }).message.android
+        .notification
+    ).toEqual({ channel_id: "expiry", tag: "expiry" });
+  });
   it("token hết hạn: 404 hoặc UNREGISTERED", () => {
     expect(isDeadToken(404, null)).toBe(true);
     expect(
