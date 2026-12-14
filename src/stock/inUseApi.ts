@@ -17,19 +17,19 @@ export async function loadInUse(branchId: string): Promise<InUseRow[]> {
 
 // Mỗi Ghi dùng món có hạn sau khui dài thêm một dòng Đang dùng (ngày khui = hôm nay do máy chủ đặt).
 // Mỗi món chỉ một dòng đang mở: trigger ở DB tự Hết dòng cũ (ended_reason 'replaced', migration 20261208110000).
-// shortcut: hủy Ghi dùng không xóa dòng này (bấm "Hết").
+// use_id: lần Ghi dùng đã khui; hủy lần đó thì DB xóa dòng này và mở lại dòng cũ (migration 20261217100000).
 // Trả lại ngày khui máy chủ đặt để báo đúng ngày trong Đang dùng (đồng hồ máy có thể lệch).
 export async function openInUse(
   branchId: string,
-  itemIds: string[]
+  opens: { item_id: string; use_id?: string }[]
 ): Promise<{
   error: string | null;
   rows: Pick<InUseRow, "item_id" | "opened_on">[];
 }> {
-  if (itemIds.length === 0) return { error: null, rows: [] };
+  if (opens.length === 0) return { error: null, rows: [] };
   const { data, error } = await supabase
     .from("in_use")
-    .insert(itemIds.map((item_id) => ({ branch_id: branchId, item_id })))
+    .insert(opens.map((o) => ({ branch_id: branchId, ...o })))
     .select("item_id, opened_on");
   return {
     error: error ? "Không ghi được Đang dùng." : null,

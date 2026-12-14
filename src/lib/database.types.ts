@@ -231,8 +231,10 @@ export type Database = {
           ended_reason: "manual" | "replaced"; // replaced: khui món mới nên hệ thống tự Hết
           created_by: string;
           created_at: string;
+          use_id: string | null; // lần Ghi dùng đã khui dòng này; hủy lần đó thì dòng tự gỡ
+          replaced_id: string | null; // dòng cũ bị dòng này thay (máy chủ đặt)
         };
-        Insert: { branch_id: string; item_id: string };
+        Insert: { branch_id: string; item_id: string; use_id?: string | null };
         Update: { ended_at?: string | null };
         Relationships: [];
       };
