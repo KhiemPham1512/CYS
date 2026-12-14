@@ -1,6 +1,7 @@
 -- Quản trị cấp cao xóa Chi nhánh + tên Chi nhánh không trùng.
 -- Xóa: chỉ quán không còn Người dùng (chuyển quán/xóa họ trước) và không là Danh mục gốc của quán khác;
--- gõ đúng tên quán để xác nhận. Xóa sạch dữ liệu quán (khóa ngoại cascade) và Nhật ký của quán.
+-- gõ đúng tên quán để xác nhận. Xóa sạch dữ liệu quán (khóa ngoại cascade).
+-- Bản này còn xóa Nhật ký của quán: đã sửa ở 20261218120000 (giữ Nhật ký).
 -- shortcut: ảnh Bàn giao ca trong bucket shift-images không xóa được bằng SQL (protect_delete) nên ở lại;
 -- quán không còn ai thì không ai dọn. Nặng thì xóa thư mục <branch_id>/ trong Storage bằng tay.
 

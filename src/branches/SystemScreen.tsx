@@ -689,6 +689,7 @@ function EditBranchForm({
   // Xem trước đúng cách tờ ghép tiêu đề (src/orders/exportSheet.ts).
   const shownTitle = title.trim() || name.trim().toUpperCase();
   const off = disabled || busy || !loaded;
+  const cannotDelete = off || confirmName !== branch.branch_name;
   const timeInput = (i: number, label: string) => (
     <TextInput
       style={[styles.input, styles.shiftInput]}
@@ -784,15 +785,12 @@ function EditBranchForm({
               editable={!off}
             />
             <Pressable
-              style={[
-                styles.dangerButton,
-                (off || confirmName !== branch.branch_name) && styles.disabled,
-              ]}
-              disabled={off || confirmName !== branch.branch_name}
+              style={[styles.dangerButton, cannotDelete && styles.disabled]}
+              disabled={cannotDelete}
               onPress={() => void remove()}
               accessibilityRole="button"
               accessibilityState={{
-                disabled: off || confirmName !== branch.branch_name,
+                disabled: cannotDelete,
               }}
             >
               <Text style={styles.buttonText}>
