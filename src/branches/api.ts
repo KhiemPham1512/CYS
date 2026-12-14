@@ -97,6 +97,15 @@ export async function setOwner(userId: string, owner: boolean) {
   return { error: rpcError(error) };
 }
 
+// confirm = tên quán gõ lại; máy chủ chỉ xóa quán không còn Người dùng.
+export async function deleteBranch(branchId: string, confirm: string) {
+  const { error } = await supabase.rpc("delete_branch", {
+    p_branch: branchId,
+    p_confirm: confirm,
+  });
+  return { error: rpcError(error) };
+}
+
 export async function moveMember(userId: string, toBranchId: string) {
   const { error } = await supabase.rpc("move_member", {
     p_user: userId,

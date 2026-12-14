@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { CatalogScreen } from "../catalog/CatalogScreen";
@@ -49,6 +49,11 @@ export function AdminConsole({
   const [page, setPage] = useState<Page>("audit");
   const [branchId, setBranchId] = useState(ownBranchId);
   const owner = branches !== null;
+  // Quán đang xem vừa bị xóa ở trang Hệ thống: quay về quán của mình.
+  useEffect(() => {
+    if (branches && !branches.some((b) => b.branch_id === branchId))
+      setBranchId(ownBranchId);
+  }, [branches, branchId, ownBranchId]);
   const branchName =
     branches?.find((b) => b.branch_id === branchId)?.branch_name ??
     ownBranchName;
