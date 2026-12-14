@@ -24,9 +24,10 @@ import { listAllUsers, setAdmin, type SystemUser } from "../users/api";
 import { useTheme } from "../theme/ThemeContext";
 import { Glyph } from "../ui/icons";
 import { splitSystemUsers, type RoleFilter } from "./systemUsers";
+import { parseShifts, SHIFT_COUNT, shiftText } from "./shifts";
 import {
   createBranch,
-  loadBranchSheet,
+  loadBranchSettings,
   moveMember,
   setOwner,
   updateBranch,
@@ -614,7 +615,7 @@ function NewBranchForm({
   );
 }
 
-// Tên Chi nhánh + chữ trên tờ xuất ảnh của quán này (riêng từng quán, không theo Danh mục gốc).
+// Tên Chi nhánh, giờ 3 ca + chữ trên tờ xuất ảnh của quán này (riêng từng quán, không theo Danh mục gốc).
 function EditBranchForm({
   branch,
   disabled,
@@ -630,6 +631,7 @@ function EditBranchForm({
   const [title, setTitle] = useState("");
   const [orderZh, setOrderZh] = useState("");
   const [stockZh, setStockZh] = useState("");
+  const [shifts, setShifts] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -637,12 +639,15 @@ function EditBranchForm({
   useEffect(() => {
     let live = true; // đóng form khi đang tải thì bỏ kết quả
     void (async () => {
-      const { sheet, error } = await loadBranchSheet(branch.branch_id);
+      const { sheet, shifts, error } = await loadBranchSettings(
+        branch.branch_id
+      );
       if (!live) return;
       if (error) return setError(error);
       setTitle(sheet.title ?? "");
       setOrderZh(sheet.order_zh ?? "");
       setStockZh(sheet.stock_zh ?? "");
+      setShifts(shifts.map(shiftText));
       setLoaded(true);
     })();
     return () => {
@@ -652,13 +657,16 @@ function EditBranchForm({
 
   async function save() {
     if (!name.trim()) return setError("Nhập tên quán");
+    const parsed = parseShifts(shifts);
+    if ("error" in parsed) return setError(parsed.error);
     setBusy(true);
     setError(null);
-    const res = await updateBranch(branch.branch_id, name.trim(), {
-      title,
-      order_zh: orderZh,
-      stock_zh: stockZh,
-    });
+    const res = await updateBranch(
+      branch.branch_id,
+      name.trim(),
+      { title, order_zh: orderZh, stock_zh: stockZh },
+      parsed.shifts
+    );
     setBusy(false);
     if (res.error) return setError(res.error);
     await onSaved();
@@ -667,6 +675,16 @@ function EditBranchForm({
   // Xem trước đúng cách tờ ghép tiêu đề (src/orders/exportSheet.ts).
   const shownTitle = title.trim() || name.trim().toUpperCase();
   const off = disabled || busy || !loaded;
+  const timeInput = (i: number, label: string) => (
+    <TextInput
+      style={[styles.input, styles.shiftInput]}
+      value={shifts[i] ?? ""}
+      onChangeText={(t) => setShifts((s) => s.map((v, j) => (j === i ? t : v)))}
+      accessibilityLabel={label}
+      maxLength={5}
+      editable={!off}
+    />
+  );
   const field = (
     label: string,
     value: string,
@@ -689,6 +707,16 @@ function EditBranchForm({
   return (
     <View style={[styles.form, styles.editBox]}>
       {field("Tên quán", name, setName, "Tên hiển thị của quán")}
+      <Text style={styles.label}>Giờ ca</Text>
+      {Array.from({ length: SHIFT_COUNT }, (_, n) => (
+        <View key={n} style={styles.shiftRow}>
+          <Text style={styles.shiftName}>Ca {n + 1}</Text>
+          {timeInput(n * 2, `Ca ${n + 1} bắt đầu`)}
+          <Text style={styles.muted}>đến</Text>
+          {timeInput(n * 2 + 1, `Ca ${n + 1} kết thúc`)}
+        </View>
+      ))}
+      <Text style={styles.muted}>Giờ Việt Nam, ghi như 7h, 12:00, 23h30.</Text>
       {field(
         "Tiêu đề trên tờ",
         title,
@@ -785,6 +813,9 @@ const styles = themedStyles((c: Palette) => ({
   },
   branchName: { fontSize: 16, fontWeight: "600", color: c.ink },
   editBox: { paddingVertical: 12 },
+  shiftRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  shiftName: { width: 40, fontSize: 15, color: c.ink },
+  shiftInput: { width: 84, textAlign: "center" },
   muted: { color: c.muted, fontSize: 14 },
   mutedInline: { color: c.muted, fontWeight: "400" },
   center: { alignItems: "center", gap: 12, paddingVertical: 24 },

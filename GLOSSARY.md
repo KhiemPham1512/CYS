@@ -8,6 +8,10 @@ Theo dõi nguyên vật liệu của quán đồ uống: còn bao nhiêu, đã d
 Một quán có kho riêng; mọi số liệu kho thuộc về đúng một Chi nhánh. Chi nhánh mới do Quản trị cấp cao tạo bằng cách chép từ một Chi nhánh mẫu: chép Nhóm, Danh mục, dữ liệu in và Tên nhà cung cấp; không chép tồn kho, Đơn đặt hàng, Nhận hàng hay Nhật ký thay đổi. Một Chi nhánh là Chi nhánh gốc; mọi Chi nhánh khác theo Danh mục của Chi nhánh gốc (ADR 0003).
 _Tránh_: cửa hàng, store, điểm bán
 
+**Ca**:
+Một trong 3 khung giờ làm việc trong ngày của một Chi nhánh (Ca 1, Ca 2, Ca 3), theo giờ Việt Nam, không qua nửa đêm; ca sau không bắt đầu trước khi ca trước kết thúc. Giờ ca riêng từng Chi nhánh, chỉ Quản trị cấp cao sửa; Chi nhánh mới nhận 8h–12h, 12h–17h, 17h–23h. Dùng để gắn tên ca vào thông báo và chọn lúc gửi.
+_Tránh_: kíp, lượt, shift
+
 **Nguyên vật liệu**:
 Một loại hàng quán dùng để pha chế hoặc đóng gói, thuộc một Nhóm và có một Đơn vị tính.
 _Tránh_: sản phẩm, hàng hóa, item
