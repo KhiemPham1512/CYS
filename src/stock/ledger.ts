@@ -86,6 +86,18 @@ export function todaysUses(movements: Movement[], nowIso: string): Movement[] {
     .sort((a, b) => a.seq - b.seq);
 }
 
+// Lần Ghi dùng hôm nay mới nhất (chưa hủy) của người dùng, theo món: nút + trả lại từ đây.
+export function myLastUses(
+  movements: Movement[],
+  userId: string,
+  nowIso: string
+): Map<string, Movement> {
+  const map = new Map<string, Movement>();
+  for (const m of todaysUses(movements, nowIso).reverse())
+    if (m.created_by === userId && !map.has(m.item_id)) map.set(m.item_id, m);
+  return map;
+}
+
 // Số lần người dùng đã Ghi dùng từng món, để món hay dùng lên đầu.
 export function usageCounts(
   movements: Movement[],

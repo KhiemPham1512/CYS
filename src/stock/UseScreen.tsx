@@ -14,6 +14,7 @@ import type { Tables } from "../lib/database.types";
 import { openInUse } from "./inUseApi";
 import { inUseNotice, tracksInUse } from "./expiry";
 import { useOnline } from "../lib/useOnline";
+import { serialQueue } from "../lib/serialQueue";
 import {
   editUse,
   type WriteResult,
@@ -24,11 +25,10 @@ import {
 } from "./api";
 import {
   latestQtyText,
+  myLastUses,
   stockByItem,
-  todaysUses,
   totalQty,
   usageCounts,
-  type Movement,
 } from "./ledger";
 import { formatStockQty, parseQty, round4 } from "./qty";
 import { ShiftButton } from "../shift/ShiftChat";
@@ -51,7 +51,11 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   const [saving, setSaving] = useState(false);
   // Thứ tự món chốt một lần khi mở màn, không xếp lại khi vừa bấm −, tránh món nhảy lên đầu lúc đang chỉnh.
   const [order, setOrder] = useState<Map<string, number> | null>(null);
-  const busy = useRef(false); // chống bấm đôi trước khi state kịp cập nhật
+  const busy = useRef(false); // chống bấm đôi nút Lưu trước khi state kịp cập nhật
+  const latestMovements = useRef(movements);
+  latestMovements.current = movements;
+  const [enqueue] = useState(serialQueue);
+  const [quickPending, setQuickPending] = useState<Record<string, number>>({}); // số lệnh −/+ đang chờ, theo món
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string[] | null>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
@@ -91,10 +95,12 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   const applyRows = (rows: Tables<"stock_movements">[]) => {
     if (rows.length === 0) return void fetchMovements(); // server không trả dòng: tải lại cho chắc
     movementsRequest.current++;
-    setMovements((prev) => {
+    const merge = (prev: Tables<"stock_movements">[]) => {
       const have = new Set(prev.map((m) => m.id));
       return [...prev, ...rows.filter((r) => !have.has(r.id))];
-    });
+    };
+    latestMovements.current = merge(latestMovements.current); // lệnh xếp hàng kế tiếp đọc ngay, không chờ vẽ lại
+    setMovements(merge);
   };
 
   useEffect(() => {
@@ -117,12 +123,10 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   );
 
   // Lần trừ hôm nay mới nhất của mình theo món (nút + trả lại từ đây). Xem lại việc ghi dùng ở Bàn giao ca.
-  const myLastUse = useMemo(() => {
-    const map = new Map<string, Movement>();
-    for (const m of todaysUses(movements, new Date().toISOString()).reverse())
-      if (m.created_by === userId && !map.has(m.item_id)) map.set(m.item_id, m);
-    return map;
-  }, [movements, userId]);
+  const myLastUse = useMemo(
+    () => myLastUses(movements, userId, new Date().toISOString()),
+    [movements, userId]
+  );
 
   // Món hay dùng của người dùng lên đầu; cùng số lần thì theo thứ tự tờ giấy (Nhóm rồi món).
   const list = useMemo(() => {
@@ -156,19 +160,28 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
 
   // Nút −: trừ 1 và lưu ngay. Nút +: trả lại 1 từ lần trừ gần nhất của chính mình hôm nay
   // (qty > 1 thì sửa còn qty − 1, qty = 1 thì hủy). shortcut: bước cố định 1 đơn vị, số lớn gõ ở ô bên dưới.
-  async function runQuick(action: () => Promise<WriteResult>) {
-    if (!online || busy.current) return;
-    busy.current = true;
-    setSaving(true);
+  // Bấm khi lệnh trước chưa xong thì xếp hàng (bấm − rồi + ngay vẫn hoàn lại được), không bỏ lần bấm.
+  async function runQuick(
+    itemId: string,
+    action: () => Promise<WriteResult | null>
+  ) {
+    if (!online) return;
+    const bump = (d: number) =>
+      setQuickPending((p) => ({ ...p, [itemId]: (p[itemId] ?? 0) + d }));
+    bump(1);
     try {
-      const { error: err, rows } = await action();
-      setSaveError(err);
-      if (!err) applyRows(rows);
-    } catch {
-      setSaveError("Không lưu được. Kiểm tra mạng.");
+      await enqueue(async () => {
+        try {
+          const result = await action();
+          if (!result) return;
+          setSaveError(result.error);
+          if (!result.error) applyRows(result.rows);
+        } catch {
+          setSaveError("Không lưu được. Kiểm tra mạng.");
+        }
+      });
     } finally {
-      busy.current = false;
-      setSaving(false);
+      bump(-1);
     }
   }
 
@@ -195,33 +208,42 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   };
 
   const quickUse = (item: Tables<"items">) =>
-    runQuick(async () => {
+    runQuick(item.id, async () => {
       const result = await saveUses(branchId, [{ item_id: item.id, qty: 1 }]);
       if (!result.error) void openTracked([item.id]);
       return result;
     });
 
-  const giveBack = (item: Tables<"items">) => {
-    const last = myLastUse.get(item.id);
-    if (!last) return;
-    return runQuick(() =>
-      last.qty <= 1
+  // Tìm lần dùng lúc lệnh chạy (sau các lệnh − đang xếp hàng), không phải lúc bấm.
+  const giveBack = (item: Tables<"items">) =>
+    runQuick(item.id, async () => {
+      const last = myLastUses(
+        latestMovements.current,
+        userId,
+        new Date().toISOString()
+      ).get(item.id);
+      if (!last) return null;
+      return last.qty <= 1
         ? voidUse(branchId, last)
-        : editUse(branchId, last, round4(last.qty - 1))
-    );
-  };
+        : editUse(branchId, last, round4(last.qty - 1));
+    });
 
   async function handleSave() {
     if (!online || busy.current || parsed.rows.length === 0) return;
     busy.current = true;
     setSaving(true);
     setSaveError(null);
-    const { error: err, rows } = await saveUses(branchId, parsed.rows);
+    const uses = parsed.rows;
+    // Chung hàng đợi với −/+ để nút + sau đó thấy đúng thứ tự các lần dùng.
+    const { error: err } = await enqueue(async () => {
+      const result = await saveUses(branchId, uses);
+      if (!result.error) applyRows(result.rows); // trước khi lệnh xếp hàng kế tiếp chạy
+      return result;
+    });
     if (err) setSaveError(err);
     else {
-      void openTracked(parsed.rows.map((r) => r.item_id));
+      void openTracked(uses.map((r) => r.item_id));
       setInputs({});
-      applyRows(rows);
     }
     busy.current = false;
     setSaving(false);
@@ -278,6 +300,9 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
         {list.map((item) => {
           const stock = totalQty(lotsByItem.get(item.id) ?? []);
           const qty = parsed.rows.find((r) => r.item_id === item.id)?.qty ?? 0;
+          // Đang có lệnh − chờ lưu thì cho bấm + trước (lệnh + xếp hàng sau lệnh −).
+          const canGiveBack =
+            myLastUse.has(item.id) || (quickPending[item.id] ?? 0) > 0;
           return (
             <View key={item.id} style={styles.row}>
               <View style={styles.rowTop}>
@@ -303,11 +328,8 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
                   </Pressable>
                   <View style={styles.stepDivider} />
                   <Pressable
-                    style={[
-                      styles.stepBtn,
-                      !myLastUse.has(item.id) && styles.disabled,
-                    ]}
-                    disabled={!myLastUse.has(item.id) || saving || !online}
+                    style={[styles.stepBtn, !canGiveBack && styles.disabled]}
+                    disabled={!canGiveBack || saving || !online}
                     onPress={() => void giveBack(item)}
                     accessibilityRole="button"
                     accessibilityLabel={`Trả lại 1 ${item.name}`}

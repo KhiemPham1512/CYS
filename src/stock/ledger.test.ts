@@ -7,6 +7,7 @@ import {
   latestCheckTimes,
   latestQtyText,
   localDate,
+  myLastUses,
   rollbackBatches,
   rollbackPreview,
   stockByItem,
@@ -493,6 +494,36 @@ describe("Ghi dùng", () => {
       }),
     ];
     expect(todaysUses(rows, now).map((m) => m.id)).toEqual(["a"]);
+  });
+
+  it("myLastUses: lần dùng chưa hủy mới nhất của mình theo món (nút + hoàn lại lần này)", () => {
+    const now = "2026-11-18T03:00:00Z";
+    const at = "2026-11-18T01:00:00Z";
+    const rows = [
+      mv({ seq: 1, kind: "use", qty: 1, id: "u1", created_at: at }),
+      mv({ seq: 2, kind: "use", qty: 2, id: "u2", created_at: at }),
+      mv({
+        seq: 3,
+        kind: "use",
+        qty: 1,
+        id: "other",
+        created_at: at,
+        created_by: "user-2",
+      }),
+      mv({ seq: 4, kind: "void", voids_id: "u2", created_at: at }),
+      mv({
+        seq: 5,
+        kind: "use",
+        qty: 1,
+        id: "x",
+        item_id: "item-2",
+        created_at: at,
+      }),
+    ];
+    const last = myLastUses(rows, "user-1", now);
+    expect(last.get("item-1")?.id).toBe("u1");
+    expect(last.get("item-2")?.id).toBe("x");
+    expect(myLastUses(rows.slice(0, 1), "user-2", now).size).toBe(0);
   });
 
   it("usageCounts: số lần dùng của người dùng theo món", () => {
