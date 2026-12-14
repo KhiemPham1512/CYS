@@ -226,6 +226,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
         new Date().toISOString()
       ).get(item.id);
       if (!last) return null;
+      setNotice(null); // báo ngày khui của lần vừa trừ không còn đúng
       return last.qty <= 1
         ? voidUse(branchId, last)
         : editUse(branchId, last, round4(last.qty - 1));

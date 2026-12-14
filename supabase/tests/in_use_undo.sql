@@ -88,6 +88,37 @@ do $$ begin
   assert (select count(*) from public.in_use where ended_at is null) = 0, 'không mở lại chai đã bấm Hết tay';
 end $$;
 
+-- Hủy nhiều lần dùng cùng lệnh (Hoàn tác loạt của Quản trị): − − rồi hủy cả hai → chai cũ mở lại, không còn dòng khui nhầm.
+reset role; -- dựng lại: chai cũ đang mở
+update public.in_use set ended_at = null where id = '00000000-0000-0000-0000-0000000000f0';
+set local role authenticated;
+insert into public.stock_movements (branch_id, item_id, kind, qty) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', 'use', 1);
+insert into public.in_use (branch_id, item_id, use_id) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', pg_temp.last_use());
+select set_config('test.u1', pg_temp.last_use()::text, true);
+insert into public.stock_movements (branch_id, item_id, kind, qty) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', 'use', 1);
+insert into public.in_use (branch_id, item_id, use_id) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', pg_temp.last_use());
+-- Lần dùng cũ đứng trước trong lệnh: kết quả không được phụ thuộc thứ tự.
+insert into public.stock_movements (branch_id, item_id, kind, qty, voids_id) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', 'void', 0, current_setting('test.u1')::uuid),
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', 'void', 0, pg_temp.last_use());
+do $$ begin
+  assert (select count(*) from public.in_use where ended_at is null) = 1, 'chỉ một dòng mở';
+  assert (select id from public.in_use where ended_at is null) = '00000000-0000-0000-0000-0000000000f0', 'chai cũ mở lại sau hủy loạt';
+end $$;
+
+-- Hủy lần dùng không có Đang dùng (món không theo dõi): không đụng gì.
+insert into public.stock_movements (branch_id, item_id, kind, qty) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', 'use', 1);
+insert into public.stock_movements (branch_id, item_id, kind, qty, voids_id) values
+  ('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000ee', 'void', 0, pg_temp.last_use());
+do $$ begin
+  assert (select id from public.in_use where ended_at is null) = '00000000-0000-0000-0000-0000000000f0', 'chai cũ vẫn mở';
+end $$;
+
 -- Ca xấu: người quán khác gắn Đang dùng quán mình vào lần dùng của quán A → bị chặn.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2"}', true);
 do $$ begin
