@@ -152,9 +152,13 @@ export function describeChange(e: AuditEntry): string[] {
       BOOLEAN_FIELDS.has(key) ? yesNoFor(key, d[key]) : show(d[key]);
     lines.push(`${label}: ${f(oldD)} → ${f(newD)}`);
   }
-  if (e.table_name === "branch_settings" && "shifts" in newD) {
-    const text = (v: unknown) => {
-      const t = Array.isArray(v) ? v.map((x) => shiftText(String(x))) : [];
+  if (
+    e.table_name === "branch_settings" &&
+    Array.isArray(oldD.shifts) &&
+    Array.isArray(newD.shifts)
+  ) {
+    const text = (v: unknown[]) => {
+      const t = v.map((x) => shiftText(String(x)));
       return [0, 2, 4].map((i) => `${t[i]}–${t[i + 1]}`).join(", ");
     };
     if (text(oldD.shifts) !== text(newD.shifts))

@@ -190,6 +190,17 @@ describe("describeChange", () => {
     ).toEqual([
       "Giờ ca: 08:00–12:00, 12:00–17:00, 17:00–23:00 → 08:00–12:00, 12:00–17:00, 17:00–23:30",
     ]);
+    // Dòng ghi trước khi có cột giờ ca: không bịa dòng "Giờ ca".
+    expect(
+      describeChange(
+        entry({
+          table_name: "branch_settings",
+          action: "update",
+          old_data: { branch_name: "A" },
+          new_data: { branch_name: "A", shifts: shifts("23:00:00") },
+        })
+      )
+    ).toEqual([]);
   });
 
   it("đổi dữ liệu in trên tờ: một dòng 'đã đổi' (không phơi nội dung), kể cả khi chỉ đổi cột này", () => {

@@ -3,14 +3,20 @@ begin;
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c0', 'owner@example.test'),
-  ('00000000-0000-0000-0000-0000000000c1', 'admin@example.test');
+  ('00000000-0000-0000-0000-0000000000c1', 'admin@example.test'),
+  ('00000000-0000-0000-0000-0000000000c2', 'staff@example.test');
 insert into public.branches (id) values ('00000000-0000-0000-0000-0000000000ca');
 insert into public.branch_settings (branch_id, branch_name) values ('00000000-0000-0000-0000-0000000000ca', 'Quán A');
 insert into public.members (branch_id, user_id, is_admin) values
-  ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000c1', true);
+  ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000c1', true),
+  ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000c2', false);
 insert into private.owners (user_id) values ('00000000-0000-0000-0000-0000000000c0');
 
 do $$ begin
+  assert (select count(*) from pg_proc where proname = 'update_branch' and pronamespace = 'public'::regnamespace) = 1,
+    'bản update_branch 5 tham số cũ đã bỏ (không còn hai bản)';
+  assert not has_function_privilege('anon', 'public.update_branch(uuid, text, text, text, text, time[])', 'execute'),
+    'anon không gọi được update_branch';
   assert (select shifts from public.branch_settings where branch_id = '00000000-0000-0000-0000-0000000000ca')
     = '{08:00,12:00,12:00,17:00,17:00,23:00}'::time[], 'quán mới có giờ ca mặc định';
   -- Ghi thẳng giờ sai bị CHECK chặn (cả đường không qua RPC).
@@ -22,7 +28,7 @@ do $$ begin
   end;
 end $$;
 
--- Quản trị quán: không sửa được giờ ca qua RPC, ghi thẳng bị RLS bỏ qua.
+-- Quản trị quán và Nhân viên: không sửa được giờ ca qua RPC, ghi thẳng bị RLS bỏ qua.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1"}', true);
 do $$ begin
@@ -34,6 +40,17 @@ do $$ begin
   end;
   update public.branch_settings set shifts = '{07:00,12:00,12:00,17:00,17:00,23:30}';
   assert (select shifts[1] from public.branch_settings) = '08:00', 'ghi thẳng không được đổi giờ ca';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2"}', true);
+do $$ begin
+  begin
+    perform public.update_branch('00000000-0000-0000-0000-0000000000ca', 'Quán A', '', '', '',
+      '{07:00,12:00,12:00,17:00,17:00,23:30}');
+    assert false, 'Nhân viên không được sửa giờ ca';
+  exception when insufficient_privilege then null;
+  end;
+  update public.branch_settings set shifts = '{07:00,12:00,12:00,17:00,17:00,23:30}';
+  assert (select shifts[1] from public.branch_settings) = '08:00', 'Nhân viên ghi thẳng không đổi được giờ ca';
 end $$;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c0"}', true);
