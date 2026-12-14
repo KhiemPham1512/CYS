@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
   const body = payload && typeof payload.body === "string" ? payload.body : "";
   const rawKind = payload && payload.kind;
   const kind =
-    rawKind === "shift" || rawKind === "expiry" || rawKind === "update"
+    rawKind === "shift" || rawKind === "expiry" || rawKind === "use"
       ? rawKind
       : undefined;
 
@@ -33,6 +33,8 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const kind = event.notification.data && event.notification.data.kind;
+  const isExpiry = kind === "expiry";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
@@ -40,13 +42,16 @@ self.addEventListener("notificationclick", (event) => {
         for (const client of clients) {
           try {
             if (new URL(client.url).origin === self.location.origin) {
+              if (isExpiry) {
+                client.postMessage({ type: "open", kind: "expiry" });
+              }
               return client.focus();
             }
           } catch {
             // Bỏ qua URL không hợp lệ.
           }
         }
-        return self.clients.openWindow("/");
+        return self.clients.openWindow(isExpiry ? "/?open=expiry" : "/");
       })
   );
 });

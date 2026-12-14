@@ -49,19 +49,20 @@ export async function registerPush(): Promise<void> {
         importance: Notifications.AndroidImportance.DEFAULT,
       },
       {
-        id: "update",
-        name: "Bản cập nhật",
+        id: "use",
+        name: "Ghi dùng",
         importance: Notifications.AndroidImportance.DEFAULT,
       },
     ];
-    await Promise.all(
-      channels.map((c) =>
+    await Promise.all([
+      ...channels.map((c) =>
         Notifications.setNotificationChannelAsync(c.id, {
           name: c.name,
           importance: c.importance,
         })
-      )
-    );
+      ),
+      Notifications.deleteNotificationChannelAsync("update").catch(() => {}),
+    ]);
 
     let perm = await Notifications.getPermissionsAsync();
     if (perm.status !== "granted") {
@@ -126,4 +127,88 @@ export async function unregisterPush(): Promise<void> {
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+export type PushTarget = "expiry";
+
+function readPushKind(
+  response: Notifications.NotificationResponse | null | undefined
+): unknown {
+  const req = response?.notification?.request;
+  const trigger = req?.trigger as
+    { remoteMessage?: { data?: Record<string, unknown> } } | null | undefined;
+  return req?.content?.data?.kind ?? trigger?.remoteMessage?.data?.kind;
+}
+
+export function onPushOpen(cb: (target: PushTarget) => void): () => void {
+  if (Platform.OS === "android") {
+    try {
+      try {
+        const last = Notifications.getLastNotificationResponse();
+        if (readPushKind(last) === "expiry") {
+          cb("expiry");
+          Notifications.clearLastNotificationResponse();
+        }
+      } catch {
+        // Bỏ qua lỗi đọc thông báo khởi động app.
+      }
+      const sub = Notifications.addNotificationResponseReceivedListener(
+        (response) => {
+          try {
+            if (readPushKind(response) === "expiry") {
+              cb("expiry");
+              Notifications.clearLastNotificationResponse();
+            }
+          } catch {
+            // Bỏ qua lỗi xử lý thông báo.
+          }
+        }
+      );
+      return () => {
+        try {
+          sub.remove();
+        } catch {
+          // Bỏ qua lỗi gỡ listener.
+        }
+      };
+    } catch {
+      return () => {};
+    }
+  }
+
+  if (Platform.OS === "web") {
+    try {
+      if (typeof location !== "undefined") {
+        const params = new URLSearchParams(location.search);
+        if (params.get("open") === "expiry") {
+          cb("expiry");
+          if (typeof history !== "undefined") {
+            history.replaceState(null, "", location.pathname);
+          }
+        }
+      }
+      const sw =
+        typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+      if (!sw?.addEventListener) return () => {};
+      const onMessage = (event: MessageEvent) => {
+        const data = event?.data as
+          { type?: unknown; kind?: unknown } | undefined;
+        if (data?.type === "open" && data.kind === "expiry") {
+          cb("expiry");
+        }
+      };
+      sw.addEventListener("message", onMessage);
+      return () => {
+        try {
+          sw.removeEventListener?.("message", onMessage);
+        } catch {
+          // Bỏ qua lỗi gỡ listener.
+        }
+      };
+    } catch {
+      return () => {};
+    }
+  }
+
+  return () => {};
 }
