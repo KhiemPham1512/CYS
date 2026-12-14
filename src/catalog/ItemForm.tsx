@@ -18,23 +18,13 @@ import { useOnline } from "../lib/useOnline";
 import { saveItem, setHidden } from "./api";
 import { StorageFields } from "./StorageFields";
 import {
-  categoryOf,
-  defaultAfter,
   emptyForm,
-  groupCategories,
-  groupLine,
   inUseSwitchValue,
-  placeSpots,
-  prevId,
   type ItemFormValues,
   parseItemForm,
-  sameCategory,
-  type SheetCategory,
-  sortOrderAfter,
-  startOfCategoryAfter,
   toFormValues,
-  withCategory,
 } from "./itemFormModel";
+import { Chip, PlacementFields, usePlacement } from "./ItemPlacement";
 
 type Props = {
   visible: boolean;
@@ -85,29 +75,6 @@ function UnitToggle({
   );
 }
 
-function Chip({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={[styles.chip, selected && styles.chipSelected]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-    >
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function ItemForm({
   visible,
   groups,
@@ -136,60 +103,20 @@ export function ItemForm({
   >({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Loại trên tờ: một loại đã có của Nhóm, null = theo tên Nhóm, hoặc đang gõ Loại mới.
-  const [cat, setCat] = useState<SheetCategory | null>(null);
-  const [newCat, setNewCat] = useState<SheetCategory | null>(null);
-  const [after, setAfter] = useState<string | null>(null); // đứng sau món này; null = đầu Nhóm
-  // Nhóm đã chia loại thì món mới phải chọn loại (không ngầm theo tên Nhóm: ảnh sẽ in sai loại).
-  const [catPicked, setCatPicked] = useState(true);
-  const [catError, setCatError] = useState<string | null>(null);
-  const [origAfter, setOrigAfter] = useState<string | null | undefined>(); // vị trí lúc mở form sửa
+  const place = usePlacement(items, values.group_id, initial);
 
-  const selfId = initial?.id ?? null;
-  const line = useMemo(
-    () => groupLine(items, values.group_id, selfId),
-    [items, values.group_id, selfId]
-  );
-  const cats = useMemo(
-    () => groupCategories(items, values.group_id),
-    [items, values.group_id]
-  );
-  const chosenCat: SheetCategory | null = newCat
-    ? {
-        label: newCat.label.trim().toLocaleUpperCase("vi"),
-        zh: newCat.zh.trim(),
-      }
-    : cat;
-  // Chọn chỗ đứng trong loại đang chọn (Loại mới / theo tên Nhóm: trong cả Nhóm).
-  const scopeCat = newCat ? null : cat;
-  const spots = placeSpots(line, scopeCat);
-  const startAfter = startOfCategoryAfter(line, scopeCat);
-
-  // Chỉ đặt lại form khi mở form hoặc đổi món. Không theo dõi groups: realtime tải lại
+  // Chỉ đặt lại form khi mở form hoặc đổi món. Không theo dõi groups/items: realtime tải lại
   // Danh mục sẽ tạo mảng mới và xóa mất chữ người dùng đang gõ.
   const defaultGroupId = sortedGroups[0]?.id ?? "";
   const defaultGroupRef = useRef(defaultGroupId);
   defaultGroupRef.current = defaultGroupId;
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const openPlaceRef = useRef(place.open);
+  openPlaceRef.current = place.open;
   useEffect(() => {
     if (!visible) return;
     const groupId = initial?.group_id ?? defaultGroupRef.current;
-    const startCat = initial ? categoryOf(initial.sheet) : null;
-    const before = initial ? prevId(itemsRef.current, initial) : undefined;
     setValues(initial ? toFormValues(initial) : emptyForm(groupId));
-    setCat(startCat);
-    setNewCat(null);
-    setCatError(null);
-    setCatPicked(
-      !!initial || groupCategories(itemsRef.current, groupId).length === 0
-    );
-    setOrigAfter(before);
-    setAfter(
-      before !== undefined
-        ? before
-        : defaultAfter(groupLine(itemsRef.current, groupId, null), startCat)
-    );
+    openPlaceRef.current(groupId);
     setErrors({});
     setSubmitError(null);
     setBusy(false);
@@ -210,50 +137,22 @@ export function ItemForm({
 
   function pickGroup(groupId: string) {
     setField("group_id", groupId);
-    setCat(null);
-    setNewCat(null);
-    setCatPicked(groupCategories(items, groupId).length === 0);
-    setAfter(defaultAfter(groupLine(items, groupId, selfId), null));
-  }
-
-  function pickCat(c: SheetCategory | null) {
-    setCat(c);
-    setNewCat(null);
-    setCatPicked(true);
-    setCatError(null);
-    setAfter(defaultAfter(line, c));
+    place.changeGroup(groupId);
   }
 
   async function handleSave() {
     const parsed = parseItemForm(values);
-    const catProblem = !catPicked
-      ? "Chọn loại cho món"
-      : newCat && !chosenCat?.label
-        ? "Nhập tên loại"
-        : newCat &&
-            cats.some(
-              (c) => c.label.toLocaleUpperCase("vi") === chosenCat?.label
-            )
-          ? "Loại này đã có, chọn ở trên"
-          : null;
-    setCatError(catProblem);
+    const placeOk = place.validate();
     if (!parsed.ok) {
       setErrors(parsed.errors);
       return;
     }
-    if (catProblem) return;
-    const catChanged = !sameCategory(
-      initial ? categoryOf(initial.sheet) : null,
-      chosenCat
-    );
-    const moved =
-      !initial || after !== origAfter || values.group_id !== initial.group_id;
+    if (!placeOk) return;
     setBusy(true);
     setSubmitError(null);
     const res = await saveItem(branchId, initial?.id ?? null, {
       ...parsed.value,
-      ...(catChanged ? { sheet: withCategory(initial?.sheet, chosenCat) } : {}),
-      ...(moved ? { sort_order: sortOrderAfter(line, after) } : {}),
+      ...place.changes(),
     });
     setBusy(false);
     if (res.error) {
@@ -327,102 +226,20 @@ export function ItemForm({
 
           <Text style={styles.label}>Nhóm *</Text>
           <View style={styles.chipRow}>
-            {sortedGroups.map((g) => {
-              const selected = values.group_id === g.id;
-              return (
-                <Pressable
-                  key={g.id}
-                  style={[styles.chip, selected && styles.chipSelected]}
-                  onPress={() => pickGroup(g.id)}
-                  accessibilityRole="button"
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      selected && styles.chipTextSelected,
-                    ]}
-                  >
-                    {g.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {sortedGroups.map((g) => (
+              <Chip
+                key={g.id}
+                selected={values.group_id === g.id}
+                label={g.name}
+                onPress={() => pickGroup(g.id)}
+              />
+            ))}
           </View>
           {errors.group_id && (
             <Text style={styles.error}>{errors.group_id}</Text>
           )}
 
-          <Text style={styles.label}>Loại trên tờ (cột LOẠI ở Xuất ảnh)</Text>
-          <View style={styles.chipRow}>
-            {[
-              { key: "", c: null as SheetCategory | null },
-              ...cats.map((c) => ({ key: c.label, c })),
-            ].map(({ key, c }) => (
-              <Chip
-                key={key}
-                selected={catPicked && !newCat && sameCategory(cat, c)}
-                label={
-                  c ? `${c.label}${c.zh ? ` · ${c.zh}` : ""}` : "Theo tên Nhóm"
-                }
-                onPress={() => pickCat(c)}
-              />
-            ))}
-            <Chip
-              selected={newCat !== null}
-              label="+ Loại mới"
-              onPress={() => {
-                setNewCat({ label: "", zh: "" });
-                setCat(null);
-                setCatPicked(true);
-                setCatError(null);
-                setAfter(defaultAfter(line, null));
-              }}
-            />
-          </View>
-          {newCat && (
-            <>
-              <TextInput
-                style={styles.input}
-                placeholder="Tên loại (vd. NƯỚC PHA CHẾ)"
-                value={newCat.label}
-                onChangeText={(t) => {
-                  setNewCat({ ...newCat, label: t });
-                  setCatError(null);
-                }}
-                autoCapitalize="characters"
-                accessibilityLabel="Tên loại mới"
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Tên loại tiếng Trung"
-                value={newCat.zh}
-                onChangeText={(t) => setNewCat({ ...newCat, zh: t })}
-                accessibilityLabel="Tên loại mới tiếng Trung"
-              />
-            </>
-          )}
-          {catError && <Text style={styles.error}>{catError}</Text>}
-
-          {line.length > 0 && catPicked && (
-            <>
-              <Text style={styles.label}>Đứng sau món</Text>
-              <View style={styles.chipRow}>
-                <Chip
-                  selected={after === startAfter}
-                  label={scopeCat ? "Đầu loại" : "Đầu Nhóm"}
-                  onPress={() => setAfter(startAfter)}
-                />
-                {spots.map((i) => (
-                  <Chip
-                    key={i.id}
-                    selected={after === i.id}
-                    label={i.name}
-                    onPress={() => setAfter(i.id)}
-                  />
-                ))}
-              </View>
-            </>
-          )}
+          <PlacementFields place={place} />
 
           <Text style={styles.label}>Đơn vị tính *</Text>
           <TextInput
@@ -646,22 +463,6 @@ const styles = themedStyles((c: Palette) => ({
   unitBtnText: { fontSize: 14, fontWeight: "600", color: c.ink },
   unitBtnTextSelected: { color: c.onAccent },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 44,
-    justifyContent: "center",
-    backgroundColor: c.surface,
-  },
-  chipSelected: {
-    backgroundColor: c.accentDeep,
-    borderColor: c.accentDeep,
-  },
-  chipText: { fontSize: 14, fontWeight: "600", color: c.ink },
-  chipTextSelected: { color: c.onAccent },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
