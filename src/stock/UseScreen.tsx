@@ -172,10 +172,11 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     try {
       await enqueue(async () => {
         try {
+          setSaveError(null); // trước lệnh: lỗi Đang dùng báo trong lệnh không bị xóa mất
           const result = await action();
           if (!result) return;
-          setSaveError(result.error);
-          if (!result.error) applyRows(result.rows);
+          if (result.error) setSaveError(result.error);
+          else applyRows(result.rows);
         } catch {
           setSaveError("Không lưu được. Kiểm tra mạng.");
         }
@@ -186,22 +187,24 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   }
 
   // Món có hạn sau khui dài: sau khi lưu Ghi dùng, thêm Đang dùng rồi báo ngày khui → hạn.
-  const openTracked = async (itemIds: string[]) => {
-    const tracked = items.filter(
-      (i) => itemIds.includes(i.id) && tracksInUse(i)
-    );
+  // Chạy trong hàng đợi: lệnh + kế tiếp hủy lần dùng thì DB gỡ đúng dòng Đang dùng vừa thêm.
+  const openTracked = async (uses: { id: string; item_id: string }[]) => {
+    const byItem = new Map(items.map((i) => [i.id, i]));
+    const tracked = uses.filter((u) => {
+      const item = byItem.get(u.item_id);
+      return item !== undefined && tracksInUse(item);
+    });
     const { error: err, rows } = await openInUse(
       branchId,
-      tracked.map((i) => i.id)
+      tracked.map((u) => ({ item_id: u.item_id, use_id: u.id }))
     );
     // shortcut: Ghi dùng đã lưu mà Đang dùng lỗi thì chỉ báo, không hoàn tác Ghi dùng.
     if (err) {
       setSaveError(err);
       return;
     }
-    const byId = new Map(tracked.map((i) => [i.id, i]));
     const lines = rows.flatMap((r) => {
-      const item = byId.get(r.item_id);
+      const item = byItem.get(r.item_id);
       return (item && inUseNotice(item, r.opened_on)) || [];
     });
     if (lines.length > 0) setNotice(lines);
@@ -210,7 +213,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
   const quickUse = (item: Tables<"items">) =>
     runQuick(item.id, async () => {
       const result = await saveUses(branchId, [{ item_id: item.id, qty: 1 }]);
-      if (!result.error) void openTracked([item.id]);
+      if (!result.error) await openTracked(result.rows);
       return result;
     });
 
@@ -237,14 +240,13 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     // Chung hàng đợi với −/+ để nút + sau đó thấy đúng thứ tự các lần dùng.
     const { error: err } = await enqueue(async () => {
       const result = await saveUses(branchId, uses);
-      if (!result.error) applyRows(result.rows); // trước khi lệnh xếp hàng kế tiếp chạy
+      if (result.error) return result;
+      applyRows(result.rows); // trước khi lệnh xếp hàng kế tiếp chạy
+      await openTracked(result.rows);
       return result;
     });
     if (err) setSaveError(err);
-    else {
-      void openTracked(uses.map((r) => r.item_id));
-      setInputs({});
-    }
+    else setInputs({});
     busy.current = false;
     setSaving(false);
   }

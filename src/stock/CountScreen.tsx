@@ -217,7 +217,10 @@ export function CountScreen({ branchId }: Props) {
     // shortcut: Kiểm kho đã lưu mà Đang dùng lỗi thì chỉ báo, không hoàn tác (giống Ghi dùng).
     const opened = openedByCount(rows, itemsById);
     if (opened.length)
-      void openInUse(branchId, opened).then(({ error: e }) =>
+      void openInUse(
+        branchId,
+        opened.map((item_id) => ({ item_id }))
+      ).then(({ error: e }) =>
         setInUseNote(
           e ??
             `Đã thêm vào Đang dùng: ${opened
