@@ -243,7 +243,7 @@ export type Database = {
           id: string;
           branch_id: string;
           body: string;
-          image_path: string | null; // ảnh ở bucket shift-images, giữ 30 ngày
+          image_path: string | null; // ảnh ở bucket shift-images, giữ 7 ngày
           created_by: string;
           created_at: string;
         };

@@ -83,7 +83,7 @@ export async function sendShiftMessage(
 }
 
 // Chỉ Quản trị quán xóa được (RLS); người khác xóa thì DB bỏ qua, không báo lỗi.
-// Tin có ảnh thì xóa luôn file; xóa file lỗi thì bỏ qua (lần dọn ảnh quá 30 ngày sẽ xóa).
+// Tin có ảnh thì xóa luôn file; xóa file lỗi thì bỏ qua (lần dọn ảnh quá 7 ngày sẽ xóa).
 export async function deleteShiftMessage(
   id: string,
   image?: string
@@ -141,7 +141,7 @@ export async function pickShiftImage(): Promise<
   return { bytes, format };
 }
 
-// Tải ảnh lên thư mục của quán rồi gửi tin chỉ có ảnh. Gửi tin lỗi thì file mồ côi tự bị dọn sau 30 ngày.
+// Tải ảnh lên thư mục của quán rồi gửi tin chỉ có ảnh. Gửi tin lỗi thì file mồ côi tự bị dọn sau 7 ngày.
 export async function sendShiftImage(
   branchId: string,
   image: PickedImage
@@ -181,7 +181,7 @@ export async function signShiftImages(
   return new Map(paths.map((p) => [p, signed.get(p)?.url ?? null]));
 }
 
-// Ảnh giữ 30 ngày: mở Bàn giao ca thì máy thành viên xóa ảnh quá hạn của quán (RLS chỉ cho xóa ảnh quá 30 ngày).
+// Ảnh giữ 7 ngày: mở Bàn giao ca thì máy thành viên xóa ảnh quá hạn của quán (RLS chỉ cho xóa ảnh quá 7 ngày).
 // Mỗi quán một lần mỗi lần mở app; lỗi (mạng, máy chủ) thì lần mở khung sau dọn lại.
 // shortcut: mỗi lần mở app dọn tối đa 100 ảnh cũ nhất mỗi quán; quán gửi > 100 ảnh/ngày thì lặp list/remove trong hàm.
 const cleaned = new Set<string>();
