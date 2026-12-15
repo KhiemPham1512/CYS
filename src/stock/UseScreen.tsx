@@ -30,7 +30,7 @@ import {
   totalQty,
   usageCounts,
 } from "./ledger";
-import { formatStockQty, parseQty, round4 } from "./qty";
+import { formatStockQty, parseQty, qtyOptsOf, round4 } from "./qty";
 import { ShiftButton } from "../shift/ShiftChat";
 import { Glyph } from "../ui/icons";
 import { Toast } from "../ui/Toast";
@@ -148,10 +148,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     for (const item of items) {
       const raw = inputs[item.id] ?? "";
       if (!raw.trim()) continue;
-      const r = parseQty(raw, {
-        caseSize: item.case_size,
-        byPercent: item.record_by_percent,
-      });
+      const r = parseQty(raw, qtyOptsOf(item));
       if (!r.ok) errors[item.id] = r.error;
       else if (r.value > 0) rows.push({ item_id: item.id, qty: r.value });
     }

@@ -46,6 +46,15 @@ export function diffItemEdits(
         }
         continue;
       }
+      if (key === "units") {
+        if (
+          JSON.stringify(parsed.value.units) !==
+          JSON.stringify(original.value.units)
+        ) {
+          changes[key] = parsed.value[key];
+        }
+        continue;
+      }
       if (parsed.value[key] !== original.value[key])
         changes[key] = parsed.value[key];
     }

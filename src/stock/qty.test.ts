@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type ExtraUnit,
   formatItemQty,
   formatQty,
   formatSheetQty,
@@ -7,6 +8,10 @@ import {
   OPEN_CASE_SIZE,
   parseAdjust,
   parseQty,
+  qtyOptsOf,
+  readUnits,
+  unitHint,
+  unitKey,
 } from "./qty";
 
 describe("parseQty", () => {
@@ -400,5 +405,241 @@ describe("thùng chưa rõ quy cách (OPEN_CASE_SIZE): thùng và bịch đếm 
         splitCases: false,
       })
     ).toBe("6 bình");
+  });
+});
+
+describe("Đơn vị phụ (units)", () => {
+  const kgUnits: ExtraUnit[] = [{ name: "kg", size: 10 }];
+  const stickUnits: ExtraUnit[] = [{ name: "Cây", size: 20 }];
+
+  it("unitKey chuẩn hóa hoa thường, dấu tiếng Việt, đ và khoảng trắng", () => {
+    expect(unitKey("Cây")).toBe("cay");
+    expect(unitKey(" KG ")).toBe("kg");
+    expect(unitKey("Đĩa  nhỏ")).toBe("dia nho");
+    expect(unitKey("  hộp   lớn  ")).toBe("hop lon");
+  });
+
+  it("readUnits lọc bỏ dữ liệu sai kiểu và giữ tối đa 3 đơn vị", () => {
+    expect(readUnits(null)).toEqual([]);
+    expect(readUnits(undefined)).toEqual([]);
+    expect(readUnits({})).toEqual([]);
+    expect(readUnits("kg")).toEqual([]);
+    expect(readUnits([])).toEqual([]);
+
+    expect(
+      readUnits([
+        null,
+        "kg",
+        { name: "", size: 10 },
+        { name: "   ", size: 5 },
+        { name: 123, size: 10 },
+        { name: "kg", size: 0 },
+        { name: "kg", size: -2 },
+        { name: "kg", size: Number.NaN },
+        { name: "kg", size: Number.POSITIVE_INFINITY },
+        { name: "kg", size: "10" },
+        { name: "  kg ", size: 10 },
+      ])
+    ).toEqual([{ name: "kg", size: 10 }]);
+
+    expect(
+      readUnits([
+        { name: "a", size: 1 },
+        { name: "b", size: 2 },
+        { name: "c", size: 3 },
+        { name: "d", size: 4 },
+      ])
+    ).toEqual([
+      { name: "a", size: 1 },
+      { name: "b", size: 2 },
+      { name: "c", size: 3 },
+    ]);
+  });
+
+  it("qtyOptsOf chuyển thông tin món thành ParseQtyOptions", () => {
+    expect(qtyOptsOf(undefined)).toEqual({
+      caseSize: null,
+      byPercent: false,
+      units: [],
+    });
+    expect(
+      qtyOptsOf({
+        case_size: 12,
+        record_by_percent: false,
+        units: [
+          { name: "kg", size: 10 },
+          { name: "", size: 5 },
+        ],
+      })
+    ).toEqual({
+      caseSize: 12,
+      byPercent: false,
+      units: [{ name: "kg", size: 10 }],
+    });
+    expect(qtyOptsOf({ case_size: null, record_by_percent: true })).toEqual({
+      caseSize: null,
+      byPercent: true,
+      units: [],
+    });
+  });
+
+  it("parseQty quy đổi đơn vị phụ và báo lỗi khi đơn vị không khớp", () => {
+    const bagOpts = { caseSize: null, byPercent: false, units: kgUnits };
+    expect(parseQty("2,5kg", bagOpts)).toEqual({ ok: true, value: 0.25 });
+    expect(parseQty("2.5 KG", bagOpts)).toEqual({ ok: true, value: 0.25 });
+    expect(parseQty("1+5kg", bagOpts)).toEqual({ ok: true, value: 1.5 });
+
+    const packOpts = { caseSize: 1, byPercent: false, units: stickUnits };
+    expect(parseQty("1T+4 cây", packOpts)).toEqual({ ok: true, value: 1.2 });
+    expect(parseQty("4 cay", packOpts)).toEqual({ ok: true, value: 0.2 });
+    expect(parseQty("3 hop", packOpts)).toEqual({
+      ok: false,
+      error: 'Món này không có đơn vị "hop"',
+    });
+
+    // T vẫn giữ nghĩa thùng; kết quả làm tròn 4 chữ số thập phân.
+    expect(
+      parseQty("1T", { caseSize: 10, byPercent: false, units: kgUnits })
+    ).toEqual({ ok: true, value: 10 });
+    expect(
+      parseQty("1g", {
+        caseSize: null,
+        byPercent: false,
+        units: [{ name: "g", size: 3 }],
+      })
+    ).toEqual({ ok: true, value: 0.3333 });
+
+    // parseAdjust truyền opts xuống parseQty nên +/- cũng hỗ trợ đơn vị phụ.
+    expect(parseAdjust("+5kg", 1, bagOpts)).toEqual({ ok: true, value: 1.5 });
+    expect(parseAdjust("-5kg", 1, bagOpts)).toEqual({ ok: true, value: 0.5 });
+  });
+
+  it("formatQty và formatItemQty tách phần lẻ theo đơn vị phụ đầu tiên", () => {
+    expect(
+      formatQty(0.25, {
+        caseSize: null,
+        unit: "Bao",
+        byPercent: false,
+        units: kgUnits,
+      })
+    ).toBe("2,5 kg");
+    expect(
+      formatQty(1.25, {
+        caseSize: null,
+        unit: "Bao",
+        byPercent: false,
+        units: kgUnits,
+      })
+    ).toBe("1 bao 2,5 kg");
+    expect(
+      formatQty(0.2, {
+        caseSize: 1,
+        unit: "Thùng",
+        byPercent: false,
+        units: stickUnits,
+      })
+    ).toBe("4 cây");
+    expect(
+      formatQty(3, {
+        caseSize: null,
+        unit: "Bao",
+        byPercent: false,
+        units: kgUnits,
+      })
+    ).toBe("3 bao");
+    expect(
+      formatQty(12.5, {
+        caseSize: 10,
+        unit: "Bao",
+        byPercent: false,
+        units: kgUnits,
+      })
+    ).toBe("1 thùng 2 bao 5 kg");
+    expect(
+      formatItemQty(
+        {
+          case_size: null,
+          unit: "Bao",
+          record_by_percent: false,
+          units: kgUnits,
+        },
+        1.25
+      )
+    ).toBe("1 bao 2,5 kg");
+  });
+
+  it("formatStockQty giữ được cách viết đơn vị phụ trong qtyText", () => {
+    const pack = {
+      case_size: 1,
+      unit: "Thùng",
+      record_by_percent: false,
+      units: stickUnits,
+    };
+    expect(formatStockQty(pack, 0.2, "4 cây")).toBe("4 cây");
+    expect(formatStockQty(pack, 1.2, "1T+4 cây")).toBe("1 thùng 4 cây");
+
+    const bag = {
+      case_size: null,
+      unit: "Bao",
+      record_by_percent: false,
+      units: kgUnits,
+    };
+    expect(formatStockQty(bag, 1.25, "1+2,5kg")).toBe("1 bao 2,5 kg");
+  });
+
+  it("món không có đơn vị phụ định dạng giống hệt trước đây", () => {
+    expect(
+      formatQty(0.25, { caseSize: null, unit: "Bao", byPercent: false })
+    ).toBe("0,25 bao");
+    expect(
+      formatQty(1.25, {
+        caseSize: null,
+        unit: "Bao",
+        byPercent: false,
+        units: [],
+      })
+    ).toBe("1,25 bao");
+    expect(
+      formatQty(12.5, {
+        caseSize: 10,
+        unit: "Bao",
+        byPercent: false,
+        units: [],
+      })
+    ).toBe("1 thùng 2,5 bao");
+    expect(
+      formatItemQty(
+        { case_size: null, unit: "Bao", record_by_percent: false, units: [] },
+        1.25
+      )
+    ).toBe("1,25 bao");
+    expect(
+      formatStockQty(
+        { case_size: null, unit: "Bao", record_by_percent: false, units: [] },
+        1.25,
+        "1,25"
+      )
+    ).toBe("1,25 bao");
+  });
+
+  it("unitHint trả về chuỗi gợi ý hoặc null khi không có đơn vị phụ", () => {
+    expect(unitHint(undefined)).toBeNull();
+    expect(unitHint({ unit: "Bao" })).toBeNull();
+    expect(unitHint({ unit: "Bao", units: [] })).toBeNull();
+    expect(
+      unitHint({ unit: "Bao", units: [{ name: "", size: 10 }] })
+    ).toBeNull();
+    expect(unitHint({ unit: "Bao", units: [{ name: "kg", size: 10 }] })).toBe(
+      "Gõ kèm đơn vị: kg (1 bao = 10 kg)"
+    );
+    expect(
+      unitHint({
+        unit: "Bao",
+        units: [
+          { name: "kg", size: 2.5 },
+          { name: "lạng", size: 25 },
+        ],
+      })
+    ).toBe("Gõ kèm đơn vị: kg (1 bao = 2,5 kg), lạng (1 bao = 25 lạng)");
   });
 });

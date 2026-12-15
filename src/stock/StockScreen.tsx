@@ -64,6 +64,8 @@ import {
   OPEN_CASE_SIZE,
   parseAdjust,
   parseQty,
+  qtyOptsOf,
+  readUnits,
 } from "./qty";
 
 type Props = {
@@ -217,10 +219,7 @@ export function StockScreen({ branchId }: Props) {
   // Gõ "+2" / "-1" thì hiện số sau khi lưu để người dùng chắc chắn trước khi bấm.
   const adjustPreview = useMemo(() => {
     if (!selectedItem || !/^[+\-−]/.test(adjustInput.trim())) return null;
-    const opts = {
-      caseSize: selectedItem.case_size,
-      byPercent: selectedItem.record_by_percent,
-    };
+    const opts = qtyOptsOf(selectedItem);
     const r = parseAdjust(adjustInput, totalQty(selectedLots), opts);
     return r.ok
       ? formatQty(r.value, {
@@ -274,10 +273,7 @@ export function StockScreen({ branchId }: Props) {
       setAdjustError("Không lưu được. Kiểm tra mạng.");
       return;
     }
-    const parsed = parseAdjust(adjustInput, expected, {
-      caseSize: selectedItem.case_size,
-      byPercent: selectedItem.record_by_percent,
-    });
+    const parsed = parseAdjust(adjustInput, expected, qtyOptsOf(selectedItem));
     if (!parsed.ok || parsed.value === expected) {
       busy.current = false;
       setSavingAdjust(false);
@@ -307,10 +303,7 @@ export function StockScreen({ branchId }: Props) {
 
   async function handleAssignMfg() {
     if (!selectedItem || !mfgLot || !online || busy.current) return;
-    const parsedQty = parseQty(mfgQtyInput, {
-      caseSize: selectedItem.case_size,
-      byPercent: selectedItem.record_by_percent,
-    });
+    const parsedQty = parseQty(mfgQtyInput, qtyOptsOf(selectedItem));
     const parsedDate = parseShortDate(mfgDateInput, new Date());
 
     let hasErr = false;
@@ -327,6 +320,7 @@ export function StockScreen({ branchId }: Props) {
           unit: selectedItem.unit,
           byPercent: selectedItem.record_by_percent,
           splitCases: false,
+          units: readUnits(selectedItem.units),
         })}`
       );
       hasErr = true;
@@ -486,6 +480,7 @@ export function StockScreen({ branchId }: Props) {
             unit: item.unit,
             byPercent: item.record_by_percent,
             splitCases: false,
+            units: readUnits(item.units),
           };
           const total = lots ? totalQty(lots) : 0;
           const totalText = formatStockQty(item, total, texts.get(item.id));
@@ -645,6 +640,7 @@ export function StockScreen({ branchId }: Props) {
                             unit: selectedItem.unit,
                             byPercent: selectedItem.record_by_percent,
                             splitCases: false,
+                            units: readUnits(selectedItem.units),
                           })}
                         </Text>
                       ))}
@@ -782,6 +778,7 @@ export function StockScreen({ branchId }: Props) {
                                   unit: selectedItem.unit,
                                   byPercent: selectedItem.record_by_percent,
                                   splitCases: false,
+                                  units: readUnits(selectedItem.units),
                                 })}
                               </Text>
                             </Pressable>

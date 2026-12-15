@@ -14,7 +14,7 @@ import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { loadMovements, subscribeMovements } from "../stock/api";
 import { localDate, stockByItem, totalQty } from "../stock/ledger";
-import { formatItemQty, parseQty } from "../stock/qty";
+import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
 import {
   deleteDraft,
   loadBranchSheet,
@@ -163,10 +163,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
     for (const item of groupItems) {
       const raw = inputs[item.id] ?? "";
       if (!raw.trim()) continue;
-      const r = parseQty(raw, {
-        caseSize: item.case_size,
-        byPercent: item.record_by_percent,
-      });
+      const r = parseQty(raw, qtyOptsOf(item));
       if (!r.ok) errors[item.id] = r.error;
       else {
         values[item.id] = r.value;
@@ -376,10 +373,12 @@ export function OrderScreen({ branchId, branchName }: Props) {
     ? (() => {
         const stock = totalQty(lotsByItem.get(editingItem.id) ?? []);
         const coming = incoming.get(editingItem.id) ?? 0;
+        const hint = unitHint(editingItem);
         return [
           `Tồn kho thực tế: ${formatItemQty(editingItem, stock)}`,
           `Hàng đang về: ${formatItemQty(editingItem, coming)}`,
           `Tồn kho dự tính: ${formatItemQty(editingItem, projectedQty(stock, coming))}`,
+          ...(hint ? [hint] : []),
         ];
       })()
     : [];

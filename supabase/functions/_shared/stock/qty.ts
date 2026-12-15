@@ -3,9 +3,12 @@
 // Khi biết quy cách thật thì sửa case_size trong Danh mục và đổi lại số tồn cũ.
 export const OPEN_CASE_SIZE = 1000;
 
+export type ExtraUnit = { name: string; size: number }; // 1 đơn vị chính = size <name>
+
 export type ParseQtyOptions = {
   caseSize: number | null;
   byPercent: boolean;
+  units?: readonly ExtraUnit[];
 };
 
 export type ParseQtyResult =
@@ -16,7 +19,45 @@ export type FormatQtyOptions = {
   unit: string;
   byPercent: boolean;
   splitCases?: boolean;
+  units?: readonly ExtraUnit[];
 };
+
+export function unitKey(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/\s+/g, " ");
+}
+
+export function readUnits(raw: unknown): ExtraUnit[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExtraUnit[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const { name, size } = entry as { name?: unknown; size?: unknown };
+    if (typeof name !== "string" || typeof size !== "number") continue;
+    const trimmed = name.trim();
+    if (!trimmed || !Number.isFinite(size) || size <= 0) continue;
+    out.push({ name: trimmed, size });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+export function qtyOptsOf(
+  item:
+    | { case_size: number | null; record_by_percent: boolean; units?: unknown }
+    | undefined
+): ParseQtyOptions {
+  return {
+    caseSize: item?.case_size ?? null,
+    byPercent: item?.record_by_percent ?? false,
+    units: readUnits(item?.units),
+  };
+}
 
 export function round4(n: number): number {
   const rounded = Math.round(n * 10000) / 10000;
@@ -62,7 +103,25 @@ export function parseQty(input: string, opts: ParseQtyOptions): ParseQtyResult {
 
     const match = /^(\d+(?:[.,]\d+)?)\s*([tT%])?$/.exec(term);
     if (!match) {
-      return { ok: false, error: "Số lượng không hợp lệ" };
+      const unitMatch = /^(\d+(?:[.,]\d+)?)\s*([^\d+%()]+)$/.exec(term);
+      if (!unitMatch) {
+        return { ok: false, error: "Số lượng không hợp lệ" };
+      }
+      const num = Number(unitMatch[1].replace(",", "."));
+      if (!Number.isFinite(num) || num < 0) {
+        return { ok: false, error: "Số lượng không hợp lệ" };
+      }
+      const rawSuffix = unitMatch[2].trim();
+      const key = unitKey(rawSuffix);
+      const found = opts.units?.find((u) => unitKey(u.name) === key);
+      if (!found || found.size <= 0) {
+        if (!/\p{L}/u.test(rawSuffix)) {
+          return { ok: false, error: "Số lượng không hợp lệ" };
+        }
+        return { ok: false, error: `Món này không có đơn vị "${rawSuffix}"` };
+      }
+      total += num / found.size;
+      continue;
     }
 
     const num = Number(match[1].replace(",", "."));
@@ -96,7 +155,8 @@ export function parseQty(input: string, opts: ParseQtyOptions): ParseQtyResult {
 function formatRest(
   rest: number,
   unitLower: string,
-  byPercent: boolean
+  byPercent: boolean,
+  units?: readonly ExtraUnit[]
 ): string {
   const r = round4(rest);
   if (r === 0) {
@@ -111,6 +171,19 @@ function formatRest(
       return whole > 0 ? `${whole + 1}(1:${pct}%)` : `1(${pct}%)`;
     }
     return `${whole} ${unitLower}`;
+  }
+
+  // shortcut: phần lẻ chỉ hiện theo đơn vị phụ đầu tiên, làm tròn 2 số lẻ; cần chọn đơn vị hiện thì thêm cờ trong items.units.
+  if (units && units.length > 0) {
+    const whole = Math.floor(r + 1e-9);
+    const frac = round4(r - whole);
+    if (frac > 0) {
+      const sub = Math.round(frac * units[0].size * 100) / 100;
+      const subUnit = units[0].name.trim().toLowerCase();
+      return whole > 0
+        ? `${whole} ${unitLower} ${formatDecimal(sub)} ${subUnit}`
+        : `${formatDecimal(sub)} ${subUnit}`;
+    }
   }
 
   return `${formatDecimal(r)} ${unitLower}`;
@@ -137,16 +210,21 @@ export function formatQty(qty: number, opts: FormatQtyOptions): string {
     if (rest === 0) {
       return `${cases} thùng`;
     }
-    return `${cases} thùng ${formatRest(rest, unitLower, opts.byPercent)}`;
+    return `${cases} thùng ${formatRest(rest, unitLower, opts.byPercent, opts.units)}`;
   }
 
-  return formatRest(q, unitLower, opts.byPercent);
+  return formatRest(q, unitLower, opts.byPercent, opts.units);
 }
 
 // Định dạng số lượng theo quy cách của món; món chưa tải (undefined) thì in số trần.
 export function formatItemQty(
   item:
-    | { case_size: number | null; unit: string; record_by_percent: boolean }
+    | {
+        case_size: number | null;
+        unit: string;
+        record_by_percent: boolean;
+        units?: unknown;
+      }
     | undefined,
   qty: number
 ): string {
@@ -154,22 +232,26 @@ export function formatItemQty(
     caseSize: item?.case_size ?? null,
     unit: item?.unit ?? "",
     byPercent: item?.record_by_percent ?? false,
+    units: readUnits(item?.units),
   });
 }
 
 // Tồn kho/Kiểm kho/Ghi dùng: giữ nguyên cách viết thùng/lẻ của người dùng nếu tổng vẫn khớp, ngược lại hiện đơn vị lẻ.
 export function formatStockQty(
   item:
-    | { case_size: number | null; unit: string; record_by_percent: boolean }
+    | {
+        case_size: number | null;
+        unit: string;
+        record_by_percent: boolean;
+        units?: unknown;
+      }
     | undefined,
   qty: number,
   qtyText?: string | null
 ): string {
+  const units = readUnits(item?.units);
   if (item && qtyText && qtyText.trim()) {
-    const parsed = parseQty(qtyText, {
-      caseSize: item.case_size,
-      byPercent: item.record_by_percent,
-    });
+    const parsed = parseQty(qtyText, qtyOptsOf(item));
     if (parsed.ok && round4(parsed.value) === round4(qty)) {
       let cases = 0;
       for (const part of qtyText.split("+")) {
@@ -183,7 +265,7 @@ export function formatStockQty(
       const head = cases > 0 ? `${cases} thùng` : "";
       const tail =
         rest > 0 || cases === 0
-          ? formatRest(rest, unitLower, item.record_by_percent)
+          ? formatRest(rest, unitLower, item.record_by_percent, units)
           : "";
       return [head, tail].filter(Boolean).join(" ");
     }
@@ -194,7 +276,25 @@ export function formatStockQty(
     unit: item?.unit ?? "",
     byPercent: item?.record_by_percent ?? false,
     splitCases: false,
+    units,
   });
+}
+
+export function unitHint(
+  item: { unit: string; units?: unknown } | undefined
+): string | null {
+  if (!item) return null;
+  const units = readUnits(item.units);
+  if (units.length === 0) return null;
+  const mainUnit = item.unit.trim().toLowerCase();
+  return (
+    "Gõ kèm đơn vị: " +
+    units
+      .map(
+        (u) => `${u.name} (1 ${mainUnit} = ${formatDecimal(u.size)} ${u.name})`
+      )
+      .join(", ")
+  );
 }
 
 // Ô Điều chỉnh tồn kho: số không dấu = số mới; "+x" / "-x" = cộng/trừ vào số đang có.

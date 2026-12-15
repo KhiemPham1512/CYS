@@ -33,7 +33,10 @@ import {
   formatStockQty,
   OPEN_CASE_SIZE,
   parseQty,
+  qtyOptsOf,
+  readUnits,
   round4,
+  unitHint,
 } from "./qty";
 
 type Props = {
@@ -150,10 +153,7 @@ export function CountScreen({ branchId }: Props) {
       const raw = inputs[item.id] ?? "";
       const trimmed = raw.trim();
       if (!trimmed) continue;
-      const parsed = parseQty(trimmed, {
-        caseSize: item.case_size,
-        byPercent: item.record_by_percent,
-      });
+      const parsed = parseQty(trimmed, qtyOptsOf(item));
       if (!parsed.ok) {
         errors[item.id] = parsed.error;
       } else {
@@ -319,6 +319,7 @@ export function CountScreen({ branchId }: Props) {
               unit: item?.unit ?? "",
               byPercent: item?.record_by_percent ?? false,
               splitCases: false,
+              units: readUnits(item?.units),
             };
             const name = item?.name ?? d.item_id;
             const expectedText = formatQty(d.expected, opts);
@@ -376,6 +377,7 @@ export function CountScreen({ branchId }: Props) {
   const editingItem = editingItemId
     ? (itemsById.get(editingItemId) ?? null)
     : null;
+  const editingHint = unitHint(editingItem ?? undefined);
   const editingQty = editingItem
     ? validation.parsedValues[editingItem.id]
     : undefined;
@@ -536,7 +538,14 @@ export function CountScreen({ branchId }: Props) {
             ? `${editingItem.name}${editingItem.name_zh ? ` · ${editingItem.name_zh}` : ""}`
             : ""
         }
-        info={editingItem ? [`Đơn vị tính: ${editingItem.unit}`] : []}
+        info={
+          editingItem
+            ? [
+                `Đơn vị tính: ${editingItem.unit}`,
+                ...(editingHint ? [editingHint] : []),
+              ]
+            : []
+        }
         label="Số đếm được"
         value={editingItem ? (inputs[editingItem.id] ?? "") : ""}
         error={editingError}

@@ -23,7 +23,7 @@ import { useOnline } from "../lib/useOnline";
 import { formatDate, parseShortDate } from "../stock/date";
 import { useSaveGuard } from "../lib/useSaveGuard";
 import { omitKeys } from "../lib/omitKeys";
-import { formatItemQty, parseQty } from "../stock/qty";
+import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
 import {
   planGroupSettle,
   owedBreakdown,
@@ -44,6 +44,9 @@ export function OwedScreen({ branchId }: Props) {
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);
   const [items, setItems] = useState<Tables<"items">[]>([]);
   const [owed, setOwed] = useState<OwedRow[]>([]);
+  const [notesByItem, setNotesByItem] = useState<Map<string, string[]>>(
+    () => new Map()
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const { saving, busy, runSave } = useSaveGuard(online);
@@ -70,6 +73,7 @@ export function OwedScreen({ branchId }: Props) {
       setGroups([...catalog.groups].sort(compareGroups));
       setItems(catalog.items);
       setOwed(rec.owed);
+      setNotesByItem(rec.owedNotes);
     } catch {
       if (request === latestRequest.current) setError(true);
     } finally {
@@ -133,10 +137,7 @@ export function OwedScreen({ branchId }: Props) {
     const rawMfg = (mfgInputs[item.id] ?? "").trim();
     if (!rawStill && !rawMfg) return null;
 
-    const qtyOpts = {
-      caseSize: item.case_size ?? null,
-      byPercent: item.record_by_percent ?? false,
-    };
+    const qtyOpts = qtyOptsOf(item);
     const stillParsed = rawStill ? parseQty(rawStill, qtyOpts) : null;
     const stillText = !rawStill
       ? formatItemQty(item, waiting)
@@ -169,10 +170,7 @@ export function OwedScreen({ branchId }: Props) {
     const inputs: SettleLineInput[] = [];
 
     for (const { item, waiting } of entries) {
-      const qtyOpts = {
-        caseSize: item.case_size ?? null,
-        byPercent: item.record_by_percent ?? false,
-      };
+      const qtyOpts = qtyOptsOf(item);
       const itemErrs: string[] = [];
 
       let stillMissing = waiting;
@@ -293,6 +291,7 @@ export function OwedScreen({ branchId }: Props) {
               <Text style={styles.groupHeader}>{group.name}</Text>
               {entries.map(({ item, waiting }) => {
                 const summary = formatEditedSummary(item, waiting);
+                const notes = notesByItem.get(item.id);
                 return (
                   <Pressable
                     key={item.id}
@@ -320,6 +319,11 @@ export function OwedScreen({ branchId }: Props) {
                         )
                         .join(" · ")}
                     </Text>
+                    {notes && notes.length > 0 && (
+                      <Text style={styles.metaInline}>
+                        Lý do: {notes.join(" · ")}
+                      </Text>
+                    )}
                     {summary && (
                       <Text style={styles.summaryText}>{summary}</Text>
                     )}
@@ -381,6 +385,11 @@ export function OwedScreen({ branchId }: Props) {
                       }))
                     }
                   />
+                  {unitHint(editingItem) && (
+                    <Text style={styles.metaInline}>
+                      {unitHint(editingItem)}
+                    </Text>
+                  )}
 
                   {usesMfgDate(editingItem) && (
                     <>

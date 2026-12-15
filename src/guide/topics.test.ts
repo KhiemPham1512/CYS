@@ -24,7 +24,11 @@ describe("Hướng dẫn", () => {
     expect(checks.length).toBeGreaterThan(5);
     for (const { input, qty } of checks) {
       expect(
-        parseQty(input, { caseSize: qty.caseSize, byPercent: !!qty.byPercent }),
+        parseQty(input, {
+          caseSize: qty.caseSize,
+          byPercent: !!qty.byPercent,
+          units: qty.units,
+        }),
         input
       ).toEqual({ ok: true, value: qty.value });
     }

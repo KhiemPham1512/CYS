@@ -36,6 +36,7 @@ describe("parseItemForm", () => {
       record_by_percent: false,
       skip_count: true,
       storage: emptyStorageForm(),
+      units: [],
     });
     expect(res).toEqual({
       ok: true,
@@ -56,6 +57,7 @@ describe("parseItemForm", () => {
         record_by_percent: false,
         skip_count: true,
         storage: {},
+        units: [],
       },
     });
   });
@@ -87,6 +89,7 @@ describe("parseItemForm", () => {
         record_by_percent: false,
         skip_count: false,
         storage: {},
+        units: [],
       },
     });
   });
@@ -147,6 +150,7 @@ describe("toFormValues", () => {
       toFormValues({
         sheet: {},
         storage: {},
+        units: [],
         id: "1",
         branch_id: "b1",
         group_id: "g1",
@@ -168,7 +172,7 @@ describe("toFormValues", () => {
         created_at: "",
         updated_at: "",
         sort_order: 1000,
-      } as Parameters<typeof toFormValues>[0])
+      })
     ).toEqual({
       name: "Sữa tươi",
       name_zh: "",
@@ -186,6 +190,7 @@ describe("toFormValues", () => {
       record_by_percent: true,
       skip_count: true,
       storage: emptyStorageForm(),
+      units: [],
     });
   });
 
@@ -194,6 +199,7 @@ describe("toFormValues", () => {
       const form = toFormValues({
         sheet: {},
         storage: {},
+        units: [],
         id: "1",
         branch_id: "b1",
         group_id: "g1",
@@ -234,6 +240,7 @@ describe("bảo quản (storage) trong itemFormModel", () => {
     const form = toFormValues({
       sheet: {},
       storage,
+      units: [],
       id: "1",
       branch_id: "b1",
       group_id: "g1",
@@ -296,6 +303,192 @@ describe("bảo quản (storage) trong itemFormModel", () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.storage).toEqual({});
+    }
+  });
+});
+
+describe("đơn vị khác (units) trong itemFormModel", () => {
+  const makeItem = (
+    units: { name: string; size: number }[]
+  ): Parameters<typeof toFormValues>[0] => ({
+    sheet: {},
+    storage: {},
+    units,
+    id: "1",
+    branch_id: "b1",
+    group_id: "g1",
+    name: "Bột trà A",
+    name_zh: null,
+    unit: "Bao",
+    unit_zh: null,
+    case_size: null,
+    track_mfg_date: false,
+    track_in_use: null,
+    shelf_life: null,
+    shelf_life_unit: "month",
+    shelf_life_from_receipt_days: null,
+    shelf_life_after_open: null,
+    shelf_life_after_open_unit: "day",
+    record_by_percent: false,
+    skip_count: false,
+    is_hidden: false,
+    created_at: "",
+    updated_at: "",
+    sort_order: 1,
+  });
+
+  it("emptyForm khởi tạo units rỗng và parseItemForm trả units: []", () => {
+    const form = emptyForm("g1");
+    expect(form.units).toEqual([]);
+    const res = parseItemForm({ ...form, name: "Trà X", unit: "Bao" });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.units).toEqual([]);
+    }
+  });
+
+  it("round-trip toFormValues -> parseItemForm với units và đổi dấu thập phân", () => {
+    const units = [
+      { name: "kg", size: 2.5 },
+      { name: "cây", size: 20 },
+    ];
+    const form = toFormValues(makeItem(units));
+    expect(form.units).toEqual([
+      { name: "kg", size: "2,5" },
+      { name: "cây", size: "20" },
+    ]);
+    const parsed = parseItemForm(form);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.units).toEqual(units);
+    }
+  });
+
+  it("bỏ qua dòng trống, gộp khoảng trắng tên và nhận dấu phẩy hoặc chấm", () => {
+    const res = parseItemForm({
+      ...emptyForm("g1"),
+      name: "Bột trà A",
+      unit: "Bao",
+      units: [
+        { name: "   ", size: "" },
+        { name: "  bịch   nhỏ ", size: " 2,5 " },
+        { name: "gram", size: "12.5" },
+        { name: "", size: "   " },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.units).toEqual([
+        { name: "bịch nhỏ", size: 2.5 },
+        { name: "gram", size: 12.5 },
+      ]);
+    }
+  });
+
+  it("cho phép tối đa 3 đơn vị khác (không tính dòng trống), 4 dòng báo lỗi", () => {
+    const three = [
+      { name: "kg", size: "10" },
+      { name: "gói", size: "20" },
+      { name: "gram", size: "10000" },
+    ];
+    const okThree = parseItemForm({
+      ...emptyForm("g1"),
+      name: "Bột trà A",
+      unit: "Bao",
+      units: [...three, { name: " ", size: " " }],
+    });
+    expect(okThree.ok).toBe(true);
+
+    const four = parseItemForm({
+      ...emptyForm("g1"),
+      name: "Bột trà A",
+      unit: "Bao",
+      units: [...three, { name: "lạng", size: "100" }],
+    });
+    expect(four.ok).toBe(false);
+    if (!four.ok) {
+      expect(four.errors.units).toBeTruthy();
+    }
+  });
+
+  it("báo lỗi khi tên trống, quá 12 ký tự hoặc chứa số / + % ( )", () => {
+    const okMaxLen = parseItemForm({
+      ...emptyForm("g1"),
+      name: "Bột trà A",
+      unit: "Bao",
+      units: [{ name: "  abcdefghijkl ", size: "5" }],
+    });
+    expect(okMaxLen.ok).toBe(true);
+
+    const invalidNames = [
+      { name: "   ", size: "5" },
+      { name: "abcdefghijklm", size: "5" },
+      { name: "kg2", size: "5" },
+      { name: "a+b", size: "5" },
+      { name: "50%", size: "5" },
+      { name: "hộp(1)", size: "5" },
+    ];
+    for (const row of invalidNames) {
+      const res = parseItemForm({
+        ...emptyForm("g1"),
+        name: "Bột trà A",
+        unit: "Bao",
+        units: [row],
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.errors.units).toBeTruthy();
+      }
+    }
+  });
+
+  it("báo lỗi khi tên trùng 't', trùng đơn vị chính hoặc trùng dòng khác", () => {
+    const cases: { unit: string; units: { name: string; size: string }[] }[] = [
+      { unit: "Bao", units: [{ name: "t", size: "5" }] },
+      { unit: "Bao", units: [{ name: "T", size: "5" }] },
+      { unit: "Cây", units: [{ name: "cay", size: "5" }] },
+      {
+        unit: "Bao",
+        units: [
+          { name: "Bịch", size: "5" },
+          { name: "bich", size: "10" },
+        ],
+      },
+    ];
+    for (const c of cases) {
+      const res = parseItemForm({
+        ...emptyForm("g1"),
+        name: "Bột trà A",
+        unit: c.unit,
+        units: c.units,
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.errors.units).toBeTruthy();
+      }
+    }
+  });
+
+  it("báo lỗi khi số quy đổi trống, <= 0, > 100000 hoặc không phải số; biên 100000 hợp lệ", () => {
+    const okMax = parseItemForm({
+      ...emptyForm("g1"),
+      name: "Bột trà A",
+      unit: "Bao",
+      units: [{ name: "gram", size: "100000" }],
+    });
+    expect(okMax.ok).toBe(true);
+
+    for (const badSize of ["  ", "0", "-1", "abc", "100001", "1,2,3"]) {
+      const res = parseItemForm({
+        ...emptyForm("g1"),
+        name: "Bột trà A",
+        unit: "Bao",
+        units: [{ name: "kg", size: badSize }],
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.errors.units).toBeTruthy();
+      }
     }
   });
 });

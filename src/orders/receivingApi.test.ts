@@ -26,8 +26,43 @@ describe("receiveLines", () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("receive_order_lines", {
       p_lines: [
-        { line_id: "a", received: 5, damaged: 1, mfg: null },
-        { line_id: "b", received: 3, damaged: 0, mfg: "2026-10-15" },
+        { line_id: "a", received: 5, damaged: 1, mfg: null, note: null },
+        {
+          line_id: "b",
+          received: 3,
+          damaged: 0,
+          mfg: "2026-10-15",
+          note: null,
+        },
+      ],
+    });
+  });
+
+  it("gửi note của từng dòng và đặt null khi thiếu note", async () => {
+    rpc.mockResolvedValue({ error: null });
+    const lines = [
+      line("a"),
+      { lineId: "b", received: 3, damaged: 0, mfgDate: null, note: null },
+      {
+        lineId: "c",
+        received: 2,
+        damaged: 0,
+        mfgDate: "2026-10-15",
+        note: "bao bị xì",
+      },
+    ];
+    expect(await receiveLines(lines)).toEqual({ error: null });
+    expect(rpc).toHaveBeenCalledWith("receive_order_lines", {
+      p_lines: [
+        { line_id: "a", received: 5, damaged: 1, mfg: null, note: null },
+        { line_id: "b", received: 3, damaged: 0, mfg: null, note: null },
+        {
+          line_id: "c",
+          received: 2,
+          damaged: 0,
+          mfg: "2026-10-15",
+          note: "bao bị xì",
+        },
       ],
     });
   });

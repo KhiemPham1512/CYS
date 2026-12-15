@@ -1,6 +1,6 @@
 import { subscribeTables } from "../lib/subscribeTables";
 import { supabase } from "../lib/supabase";
-import type { OwedRow } from "./receiving";
+import { owedNotes, type OwedRow } from "./receiving";
 import type { ReceiptRow } from "./orders";
 
 const NET_ERROR = "Không lưu được. Kiểm tra mạng.";
@@ -17,22 +17,26 @@ function mapRpcError(
 export async function loadReceivingData(branchId: string): Promise<{
   receivedLineIds: Set<string>;
   owed: OwedRow[];
+  owedNotes: Map<string, string[]>;
 }> {
   const [receipts, owed] = await Promise.all([
     supabase
       .from("purchase_receipts")
-      .select("order_line_id")
+      .select("order_line_id, id, note")
       .eq("branch_id", branchId),
     supabase
       .from("supplier_owed")
-      .select("item_id, kind, qty")
+      .select("item_id, kind, qty, receipt_id")
       .eq("branch_id", branchId),
   ]);
   if (receipts.error) throw receipts.error;
   if (owed.error) throw owed.error;
+  const receiptRows = receipts.data ?? [];
+  const owedRows = owed.data ?? [];
   return {
-    receivedLineIds: new Set((receipts.data ?? []).map((r) => r.order_line_id)),
-    owed: owed.data ?? [],
+    receivedLineIds: new Set(receiptRows.map((r) => r.order_line_id)),
+    owed: owedRows.map(({ item_id, kind, qty }) => ({ item_id, kind, qty })),
+    owedNotes: owedNotes(owedRows, receiptRows),
   };
 }
 
@@ -59,6 +63,7 @@ export async function receiveLines(
     received: number;
     damaged: number;
     mfgDate: string | null;
+    note?: string | null;
   }[]
 ): Promise<{ error: string | null }> {
   if (lines.length === 0) return { error: null };
@@ -68,6 +73,7 @@ export async function receiveLines(
       received: l.received,
       damaged: l.damaged,
       mfg: l.mfgDate,
+      note: l.note ?? null,
     })),
   });
   return { error: mapRpcError(error) };

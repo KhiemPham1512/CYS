@@ -14,6 +14,7 @@ const item = (over: Partial<Tables<"items">> = {}): Tables<"items"> => ({
   skip_count: false,
   sheet: {},
   storage: {},
+  units: [],
   name: "Món A",
   name_zh: null,
   record_by_percent: false,
@@ -102,5 +103,43 @@ describe("diffItemEdits", () => {
         },
       },
     ]);
+  });
+
+  it("món có units nhưng không đổi thì không báo thay đổi units", () => {
+    const a = item({
+      units: [
+        { name: "kg", size: 2.5 },
+        { name: "cây", size: 20 },
+      ],
+    });
+    expect(diffItemEdits([a], { i1: toFormValues(a) })).toEqual({
+      updates: [],
+      errors: {},
+    });
+
+    const renamed = diffItemEdits([a], {
+      i1: { ...toFormValues(a), name: "Món A mới" },
+    });
+    expect(renamed).toEqual({
+      updates: [{ id: "i1", changes: { name: "Món A mới" } }],
+      errors: {},
+    });
+  });
+
+  it("sửa units thì gửi units mới và báo lỗi nếu units không hợp lệ", () => {
+    const a = item({ units: [{ name: "kg", size: 10 }] });
+    const edited = diffItemEdits([a], {
+      i1: { ...toFormValues(a), units: [{ name: "kg", size: "12,5" }] },
+    });
+    expect(edited).toEqual({
+      updates: [{ id: "i1", changes: { units: [{ name: "kg", size: 12.5 }] } }],
+      errors: {},
+    });
+
+    const invalid = diffItemEdits([a], {
+      i1: { ...toFormValues(a), units: [{ name: "kg", size: "0" }] },
+    });
+    expect(invalid.updates).toEqual([]);
+    expect(invalid.errors.i1?.units).toBeTruthy();
   });
 });

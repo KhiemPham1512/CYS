@@ -11,7 +11,7 @@ import { planReturn, type ReturnPlan } from "../orders/receiving";
 import { returnDamaged } from "../orders/receivingApi";
 import { lotKey, lotLabel } from "./expiry";
 import type { Lot } from "./ledger";
-import { formatQty, parseQty } from "./qty";
+import { formatQty, parseQty, qtyOptsOf } from "./qty";
 
 type Props = {
   item: Tables<"items">;
@@ -27,7 +27,7 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
   const [done, setDone] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const opts = { caseSize: item.case_size, byPercent: item.record_by_percent };
+  const opts = qtyOptsOf(item);
   const fmt = (q: number) =>
     formatQty(q, { ...opts, unit: item.unit, splitCases: false });
   const lot = lots.find((l) => lotKey(l) === chosen);
