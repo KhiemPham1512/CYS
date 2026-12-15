@@ -362,16 +362,13 @@ export function StockScreen({ branchId }: Props) {
       return;
     }
     setSelectedItem(null);
-    // Dòng vừa lưu hiện ngay không cần tải lại 4 nguồn; realtime sẽ đồng bộ nền.
-    if (rows.length === 0) {
-      void fetchData();
-    } else {
-      latestRequest.current++;
-      setMovements((prev) => {
-        const have = new Set(prev.map((m) => m.id));
-        return [...prev, ...rows.filter((r) => !have.has(r.id))];
-      });
-    }
+    // Dòng vừa lưu hiện ngay, không chờ tải lại 4 nguồn.
+    setMovements((prev) => {
+      const have = new Set(prev.map((m) => m.id));
+      return [...prev, ...rows.filter((r) => !have.has(r.id))];
+    });
+    // Tải lại nền: lần tải này mới nhất nên bỏ kết quả của lần tải cũ (chưa có dòng vừa lưu) và tắt trạng thái đang tải.
+    void fetchData();
   }
 
   if (loading) {

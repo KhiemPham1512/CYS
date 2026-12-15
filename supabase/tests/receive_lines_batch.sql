@@ -3,12 +3,14 @@ begin;
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
+  ('00000000-0000-0000-0000-00000000000c', 'c@example.test'),
   ('00000000-0000-0000-0000-00000000000e', 'e@example.test');
 insert into public.branches (id) values
   ('00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000b1');
 insert into public.members (branch_id, user_id, is_locked) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a', false),
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000c', true),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000e', false);
 insert into public.item_groups (id, branch_id, name) values
   ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', 'Nhóm A');
@@ -45,6 +47,16 @@ do $$ begin
   begin
     perform public.receive_order_lines('[{"line_id":"00000000-0000-0000-0000-0000000000e2","received":5,"damaged":0,"mfg":null}]');
     assert false, 'Chi nhánh B không nhận được';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Thành viên bị khóa của chính quán không nhận được.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c"}', true);
+do $$ begin
+  begin
+    perform public.receive_order_lines('[{"line_id":"00000000-0000-0000-0000-0000000000e2","received":5,"damaged":0,"mfg":null}]');
+    assert false, 'tài khoản bị khóa không nhận được';
   exception when insufficient_privilege then null;
   end;
 end $$;

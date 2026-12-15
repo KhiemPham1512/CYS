@@ -58,7 +58,7 @@ Cập nhật 08/12/2026 (mốc S8). Mức áp dụng: OWASP ASVS L1, MASVS-L1 ch
 - **R5** Máy chủ không kiểm Lô nguồn đủ số khi Trả hàng hư/Sửa NSX (`shortcut:` S4).
 - **R7** `npm audit --omit=dev` còn 6 mục mức trung bình: minimatch (công cụ build của expo) và css-what (qua `react-native-svg`, chỉ phân tích CSS của chính app, không nhận CSS từ ngoài); chỉ sửa được bằng `audit fix --force` hạ phiên bản expo/svg.
 - **R9** Phiên hết hạn mà không bấm Đăng xuất (token bị thu hồi) thì bản lưu sổ và nháp trên máy còn tới lần đăng xuất sau; người khác quán đăng nhập máy đó không đọc được vì bản lưu theo Chi nhánh.
-- **R10** Ảnh Bàn giao ca: thành viên tải lên được không giới hạn số ảnh (mỗi ảnh ≤ 3 MB, kể cả không gửi tin); MIME do app khai nên file không phải ảnh khai `image/jpeg` vẫn lọt (bucket riêng tư, chỉ người cùng quán xem). Ảnh quá 30 ngày chỉ bị xóa khi có thành viên mở Bàn giao ca.
+- **R10** Ảnh Bàn giao ca: thành viên tải lên được không giới hạn số ảnh (mỗi ảnh ≤ 3 MB, kể cả không gửi tin); MIME do app khai nên file không phải ảnh khai `image/jpeg` vẫn lọt (bucket riêng tư, chỉ người cùng quán xem). Ảnh quá 7 ngày chỉ bị xóa khi có thành viên mở Bàn giao ca.
 - **R11** Thông báo Bàn giao ca hiện chữ trên màn khóa điện thoại và đi qua máy chủ Google (FCM); người cầm máy không khóa đọc được. Ai biết token FCM của máy khác thì đăng ký token đó vào tài khoản mình được (máy kia nhận thông báo quán mình thay vì quán họ); token không lộ ra ngoài app nên chấp nhận. Đăng xuất lúc mất mạng (gỡ token chờ tối đa 3 giây) thì máy vẫn nhận thông báo quán cũ tới khi có người đăng nhập lại trên máy đó hoặc FCM báo token hết hạn.
 - **R8** Supabase Auth chưa bật kiểm mật khẩu đã lộ (HaveIBeenPwned).
 
