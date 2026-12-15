@@ -348,7 +348,7 @@ export function StockScreen({ branchId }: Props) {
 
     busy.current = true;
     setSavingMfg(true);
-    const { error: err } = await assignMfg(
+    const { error: err, rows } = await assignMfg(
       branchId,
       selectedItem.id,
       parsedQty.value,
@@ -362,7 +362,16 @@ export function StockScreen({ branchId }: Props) {
       return;
     }
     setSelectedItem(null);
-    void fetchData();
+    // Dòng vừa lưu hiện ngay không cần tải lại 4 nguồn; realtime sẽ đồng bộ nền.
+    if (rows.length === 0) {
+      void fetchData();
+    } else {
+      latestRequest.current++;
+      setMovements((prev) => {
+        const have = new Set(prev.map((m) => m.id));
+        return [...prev, ...rows.filter((r) => !have.has(r.id))];
+      });
+    }
   }
 
   if (loading) {

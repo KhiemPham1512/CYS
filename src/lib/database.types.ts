@@ -466,6 +466,10 @@ export type Database = {
         };
         Returns: void;
       };
+      receive_order_lines: {
+        Args: { p_lines: Json };
+        Returns: void;
+      };
       return_damaged: {
         Args: {
           p_item_id: string;
@@ -503,6 +507,10 @@ export type Database = {
           p_qty: number;
           p_mfg: string | null;
         };
+        Returns: void;
+      };
+      settle_owed_lines: {
+        Args: { p_lines: Json };
         Returns: void;
       };
     };

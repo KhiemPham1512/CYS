@@ -36,21 +36,6 @@ export async function loadReceivingData(branchId: string): Promise<{
   };
 }
 
-async function receiveLine(
-  lineId: string,
-  received: number,
-  damaged: number,
-  mfgDate: string | null
-): Promise<{ error: string | null }> {
-  const { error } = await supabase.rpc("receive_order_line", {
-    p_line_id: lineId,
-    p_received: received,
-    p_damaged: damaged,
-    p_mfg: mfgDate,
-  });
-  return { error: mapRpcError(error) };
-}
-
 // Trả hàng hư sau khi đã vào kho: trừ đúng một Lô (mfgDate hoặc enteredOn) và ghi vào Chờ nhà cung cấp.
 export async function returnDamaged(
   itemId: string,
@@ -67,20 +52,7 @@ export async function returnDamaged(
   return { error: mapRpcError(error) };
 }
 
-async function settleOwed(
-  itemId: string,
-  qty: number,
-  mfgDate: string | null
-): Promise<{ error: string | null }> {
-  const { error } = await supabase.rpc("settle_owed", {
-    p_item_id: itemId,
-    p_qty: qty,
-    p_mfg: mfgDate,
-  });
-  return { error: mapRpcError(error) };
-}
-
-// shortcut: lưu tuần tự từng dòng, không giao dịch; lỗi giữa chừng thì dòng trước đã nhận, dòng sau chưa (báo done), nâng cấp thành hàm máy chủ nhận cả Nhóm một giao dịch khi cần.
+// Một giao dịch trên máy chủ: lỗi bất kỳ dòng nào thì không dòng nào được lưu.
 export async function receiveLines(
   lines: {
     lineId: string;
@@ -88,32 +60,31 @@ export async function receiveLines(
     damaged: number;
     mfgDate: string | null;
   }[]
-): Promise<{ done: number; error: string | null }> {
-  let done = 0;
-  for (const line of lines) {
-    const { error } = await receiveLine(
-      line.lineId,
-      line.received,
-      line.damaged,
-      line.mfgDate
-    );
-    if (error) return { done, error };
-    done += 1;
-  }
-  return { done, error: null };
+): Promise<{ error: string | null }> {
+  if (lines.length === 0) return { error: null };
+  const { error } = await supabase.rpc("receive_order_lines", {
+    p_lines: lines.map((l) => ({
+      line_id: l.lineId,
+      received: l.received,
+      damaged: l.damaged,
+      mfg: l.mfgDate,
+    })),
+  });
+  return { error: mapRpcError(error) };
 }
 
-// shortcut: như receiveLines, nhận bù tuần tự không giao dịch.
 export async function settleLines(
   lines: { itemId: string; qty: number; mfgDate: string | null }[]
-): Promise<{ done: number; error: string | null }> {
-  let done = 0;
-  for (const line of lines) {
-    const { error } = await settleOwed(line.itemId, line.qty, line.mfgDate);
-    if (error) return { done, error };
-    done += 1;
-  }
-  return { done, error: null };
+): Promise<{ error: string | null }> {
+  if (lines.length === 0) return { error: null };
+  const { error } = await supabase.rpc("settle_owed_lines", {
+    p_lines: lines.map((l) => ({
+      item_id: l.itemId,
+      qty: l.qty,
+      mfg: l.mfgDate,
+    })),
+  });
+  return { error: mapRpcError(error) };
 }
 
 export function subscribeReceiving(

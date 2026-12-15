@@ -232,14 +232,7 @@ export function OwedScreen({ branchId }: Props) {
         }))
       );
       if (res.error) {
-        const doneKeys = plan.lines.slice(0, res.done).map((l) => l.key);
-        if (doneKeys.length > 0) {
-          setStillMissingInputs((p) => omitKeys(p, doneKeys));
-          setMfgInputs((p) => omitKeys(p, doneKeys));
-        }
-        setMessage(
-          `Đã nhận bù ${res.done}/${plan.lines.length} món. Lỗi: ${res.error}`
-        );
+        setMessage(`Chưa nhận bù được: ${res.error}`);
         await fetchData();
         return;
       }
