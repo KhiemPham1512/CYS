@@ -291,42 +291,21 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     lineItems: (Tables<"items"> | undefined)[]
   ) {
     await runSave(async () => {
-      // Mỗi món đã gộp chia về từng dòng đơn gốc (đơn cũ nhất lấp đầy trước) rồi nhận lần lượt.
-      const owners: string[] = [];
+      // Mỗi món đã gộp chia về từng dòng đơn gốc (đơn cũ nhất lấp đầy trước), gửi tất cả trong một lần gọi.
       const toSave = planLines.flatMap((l) => {
         const parts = groupedLines.merged.get(l.key)?.parts ?? [];
-        return allocateReceipt(parts, l.plan.short, l.plan.damaged).map((a) => {
-          owners.push(l.key);
-          return {
+        return allocateReceipt(parts, l.plan.short, l.plan.damaged).map(
+          (a) => ({
             lineId: a.id,
             received: a.received,
             damaged: a.damaged,
             mfgDate: l.plan.mfgDate,
-          };
-        });
+          })
+        );
       });
       const res = await receiveLines(toSave);
       if (res.error) {
-        const savedOwners = owners.slice(0, res.done);
-        // Món đã lưu được ít nhất một dòng đơn gốc thì xóa ô nhập (phần còn lại phải nhập lại),
-        // nếu giữ thì lần nhận sau tính hàng hư/thiếu hai lần.
-        const touchedKeys = planLines
-          .filter((l) => savedOwners.includes(l.key))
-          .map((l) => l.key);
-        if (touchedKeys.length > 0) {
-          setShortInputs((p) => omitKeys(p, touchedKeys));
-          setDamagedInputs((p) => omitKeys(p, touchedKeys));
-          setMfgInputs((p) => omitKeys(p, touchedKeys));
-        }
-        // Món chỉ tính là xong khi mọi dòng đơn gốc của nó đã nhận.
-        const doneCount = planLines.filter(
-          (l) =>
-            savedOwners.filter((k) => k === l.key).length ===
-            (groupedLines.merged.get(l.key)?.parts.length ?? 0)
-        ).length;
-        setMessage(
-          `Đã nhận ${doneCount}/${planLines.length} món. Lỗi: ${res.error}${touchedKeys.length > doneCount ? ". Có món mới nhận một phần, hãy nhập lại số thiếu/hư cho phần còn lại." : ""}`
-        );
+        setMessage(`Chưa nhận được: ${res.error}`);
         await fetchData();
         return;
       }

@@ -161,6 +161,12 @@ export async function saveAdjust(
   return { error: null };
 }
 
+// Các hàm ghi trả lại chính các dòng vừa lưu (`.select()`) để màn hình cập nhật ngay, không tải lại sổ.
+export type WriteResult = {
+  error: string | null;
+  rows: Tables<"stock_movements">[];
+};
+
 // Ghi Ngày sản xuất cho một phần của Lô: Lô chưa có ngày (theo ngày vào kho) thì thêm, Lô đã có ngày thì sửa sang ngày mới.
 export async function assignMfg(
   branchId: string,
@@ -168,28 +174,25 @@ export async function assignMfg(
   qty: number,
   mfgDate: string,
   lot: Lot
-): Promise<{ error: string | null }> {
-  const { error } = await supabase.from("stock_movements").insert({
-    branch_id: branchId,
-    item_id: itemId,
-    kind: "assign_mfg",
-    qty,
-    mfg_date: mfgDate,
-    entered_on: lot.mfgDate ? null : (lot.enteredOn ?? null),
-    from_mfg_date: lot.mfgDate,
-  });
+): Promise<WriteResult> {
+  const { data, error } = await supabase
+    .from("stock_movements")
+    .insert({
+      branch_id: branchId,
+      item_id: itemId,
+      kind: "assign_mfg",
+      qty,
+      mfg_date: mfgDate,
+      entered_on: lot.mfgDate ? null : (lot.enteredOn ?? null),
+      from_mfg_date: lot.mfgDate,
+    })
+    .select();
 
-  if (error) {
-    return { error: "Không lưu được. Kiểm tra mạng." };
-  }
-  return { error: null };
+  return {
+    error: error ? "Không lưu được. Kiểm tra mạng." : null,
+    rows: data ?? [],
+  };
 }
-
-// Các hàm ghi Ghi dùng trả lại chính các dòng vừa lưu (`.select()`) để màn hình cập nhật ngay, không tải lại sổ.
-export type WriteResult = {
-  error: string | null;
-  rows: Tables<"stock_movements">[];
-};
 
 export async function saveUses(
   branchId: string,

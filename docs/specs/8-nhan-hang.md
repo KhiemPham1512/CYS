@@ -18,7 +18,7 @@ Thuật ngữ (GLOSSARY): Hàng đang về, Hàng thiếu, Trả hàng hư, Ch�
 
 - `stock_movements`: thêm kind `receive`, cột `order_line_id`; `mfg_date` được phép với `receive`.
 - `purchase_receipts` (một dòng đơn một lần nhận), `supplier_owed` (`short`/`damaged` cộng, `settled` trừ).
-- Ghi qua hai hàm `receive_order_line` và `settle_owed` (security definer, kiểm quyền Chi nhánh và dữ liệu ở máy chủ); client chỉ đọc hai bảng.
+- Ghi qua hai hàm `receive_order_line` và `settle_owed` (security definer, kiểm quyền Chi nhánh và dữ liệu ở máy chủ); client chỉ đọc hai bảng. Từ 16/12/2026 app gọi `receive_order_lines` / `settle_owed_lines` (migration `20261220100000`): cả Nhóm trong một lệnh, một giao dịch, tối đa 200 dòng; lỗi một dòng thì không dòng nào được lưu.
 
 ## Giao diện (sau khi áp migration)
 

@@ -13,15 +13,15 @@ const NOW = "2026-12-13T05:00:00.000Z";
 const daysAgo = (d: number) =>
   new Date(Date.parse(NOW) - d * 24 * 60 * 60 * 1000).toISOString();
 
-describe("ảnh Bàn giao ca giữ 30 ngày", () => {
-  it("tin quá 30 ngày thì ảnh coi như hết hạn", () => {
-    expect(imageExpired(daysAgo(29), NOW)).toBe(false);
-    expect(imageExpired(daysAgo(30.01), NOW)).toBe(true);
+describe("ảnh Bàn giao ca giữ 7 ngày", () => {
+  it("tin quá 7 ngày thì ảnh coi như hết hạn", () => {
+    expect(imageExpired(daysAgo(6.9), NOW)).toBe(false);
+    expect(imageExpired(daysAgo(7.01), NOW)).toBe(true);
   });
 
-  it("chỉ chọn file quá 30 ngày để xóa, kèm thư mục quán", () => {
+  it("chỉ chọn file quá 7 ngày để xóa, kèm thư mục quán", () => {
     const files = [
-      { name: "a.jpg", created_at: daysAgo(31) },
+      { name: "a.jpg", created_at: daysAgo(8) },
       { name: "b.gif", created_at: daysAgo(2) },
       { name: "c.jpg", created_at: null }, // thư mục con hoặc dòng lạ: bỏ qua
     ];

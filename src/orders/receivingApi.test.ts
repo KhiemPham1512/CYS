@@ -16,55 +16,79 @@ const line = (lineId: string) => ({
 });
 
 describe("receiveLines", () => {
-  it("lưu hết các dòng thì báo đủ số dòng, không lỗi", async () => {
+  it("gọi receive_order_lines một lần với toàn bộ p_lines và giữ mfg null", async () => {
     rpc.mockResolvedValue({ error: null });
-    expect(await receiveLines([line("a"), line("b")])).toEqual({
-      done: 2,
-      error: null,
-    });
-    expect(rpc).toHaveBeenCalledWith("receive_order_line", {
-      p_line_id: "a",
-      p_received: 5,
-      p_damaged: 1,
-      p_mfg: null,
+    const lines = [
+      line("a"),
+      { lineId: "b", received: 3, damaged: 0, mfgDate: "2026-10-15" },
+    ];
+    expect(await receiveLines(lines)).toEqual({ error: null });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("receive_order_lines", {
+      p_lines: [
+        { line_id: "a", received: 5, damaged: 1, mfg: null },
+        { line_id: "b", received: 3, damaged: 0, mfg: "2026-10-15" },
+      ],
     });
   });
 
-  it("dừng ngay ở dòng lỗi, dòng sau không được gọi, báo số dòng đã lưu", async () => {
-    rpc
-      .mockResolvedValueOnce({ error: null })
-      .mockResolvedValueOnce({ error: { code: "23505", message: "dup" } });
-    expect(await receiveLines([line("a"), line("b"), line("c")])).toEqual({
-      done: 1,
+  it("trả { error: null } và không gọi rpc khi danh sách rỗng", async () => {
+    expect(await receiveLines([])).toEqual({ error: null });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("ánh xạ lỗi trùng (23505)", async () => {
+    rpc.mockResolvedValue({ error: { code: "23505", message: "dup" } });
+    expect(await receiveLines([line("a")])).toEqual({
       error: "Dòng này đã được nhận rồi",
     });
-    expect(rpc).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("settleLines", () => {
-  it("lỗi mạng giữa chừng: báo số dòng đã nhận bù và thông báo kiểm mạng", async () => {
-    rpc
-      .mockResolvedValueOnce({ error: null })
-      .mockResolvedValueOnce({ error: { code: "08006", message: "down" } });
-    const lines = [
-      { itemId: "x", qty: 1, mfgDate: null },
-      { itemId: "y", qty: 2, mfgDate: "2026-11-01" },
-      { itemId: "z", qty: 3, mfgDate: null },
-    ];
-    expect(await settleLines(lines)).toEqual({
-      done: 1,
-      error: "Không lưu được. Kiểm tra mạng.",
-    });
-    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it("lỗi dữ liệu (22023) trả nguyên lời của máy chủ", async () => {
     rpc.mockResolvedValue({
       error: { code: "22023", message: "Cần nhập Ngày sản xuất" },
     });
+    expect(await receiveLines([line("a")])).toEqual({
+      error: "Cần nhập Ngày sản xuất",
+    });
+  });
+
+  it("lỗi khác (08006) trả thông báo kiểm tra mạng", async () => {
+    rpc.mockResolvedValue({ error: { code: "08006", message: "down" } });
+    expect(await receiveLines([line("a")])).toEqual({
+      error: "Không lưu được. Kiểm tra mạng.",
+    });
+  });
+});
+
+describe("settleLines", () => {
+  it("gọi settle_owed_lines một lần với toàn bộ p_lines", async () => {
+    rpc.mockResolvedValue({ error: null });
+    const lines = [
+      { itemId: "x", qty: 1, mfgDate: null },
+      { itemId: "y", qty: 2, mfgDate: "2026-11-01" },
+    ];
+    expect(await settleLines(lines)).toEqual({ error: null });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("settle_owed_lines", {
+      p_lines: [
+        { item_id: "x", qty: 1, mfg: null },
+        { item_id: "y", qty: 2, mfg: "2026-11-01" },
+      ],
+    });
+  });
+
+  it("trả { error: null } và không gọi rpc khi danh sách rỗng", async () => {
+    expect(await settleLines([])).toEqual({ error: null });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("lỗi mạng trả thông báo kiểm tra mạng", async () => {
+    rpc.mockResolvedValue({ error: { code: "08006", message: "down" } });
     expect(await settleLines([{ itemId: "x", qty: 1, mfgDate: null }])).toEqual(
-      { done: 0, error: "Cần nhập Ngày sản xuất" }
+      {
+        error: "Không lưu được. Kiểm tra mạng.",
+      }
     );
   });
 });

@@ -15,10 +15,10 @@ insert into public.members (branch_id, user_id, is_admin, is_locked) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000c', false, true),
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000d', true, false),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000e', true, false);
--- Ảnh cũ 31 ngày và ảnh mới của quán A (tạo sẵn bằng quyền hệ thống).
+-- Ảnh cũ 8 ngày và ảnh 6 ngày của quán A (tạo sẵn bằng quyền hệ thống).
 insert into storage.objects (bucket_id, name, created_at) values
-  ('shift-images', '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000000011.jpg', now() - interval '31 days'),
-  ('shift-images', '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000000012.jpg', now());
+  ('shift-images', '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000000011.jpg', now() - interval '8 days'),
+  ('shift-images', '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000000012.jpg', now() - interval '6 days');
 set local storage.allow_delete_query = 'true';
 
 set local role authenticated;
@@ -74,9 +74,9 @@ do $$ begin
   exception when check_violation then null;
   end;
 
-  -- Nhân viên xóa được ảnh quá 30 ngày (dọn tự động), không xóa được ảnh mới.
+  -- Nhân viên xóa được ảnh quá 7 ngày (dọn tự động), không xóa được ảnh 6 ngày.
   delete from storage.objects where bucket_id = 'shift-images';
-  assert (select count(*) from storage.objects where bucket_id = 'shift-images') = 2, 'nhân viên chỉ xóa ảnh quá 30 ngày';
+  assert (select count(*) from storage.objects where bucket_id = 'shift-images') = 2, 'nhân viên chỉ xóa ảnh quá 7 ngày';
 end $$;
 
 -- Tài khoản bị khóa: không xem, không tải lên.

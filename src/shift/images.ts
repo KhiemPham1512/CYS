@@ -1,6 +1,6 @@
 // Ảnh Bàn giao ca: phần logic thuần (không gọi mạng/thiết bị) để test được.
 export const SHIFT_IMAGE_BUCKET = "shift-images";
-export const IMAGE_DAYS = 30;
+export const IMAGE_DAYS = 7;
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // bằng file_size_limit của bucket
 const MAX_SIDE = 1280;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -10,7 +10,7 @@ export type ImageFormat = "jpg" | "gif";
 export const imageExpired = (at: string, nowIso: string): boolean =>
   Date.parse(nowIso) - Date.parse(at) > IMAGE_DAYS * DAY_MS;
 
-// File trong thư mục quán đã quá 30 ngày → đường dẫn đầy đủ để xóa qua Storage API.
+// File trong thư mục quán đã quá IMAGE_DAYS ngày → đường dẫn đầy đủ để xóa qua Storage API.
 export function expiredNames(
   branchId: string,
   files: { name: string; created_at: string | null }[],

@@ -157,7 +157,7 @@ export function useShift(branchId: string, userId: string, open: boolean) {
     return [...older.filter((e) => !have.has(e.id)), ...recent];
   }, [older, recent]);
 
-  // Link xem ảnh của các tin đang hiện (chỉ khi mở khung); ảnh quá 30 ngày đã bị dọn nên không xin link.
+  // Link xem ảnh của các tin đang hiện (chỉ khi mở khung); ảnh quá 7 ngày đã bị dọn nên không xin link.
   const [images, setImages] = useState<Map<string, string | null>>(new Map());
   useEffect(() => {
     if (!open) return;

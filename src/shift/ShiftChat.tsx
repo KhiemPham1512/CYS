@@ -505,7 +505,7 @@ function ShiftImage({
       >
         <Text style={styles.photoNote}>
           {expired
-            ? "Ảnh quá 30 ngày đã tự xóa"
+            ? "Ảnh quá 7 ngày đã tự xóa"
             : failed
               ? "Không tải được ảnh"
               : "Đang tải ảnh…"}
