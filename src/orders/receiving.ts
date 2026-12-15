@@ -72,6 +72,29 @@ export function owedBreakdown(
   return out;
 }
 
+// Gom tối đa 3 lý do thiếu gần nhất (không trùng) từ phiếu nhận gắn với từng món đang chờ.
+export function owedNotes(
+  owed: { item_id: string; receipt_id: string | null }[],
+  receipts: { id: string; note: string | null }[]
+): Map<string, string[]> {
+  const noteByReceipt = new Map<string, string>();
+  for (const r of receipts) {
+    const trimmed = r.note?.trim();
+    if (trimmed) noteByReceipt.set(r.id, trimmed);
+  }
+  const out = new Map<string, string[]>();
+  for (const o of owed) {
+    if (!o.receipt_id) continue;
+    const note = noteByReceipt.get(o.receipt_id);
+    if (!note) continue;
+    const list = (out.get(o.item_id) ?? []).filter((n) => n !== note);
+    list.push(note);
+    if (list.length > 3) list.shift();
+    out.set(o.item_id, list);
+  }
+  return out;
+}
+
 export type GroupLineInput = {
   key: string;
   name: string;

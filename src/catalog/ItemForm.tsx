@@ -135,6 +135,16 @@ export function ItemForm({
     });
   }
 
+  function updateUnit(
+    idx: number,
+    patch: Partial<{ name: string; size: string }>
+  ) {
+    setField(
+      "units",
+      values.units.map((u, i) => (i === idx ? { ...u, ...patch } : u))
+    );
+  }
+
   function pickGroup(groupId: string) {
     setField("group_id", groupId);
     place.changeGroup(groupId);
@@ -268,6 +278,56 @@ export function ItemForm({
           {errors.case_size && (
             <Text style={styles.error}>{errors.case_size}</Text>
           )}
+
+          <Text style={styles.label}>Đơn vị khác</Text>
+          <Text style={styles.hint}>
+            Gõ số lượng kèm tên đơn vị, vd 2,5kg hoặc 3 cây
+          </Text>
+          {values.units.map((u, idx) => (
+            <View key={idx} style={styles.durationRow}>
+              <Text style={[styles.unitBtnText, styles.extraLabel]}>
+                {`1 ${values.unit.trim() || "đơn vị"} =`}
+              </Text>
+              <TextInput
+                style={[styles.input, styles.extraSizeInput]}
+                value={u.size}
+                onChangeText={(t) => updateUnit(idx, { size: t })}
+                keyboardType="decimal-pad"
+              />
+              <TextInput
+                style={[styles.input, styles.extraNameInput]}
+                value={u.name}
+                onChangeText={(t) => updateUnit(idx, { name: t })}
+                placeholder="kg, cây"
+                maxLength={12}
+              />
+              <Pressable
+                style={styles.unitBtn}
+                onPress={() =>
+                  setField(
+                    "units",
+                    values.units.filter((_, i) => i !== idx)
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Xóa đơn vị"
+              >
+                <Text style={styles.unitBtnText}>Xóa</Text>
+              </Pressable>
+            </View>
+          ))}
+          {values.units.length < 3 && (
+            <Pressable
+              style={styles.unitBtn}
+              onPress={() =>
+                setField("units", [...values.units, { name: "", size: "" }])
+              }
+              accessibilityRole="button"
+            >
+              <Text style={styles.cancelText}>+ Thêm đơn vị</Text>
+            </Pressable>
+          )}
+          {errors.units && <Text style={styles.error}>{errors.units}</Text>}
 
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Theo dõi Ngày sản xuất</Text>
@@ -445,6 +505,11 @@ const styles = themedStyles((c: Palette) => ({
   },
   durationRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   durationInput: { flex: 1 },
+  extraSizeInput: { width: 64 },
+  // minWidth 0: ô nhập trên web có bề rộng mặc định, không co thì đẩy nút Xóa ra ngoài màn hẹp.
+  extraNameInput: { flex: 1, minWidth: 0 },
+  extraLabel: { flexShrink: 0 },
+  hint: { fontSize: 13, color: c.ink, opacity: 0.7 },
   unitGroup: { flexDirection: "row", gap: 6 },
   unitBtn: {
     borderWidth: 1,

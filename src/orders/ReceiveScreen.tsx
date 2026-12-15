@@ -41,7 +41,7 @@ import {
 } from "./orders";
 import { useSaveGuard } from "../lib/useSaveGuard";
 import { omitKeys } from "../lib/omitKeys";
-import { formatItemQty, parseQty } from "../stock/qty";
+import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
 import {
   deleteOrderLine,
   loadOrders,
@@ -109,9 +109,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
   const [message, setMessage] = useState<string | null>(null);
 
   const [shortInputs, setShortInputs] = useState<Record<string, string>>({});
-  const [damagedInputs, setDamagedInputs] = useState<Record<string, string>>(
-    {}
-  );
+  const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
   const [mfgInputs, setMfgInputs] = useState<Record<string, string>>({});
   const [countTimes, setCountTimes] = useState<string[]>([]);
   const [recent, setRecent] = useState<ReceiptRow[]>([]);
@@ -243,19 +241,18 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     ? itemsById.get(editingLine.item_id)
     : undefined;
 
+  const editingHint = unitHint(editingItem);
+
   function formatEditedSummary(
     line: MergedLine,
     item: Tables<"items"> | undefined
   ): string | null {
     const rawShort = (shortInputs[line.id] ?? "").trim();
-    const rawDamaged = (damagedInputs[line.id] ?? "").trim();
+    const rawNote = (noteInputs[line.id] ?? "").trim();
     const rawMfg = (mfgInputs[line.id] ?? "").trim();
-    if (!rawShort && !rawDamaged && !rawMfg) return null;
+    if (!rawShort && !rawNote && !rawMfg) return null;
 
-    const qtyOpts = {
-      caseSize: item?.case_size ?? null,
-      byPercent: item?.record_by_percent ?? false,
-    };
+    const qtyOpts = qtyOptsOf(item);
 
     const shortParsed = rawShort ? parseQty(rawShort, qtyOpts) : null;
     const shortText = !rawShort
@@ -263,13 +260,6 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
       : shortParsed?.ok
         ? formatItemQty(item, shortParsed.value)
         : rawShort;
-
-    const damagedParsed = rawDamaged ? parseQty(rawDamaged, qtyOpts) : null;
-    const damagedText = !rawDamaged
-      ? formatItemQty(item, 0)
-      : damagedParsed?.ok
-        ? formatItemQty(item, damagedParsed.value)
-        : rawDamaged;
 
     const mfgParsed = rawMfg ? parseShortDate(rawMfg, new Date()) : null;
     const mfgText = !rawMfg
@@ -280,7 +270,8 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
           : formatDayMonth(mfgParsed.value)
         : rawMfg;
 
-    const parts = [`Thiếu ${shortText}`, `Hư ${damagedText}`];
+    const parts = [`Thiếu ${shortText}`];
+    if (rawNote) parts.push(`Lý do: ${rawNote}`);
     if (mfgText) parts.push(`NSX ${mfgText}`);
     return parts.join(" · ");
   }
@@ -294,12 +285,15 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
       // Mỗi món đã gộp chia về từng dòng đơn gốc (đơn cũ nhất lấp đầy trước), gửi tất cả trong một lần gọi.
       const toSave = planLines.flatMap((l) => {
         const parts = groupedLines.merged.get(l.key)?.parts ?? [];
+        const rawNote = (noteInputs[l.key] ?? "").trim();
+        const note = l.plan.short > 0 && rawNote ? rawNote : null;
         return allocateReceipt(parts, l.plan.short, l.plan.damaged).map(
           (a) => ({
             lineId: a.id,
             received: a.received,
             damaged: a.damaged,
             mfgDate: l.plan.mfgDate,
+            note,
           })
         );
       });
@@ -312,7 +306,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
 
       const allKeys = planLines.map((l) => l.key);
       setShortInputs((p) => omitKeys(p, allKeys));
-      setDamagedInputs((p) => omitKeys(p, allKeys));
+      setNoteInputs((p) => omitKeys(p, allKeys));
       setMfgInputs((p) => omitKeys(p, allKeys));
       setGroupErrors((p) => omitKeys(p, [blockKey]));
 
@@ -320,16 +314,12 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         const refItem = lineItems[0];
         const totalGood = planLines.reduce((s, l) => s + l.plan.good, 0);
         const totalShort = planLines.reduce((s, l) => s + l.plan.short, 0);
-        const totalDamaged = planLines.reduce((s, l) => s + l.plan.damaged, 0);
         setMessage(
-          `Đã nhận ${planLines.length} món: vào kho ${formatItemQty(refItem, totalGood)} · Thiếu ${formatItemQty(refItem, totalShort)} · Hư ${formatItemQty(refItem, totalDamaged)}`
+          `Đã nhận ${planLines.length} món: vào kho ${formatItemQty(refItem, totalGood)} · Thiếu ${formatItemQty(refItem, totalShort)}`
         );
       } else {
         const shortCount = planLines.filter((l) => l.plan.short > 0).length;
-        const damagedCount = planLines.filter((l) => l.plan.damaged > 0).length;
-        setMessage(
-          `Đã nhận ${planLines.length} món (thiếu ${shortCount} món · hư ${damagedCount} món)`
-        );
+        setMessage(`Đã nhận ${planLines.length} món (thiếu ${shortCount} món)`);
       }
       await fetchData();
     });
@@ -390,7 +380,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
           setEditingLineId(null);
           const id = line.id;
           setShortInputs((p) => omitKeys(p, [id]));
-          setDamagedInputs((p) => omitKeys(p, [id]));
+          setNoteInputs((p) => omitKeys(p, [id]));
           setMfgInputs((p) => omitKeys(p, [id]));
           setMessage(`Đã xóa ${item?.name ?? "món"} khỏi đơn.`);
           await fetchData();
@@ -418,10 +408,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     for (const line of groupLines) {
       const item = itemsById.get(line.item_id);
       const name = item?.name ?? "?";
-      const qtyOpts = {
-        caseSize: item?.case_size ?? null,
-        byPercent: item?.record_by_percent ?? false,
-      };
+      const qtyOpts = qtyOptsOf(item);
       const lineErrs: string[] = [];
 
       let short = 0;
@@ -430,14 +417,6 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         const parsed = parseQty(rawShort, qtyOpts);
         if (!parsed.ok) lineErrs.push(`Số hàng thiếu: ${parsed.error}`);
         else short = parsed.value;
-      }
-
-      let damaged = 0;
-      const rawDamaged = (damagedInputs[line.id] ?? "").trim();
-      if (rawDamaged) {
-        const parsed = parseQty(rawDamaged, qtyOpts);
-        if (!parsed.ok) lineErrs.push(`Hàng hư: ${parsed.error}`);
-        else damaged = parsed.value;
       }
 
       let mfgDate: string | null = null;
@@ -458,7 +437,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
           name,
           ordered: line.qty,
           short,
-          damaged,
+          damaged: 0,
           mfgDate,
           tracksMfg: item?.track_mfg_date ?? false,
         });
@@ -683,14 +662,19 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                       setShortInputs((p) => ({ ...p, [editingLine.id]: t }))
                     }
                   />
+                  {editingHint && (
+                    <Text style={styles.metaInline}>{editingHint}</Text>
+                  )}
 
-                  <Text style={styles.label}>Hàng hư</Text>
+                  <Text style={styles.label}>Lý do thiếu (không bắt buộc)</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="0"
-                    value={damagedInputs[editingLine.id] ?? ""}
+                    multiline
+                    maxLength={200}
+                    placeholder="vd: bao bị xì, giao thiếu"
+                    value={noteInputs[editingLine.id] ?? ""}
                     onChangeText={(t) =>
-                      setDamagedInputs((p) => ({ ...p, [editingLine.id]: t }))
+                      setNoteInputs((p) => ({ ...p, [editingLine.id]: t }))
                     }
                   />
 
@@ -718,7 +702,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                       onPress={() => {
                         const id = editingLine.id;
                         setShortInputs((p) => omitKeys(p, [id]));
-                        setDamagedInputs((p) => omitKeys(p, [id]));
+                        setNoteInputs((p) => omitKeys(p, [id]));
                         setMfgInputs((p) => omitKeys(p, [id]));
                       }}
                       accessibilityRole="button"

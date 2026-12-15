@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   allocateReceipt,
+  owedBreakdown,
+  owedNotes,
   planGroupReceipt,
   planGroupSettle,
   planReceipt,
-  owedBreakdown,
   planReturn,
   waitingByItem,
 } from "./receiving";
@@ -269,5 +270,70 @@ describe("owedBreakdown (tách Thiếu / Hư / Đã nhận bù theo món)", () =
     ]);
     expect(b.get("x")).toEqual({ short: 4, damaged: 2, settled: 4 });
     expect(b.get("y")).toEqual({ short: 0, damaged: 1, settled: 0 });
+  });
+});
+
+describe("owedNotes (ghi chú lý do thiếu theo món)", () => {
+  it("gom ghi chú không trùng, bỏ qua null/rỗng và dòng không có receipt_id", () => {
+    const notes = owedNotes(
+      [
+        { item_id: "x", receipt_id: "r1" },
+        { item_id: "x", receipt_id: "r2" },
+        { item_id: "x", receipt_id: "r3" },
+        { item_id: "x", receipt_id: "r4" },
+        { item_id: "x", receipt_id: "r5" },
+        { item_id: "x", receipt_id: "r6" },
+        { item_id: "x", receipt_id: null },
+        { item_id: "y", receipt_id: "r3" },
+        { item_id: "y", receipt_id: "r4" },
+        { item_id: "y", receipt_id: "r5" },
+      ],
+      [
+        { id: "r1", note: "bao bị xì" },
+        { id: "r2", note: "bao bị xì" },
+        { id: "r3", note: null },
+        { id: "r4", note: "" },
+        { id: "r5", note: "   " },
+        { id: "r6", note: "giao thiếu 1 thùng" },
+      ]
+    );
+    expect(notes.get("x")).toEqual(["bao bị xì", "giao thiếu 1 thùng"]);
+    expect(notes.has("y")).toBe(false);
+  });
+
+  it("giữ tối đa 3 ghi chú gần nhất khi có nhiều hơn 3", () => {
+    const notes = owedNotes(
+      [
+        { item_id: "x", receipt_id: "r1" },
+        { item_id: "x", receipt_id: "r2" },
+        { item_id: "x", receipt_id: "r3" },
+        { item_id: "x", receipt_id: "r4" },
+      ],
+      [
+        { id: "r1", note: "lý do 1" },
+        { id: "r2", note: "lý do 2" },
+        { id: "r3", note: "lý do 3" },
+        { id: "r4", note: "lý do 4" },
+      ]
+    );
+    const list = notes.get("x");
+    expect(list).toHaveLength(3);
+    expect(new Set(list)).toEqual(new Set(["lý do 2", "lý do 3", "lý do 4"]));
+  });
+
+  it("không lấy ghi chú từ phiếu nhận của món khác", () => {
+    const notes = owedNotes(
+      [
+        { item_id: "x", receipt_id: "rx" },
+        { item_id: "y", receipt_id: "ry" },
+      ],
+      [
+        { id: "rx", note: "thiếu món X" },
+        { id: "ry", note: "thiếu món Y" },
+        { id: "rz", note: "phiếu món khác" },
+      ]
+    );
+    expect(notes.get("x")).toEqual(["thiếu món X"]);
+    expect(notes.get("y")).toEqual(["thiếu món Y"]);
   });
 });

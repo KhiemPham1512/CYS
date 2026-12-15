@@ -5,6 +5,7 @@ import type {
   TablesInsert,
 } from "../lib/database.types";
 import { autoTracksInUse } from "../stock/expiry";
+import { readUnits, unitKey, type ExtraUnit } from "../stock/qty";
 import { compareItems } from "./sections";
 import {
   emptyStorageForm,
@@ -31,6 +32,7 @@ export type ItemFormValues = {
   record_by_percent: boolean;
   skip_count: boolean;
   storage: StorageForm;
+  units: { name: string; size: string }[];
 };
 
 export function emptyForm(groupId = ""): ItemFormValues {
@@ -51,6 +53,7 @@ export function emptyForm(groupId = ""): ItemFormValues {
     record_by_percent: false,
     skip_count: false,
     storage: emptyStorageForm(),
+    units: [],
   };
 }
 
@@ -78,6 +81,10 @@ export function toFormValues(item: Tables<"items">): ItemFormValues {
     record_by_percent: item.record_by_percent,
     skip_count: item.skip_count,
     storage: toStorageForm(readStorage(item.storage)),
+    units: readUnits(item.units).map((u) => ({
+      name: u.name,
+      size: String(u.size).replace(".", ","),
+    })),
   };
 }
 
@@ -100,6 +107,48 @@ function parseOptionalPositiveInt(raw: string): {
   const n = Number(s);
   if (!Number.isSafeInteger(n) || n <= 0) return { ok: false, value: null };
   return { ok: true, value: n };
+}
+
+function parseUnits(
+  rows: readonly { name: string; size: string }[],
+  mainUnit: string
+): { ok: true; value: ExtraUnit[] } | { ok: false; error: string } {
+  const out: ExtraUnit[] = [];
+  const mainKey = unitKey(mainUnit);
+  const seen = new Set<string>();
+
+  for (const row of rows) {
+    const rawName = row.name.trim().replace(/\s+/g, " ");
+    const rawSize = row.size.trim();
+    if (!rawName && !rawSize) continue;
+
+    if (out.length >= 3) {
+      return { ok: false, error: "Tối đa 3 đơn vị khác" };
+    }
+    // Tên không chứa số hay ký tự biểu thức + % ( ) để parseQty tách đúng khỏi số lượng.
+    if (!rawName || rawName.length > 12 || /[\d+%()]/.test(rawName)) {
+      return { ok: false, error: "Đơn vị khác: tên 1–12 chữ, không có số" };
+    }
+    const key = unitKey(rawName);
+    if (key === "t" || (mainKey !== "" && key === mainKey) || seen.has(key)) {
+      return { ok: false, error: "Đơn vị khác: trùng tên" };
+    }
+    if (!/^\d+(?:[.,]\d+)?$/.test(rawSize)) {
+      return { ok: false, error: "Đơn vị khác: số phải lớn hơn 0" };
+    }
+    const size = Number(rawSize.replace(",", "."));
+    if (!Number.isFinite(size) || size <= 0 || size > 100000) {
+      return {
+        ok: false,
+        error: "Đơn vị khác: số phải lớn hơn 0 và tối đa 100000",
+      };
+    }
+
+    seen.add(key);
+    out.push({ name: rawName, size });
+  }
+
+  return { ok: true, value: out };
 }
 
 export function parseItemForm(
@@ -142,7 +191,12 @@ export function parseItemForm(
     errors.storage = storage.error;
   }
 
-  if (Object.keys(errors).length > 0 || !storage.ok) {
+  const units = parseUnits(v.units, unit);
+  if (!units.ok) {
+    errors.units = units.error;
+  }
+
+  if (Object.keys(errors).length > 0 || !storage.ok || !units.ok) {
     return { ok: false, errors };
   }
 
@@ -165,6 +219,7 @@ export function parseItemForm(
       record_by_percent: v.record_by_percent,
       skip_count: v.skip_count,
       storage: storage.value as Json,
+      units: units.value as Json,
     },
   };
 }

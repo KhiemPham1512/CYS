@@ -2,7 +2,12 @@
 // `qty` để test đối chiếu với parseQty, hướng dẫn không nói sai cách gõ. Tên món đều hư cấu (repo công khai).
 import type { GuideVideoKey } from "./videos";
 
-type QtyCheck = { caseSize: number | null; byPercent?: boolean; value: number };
+type QtyCheck = {
+  caseSize: number | null;
+  byPercent?: boolean;
+  units?: { name: string; size: number }[];
+  value: number;
+};
 export type GuideExample = { input: string; meaning: string; qty?: QtyCheck };
 // type: gõ từng ký tự vào ô rồi hiện kết quả. tap: vòng sáng bấm vào ô thứ `target`.
 export type GuideDemo =
@@ -140,19 +145,40 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
                 meaning: "2 thùng (thùng 12 → 24)",
                 qty: { caseSize: 12, value: 24 },
               },
+              {
+                input: "1T+28",
+                meaning:
+                  'món ghi "Thùng và … đếm riêng": 1 thùng 28 bịch, không quy đổi',
+                qty: { caseSize: 1000, value: 1028 },
+              },
             ],
           },
           {
-            heading: "Thùng đếm riêng",
-            text: 'Món ghi "Thùng và … đếm riêng" chưa biết một thùng bao nhiêu: số thùng và số lẻ được giữ riêng, không quy đổi.',
+            heading: "Đơn vị khác (kg, cây…)",
+            text: "Món có Đơn vị khác (ghi dưới ô nhập, vd 1 bao = 10 kg) thì gõ số kèm tên đơn vị; app tự đổi ra Đơn vị tính. Cộng với thùng hay số thường bằng dấu +.",
             demo: {
               kind: "type",
-              title: "Ống hút",
-              meta: "Đơn vị tính: Bịch · Thùng và bịch đếm riêng",
-              input: "1T+28",
-              result: "= 1 thùng 28 bịch",
-              qty: { caseSize: 1000, value: 1028 },
+              title: "Trà mẫu",
+              meta: "Đơn vị tính: Bao · 1 bao = 10 kg",
+              input: "2,5kg",
+              result: "= 0,25 bao",
+              qty: {
+                caseSize: null,
+                units: [{ name: "kg", size: 10 }],
+                value: 0.25,
+              },
             },
+            examples: [
+              {
+                input: "1T+4 cây",
+                meaning: "1 thùng và 4 cây (1 thùng = 20 cây)",
+                qty: {
+                  caseSize: 1,
+                  units: [{ name: "Cây", size: 20 }],
+                  value: 1.2,
+                },
+              },
+            ],
           },
           {
             heading: "Món ghi theo %",

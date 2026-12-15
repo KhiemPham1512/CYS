@@ -28,6 +28,10 @@ _Tránh_: catalog, master data
 Đơn vị dùng để đếm một Nguyên vật liệu (Thùng, Bao, Hộp, Kg…); mỗi Nguyên vật liệu có đúng một Đơn vị tính.
 _Tránh_: ĐVT, unit
 
+**Đơn vị phụ**:
+Đơn vị khác của cùng một Nguyên vật liệu, quy đổi cố định ra Đơn vị tính (vd 1 Bao = 10 kg, 1 Thùng = 20 Cây); Quản trị khai trong Danh mục, tối đa 3. Người dùng gõ số kèm tên đơn vị ("2,5kg", "1T+4 cây") ở mọi ô số lượng; tồn vẫn lưu theo Đơn vị tính.
+_Tránh_: đơn vị quy đổi, unit phụ
+
 **Tồn kho thực tế**:
 Số lượng đang thật sự có trong kho của một Nguyên vật liệu tại một Chi nhánh.
 _Tránh_: tồn, stock, số dư
@@ -80,11 +84,11 @@ Danh sách hàng nhà cung cấp còn nợ quán (Hàng thiếu hoặc Trả hà
 _Tránh_: hàng nợ, backorder
 
 **Hàng thiếu**:
-Phần hàng đã đặt nhưng nhà cung cấp giao thiếu, chờ giao bù.
+Phần hàng đã đặt nhưng nhà cung cấp giao thiếu (kể cả hàng hư phát hiện lúc nhận, vd bao bị xì), chờ giao bù; lúc Nhận hàng ghi kèm Lý do.
 _Tránh_: hàng còn thiếu, giao thiếu
 
 **Trả hàng hư**:
-Hàng bị hư (phát hiện lúc nhận hoặc sau khi đã vào kho) trả lại nhà cung cấp; luôn được đền bằng hàng tương đương.
+Hàng bị hư phát hiện sau khi đã vào kho, trả lại nhà cung cấp; luôn được đền bằng hàng tương đương.
 _Tránh_: đổi hàng, hoàn hàng, return
 
 **Nhận hàng**:
