@@ -173,6 +173,7 @@ function formatRest(
     return `${whole} ${unitLower}`;
   }
 
+  // shortcut: phần lẻ chỉ hiện theo đơn vị phụ đầu tiên, làm tròn 2 số lẻ; cần chọn đơn vị hiện thì thêm cờ trong items.units.
   if (units && units.length > 0) {
     const whole = Math.floor(r + 1e-9);
     const frac = round4(r - whole);

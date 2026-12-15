@@ -1,9 +1,10 @@
 -- 1) Đơn vị phụ của món (GLOSSARY "Đơn vị phụ"): [{name, size}] nghĩa là 1 <items.unit> = size <name>
 --    (vd. 1 Bao = 10 kg, 1 Thùng = 20 Cây). Tồn vẫn lưu theo đơn vị chính; app đổi khi gõ "2,5kg" / "3 cây".
 -- 2) Lý do thiếu khi Nhận hàng: purchase_receipts.note (ô Hàng hư ở app bỏ, hư ghi vào Thiếu kèm lý do).
--- Đường lùi: alter table public.items drop column units; alter table public.purchase_receipts drop column note;
---   drop function public.receive_order_line(uuid, numeric, numeric, date, text); chạy lại 20261128100000 (hàm 4 tham số)
---   và 20261220100000 (receive_order_lines), 20261212100000 (sync_item, create_branch).
+-- Đường lùi (đúng thứ tự): chạy lại phần hàm của 20261212100000 (sync_item, create_branch), 20261128100000 (hàm 4 tham
+--   số) và 20261220100000 (receive_order_lines); rồi drop function public.receive_order_line(uuid, numeric, numeric, date,
+--   text); cuối cùng alter table public.items drop column units; alter table public.purchase_receipts drop column note.
+-- shortcut: DB chỉ kiểm dạng units (mảng, tên, size), không kiểm trùng tên hay tên "t"; app kiểm (parseUnits), chỉ Quản trị ghi được.
 
 alter table public.items add column units jsonb not null default '[]'::jsonb;
 alter table public.items add constraint items_units_shape check (

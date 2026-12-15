@@ -23,7 +23,7 @@ import { useOnline } from "../lib/useOnline";
 import { formatDate, parseShortDate } from "../stock/date";
 import { useSaveGuard } from "../lib/useSaveGuard";
 import { omitKeys } from "../lib/omitKeys";
-import { formatItemQty, parseQty, qtyOptsOf } from "../stock/qty";
+import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
 import {
   planGroupSettle,
   owedBreakdown,
@@ -170,10 +170,7 @@ export function OwedScreen({ branchId }: Props) {
     const inputs: SettleLineInput[] = [];
 
     for (const { item, waiting } of entries) {
-      const qtyOpts = {
-        caseSize: item.case_size ?? null,
-        byPercent: item.record_by_percent ?? false,
-      };
+      const qtyOpts = qtyOptsOf(item);
       const itemErrs: string[] = [];
 
       let stillMissing = waiting;
@@ -388,6 +385,11 @@ export function OwedScreen({ branchId }: Props) {
                       }))
                     }
                   />
+                  {unitHint(editingItem) && (
+                    <Text style={styles.metaInline}>
+                      {unitHint(editingItem)}
+                    </Text>
+                  )}
 
                   {usesMfgDate(editingItem) && (
                     <>
