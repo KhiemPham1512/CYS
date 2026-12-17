@@ -268,7 +268,8 @@ describe("receivedBlocks (Nhận hàng gần đây, để gỡ nhận nhầm)", 
     at: string,
     good: number,
     short = 0,
-    damaged = 0
+    damaged = 0,
+    note: string | null = null
   ) => ({
     id,
     order_line_id: line,
@@ -276,6 +277,20 @@ describe("receivedBlocks (Nhận hàng gần đây, để gỡ nhận nhầm)", 
     good_qty: good,
     short_qty: short,
     damaged_qty: damaged,
+    note,
+  });
+
+  it("gom Lý do thiếu của từng món trong khối, bỏ lý do trống", () => {
+    const blocks = receivedBlocks(
+      orders,
+      lines,
+      [
+        rec("r2", "b", "2026-11-25T10:00:00Z", 2, 1, 0, "NCC hết hàng"),
+        rec("r3", "c", "2026-11-25T10:00:00Z", 1, 0, 0, "  "),
+      ],
+      []
+    );
+    expect(blocks[0].notes).toEqual([{ item_id: "i1", note: "NCC hết hàng" }]);
   });
 
   it("gom theo ngày của đơn rồi Nhóm, mới nhận trước", () => {
