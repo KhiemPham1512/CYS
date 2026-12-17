@@ -199,6 +199,7 @@ export type ReceiptRow = {
   good_qty: number;
   short_qty: number;
   damaged_qty: number;
+  note: string | null; // Lý do thiếu
 };
 export type ReceivedBlock = {
   key: string; // `${ngày}|${nhóm}`
@@ -209,6 +210,7 @@ export type ReceivedBlock = {
   // Không gỡ được ở app: "short" = có Hàng thiếu/hư đã vào Chờ nhà cung cấp; "checked" = sau lần nhận đã Kiểm kho/Điều chỉnh món đó.
   blocked: "short" | "checked" | null;
   lines: { item_id: string; qty: number }[]; // số nhận tốt theo món
+  notes: { item_id: string; note: string }[]; // Lý do thiếu theo món
 };
 
 // Các lần Nhận hàng gần đây gom theo Ngày của đơn rồi Nhóm (mới nhận trước), để Quản trị gỡ lần nhận nhầm.
@@ -238,9 +240,12 @@ export function receivedBlocks(
         receiptIds: [],
         blocked: null,
         lines: [],
+        notes: [],
       };
       blocks.set(key, block);
     }
+    const note = r.note?.trim();
+    if (note) block.notes.push({ item_id: line.item_id, note });
     block.receiptIds.push(r.id);
     if (r.created_at > block.receivedAt) block.receivedAt = r.created_at;
     if (r.short_qty > 0 || r.damaged_qty > 0) block.blocked = "short";

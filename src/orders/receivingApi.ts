@@ -113,7 +113,9 @@ export async function loadRecentReceipts(
 ): Promise<ReceiptRow[]> {
   const { data, error } = await supabase
     .from("purchase_receipts")
-    .select("id, order_line_id, created_at, good_qty, short_qty, damaged_qty")
+    .select(
+      "id, order_line_id, created_at, good_qty, short_qty, damaged_qty, note"
+    )
     .eq("branch_id", branchId)
     .gte("created_at", sinceIso);
   if (error) throw error;

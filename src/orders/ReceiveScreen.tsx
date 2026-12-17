@@ -606,6 +606,12 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                       )
                       .join(" · ")}
                   </Text>
+                  {block.notes.map((n, i) => (
+                    <Text key={i} style={styles.recentLine}>
+                      Lý do thiếu {itemsById.get(n.item_id)?.name ?? "?"}:{" "}
+                      {n.note}
+                    </Text>
+                  ))}
                   {block.blocked ? (
                     <Text style={styles.recentLine}>
                       {block.blocked === "short"

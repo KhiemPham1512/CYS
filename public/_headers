@@ -1,0 +1,8 @@
+# Cloudflare Workers static assets đọc file này (expo export chép public/ vào dist/). Xem threat-model R12.
+# Chưa siết script-src/connect-src: CSP chặt dễ vỡ app Expo (Supabase, phông, service worker).
+/*
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
