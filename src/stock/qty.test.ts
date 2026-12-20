@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type ExtraUnit,
+  formatInputQty,
   formatItemQty,
   formatQty,
   formatSheetQty,
@@ -8,6 +9,7 @@ import {
   OPEN_CASE_SIZE,
   parseAdjust,
   parseQty,
+  qtyFeedback,
   qtyOptsOf,
   readUnits,
   unitHint,
@@ -641,5 +643,95 @@ describe("Đơn vị phụ (units)", () => {
         ],
       })
     ).toBe("Gõ kèm đơn vị: kg (1 bao = 2,5 kg), lạng (1 bao = 25 lạng)");
+  });
+});
+
+describe("formatInputQty", () => {
+  it("điền sẵn theo đơn vị phụ khi có phần lẻ và khứ hồi chính xác", () => {
+    const opts = {
+      caseSize: null,
+      byPercent: false,
+      units: [{ name: "kg", size: 5 }],
+    };
+    const cases: Array<[number, string]> = [
+      [0.1, "0,5kg"],
+      [1.4, "1+2kg"],
+      [1, "1"],
+      [0, "0"],
+    ];
+    for (const [qty, expected] of cases) {
+      const formatted = formatInputQty(qty, opts);
+      expect(formatted).toBe(expected);
+      expect(parseQty(formatted, opts)).toEqual({ ok: true, value: qty });
+    }
+  });
+
+  it("lùi về formatSheetQty nếu làm tròn đơn vị phụ làm lệch giá trị gốc", () => {
+    const opts = {
+      caseSize: null,
+      byPercent: false,
+      units: [{ name: "kg", size: 10 }],
+    };
+    expect(formatInputQty(0.6667, opts)).toBe(formatSheetQty(0.6667, opts));
+  });
+
+  it("hỗ trợ món không có đơn vị phụ, món có quy cách thùng và món ghi theo %", () => {
+    const noUnitsOpts = { caseSize: null, byPercent: false };
+    const noUnitsFormatted = formatInputQty(0.5, noUnitsOpts);
+    expect(noUnitsFormatted).toBe("0,5");
+    expect(parseQty(noUnitsFormatted, noUnitsOpts)).toEqual({
+      ok: true,
+      value: 0.5,
+    });
+
+    const casedOpts = {
+      caseSize: 12,
+      byPercent: false,
+      units: [{ name: "cây", size: 100 }],
+    };
+    const casedFormatted = formatInputQty(13.5, casedOpts);
+    expect(casedFormatted).toBe("1T+1+50cây");
+    expect(parseQty(casedFormatted, casedOpts)).toEqual({
+      ok: true,
+      value: 13.5,
+    });
+
+    const pctOpts = {
+      caseSize: null,
+      byPercent: true,
+      units: [{ name: "kg", size: 5 }],
+    };
+    const pctFormatted = formatInputQty(0.9, pctOpts);
+    expect(pctFormatted).toBe(formatSheetQty(0.9, pctOpts));
+    expect(parseQty(pctFormatted, pctOpts)).toEqual({ ok: true, value: 0.9 });
+  });
+});
+
+describe("qtyFeedback", () => {
+  const item = {
+    case_size: null,
+    unit: "Bao",
+    record_by_percent: false,
+    units: [{ name: "kg", size: 10 }],
+  };
+
+  it("trả preview khi hợp lệ và trả lỗi khi nhập sai đơn vị", () => {
+    expect(qtyFeedback(item, "2,5kg")).toEqual({
+      error: null,
+      preview: "= 2,5 kg",
+    });
+    expect(qtyFeedback(item, "3 cay")).toEqual({
+      error: 'Món này không có đơn vị "cay"',
+      preview: null,
+    });
+  });
+
+  it("trả null cả hai trường khi ô trống hoặc chưa có món", () => {
+    expect(qtyFeedback(item, "")).toEqual({ error: null, preview: null });
+    expect(qtyFeedback(item, "   ")).toEqual({ error: null, preview: null });
+    expect(qtyFeedback(undefined, "2,5kg")).toEqual({
+      error: null,
+      preview: null,
+    });
   });
 });

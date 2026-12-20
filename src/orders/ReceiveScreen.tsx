@@ -41,7 +41,13 @@ import {
 } from "./orders";
 import { useSaveGuard } from "../lib/useSaveGuard";
 import { omitKeys } from "../lib/omitKeys";
-import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
+import {
+  formatItemQty,
+  parseQty,
+  qtyFeedback,
+  qtyOptsOf,
+  unitHint,
+} from "../stock/qty";
 import {
   deleteOrderLine,
   loadOrders,
@@ -242,6 +248,10 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     : undefined;
 
   const editingHint = unitHint(editingItem);
+  const editingFeedback = qtyFeedback(
+    editingItem,
+    editingLine ? (shortInputs[editingLine.id] ?? "") : ""
+  );
 
   function formatEditedSummary(
     line: MergedLine,
@@ -668,6 +678,15 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                       setShortInputs((p) => ({ ...p, [editingLine.id]: t }))
                     }
                   />
+                  {editingFeedback.error ? (
+                    <Text style={styles.fieldError}>
+                      {editingFeedback.error}
+                    </Text>
+                  ) : editingFeedback.preview ? (
+                    <Text style={styles.previewText}>
+                      {editingFeedback.preview}
+                    </Text>
+                  ) : null}
                   {editingHint && (
                     <Text style={styles.metaInline}>{editingHint}</Text>
                   )}
@@ -817,6 +836,7 @@ const styles = themedStyles((c: Palette) => ({
   btnHalf: { flex: 1 },
   error: { color: c.red, fontSize: 14, textAlign: "center", padding: 8 },
   fieldError: { color: c.red, fontSize: 14 },
+  previewText: { color: c.accentDeep, fontSize: 14, fontWeight: "600" },
   message: {
     color: c.accentDeep,
     fontSize: 14,

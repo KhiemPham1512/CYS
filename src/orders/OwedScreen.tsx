@@ -23,7 +23,13 @@ import { useOnline } from "../lib/useOnline";
 import { formatDate, parseShortDate } from "../stock/date";
 import { useSaveGuard } from "../lib/useSaveGuard";
 import { omitKeys } from "../lib/omitKeys";
-import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
+import {
+  formatItemQty,
+  parseQty,
+  qtyFeedback,
+  qtyOptsOf,
+  unitHint,
+} from "../stock/qty";
 import {
   planGroupSettle,
   owedBreakdown,
@@ -128,6 +134,10 @@ export function OwedScreen({ branchId }: Props) {
   const editingWaiting = editingItemId
     ? (waitingMap.get(editingItemId) ?? 0)
     : 0;
+  const editingFeedback = qtyFeedback(
+    editingItem ?? undefined,
+    editingItem ? (stillMissingInputs[editingItem.id] ?? "") : ""
+  );
 
   function formatEditedSummary(
     item: Tables<"items">,
@@ -385,6 +395,15 @@ export function OwedScreen({ branchId }: Props) {
                       }))
                     }
                   />
+                  {editingFeedback.error ? (
+                    <Text style={styles.fieldError}>
+                      {editingFeedback.error}
+                    </Text>
+                  ) : editingFeedback.preview ? (
+                    <Text style={styles.previewText}>
+                      {editingFeedback.preview}
+                    </Text>
+                  ) : null}
                   {unitHint(editingItem) && (
                     <Text style={styles.metaInline}>
                       {unitHint(editingItem)}
@@ -498,6 +517,7 @@ const styles = themedStyles((c: Palette) => ({
   btnHalf: { flex: 1 },
   error: { color: c.red, fontSize: 14, textAlign: "center", padding: 8 },
   fieldError: { color: c.red, fontSize: 14 },
+  previewText: { color: c.accentDeep, fontSize: 14, fontWeight: "600" },
   message: {
     color: c.accentDeep,
     fontSize: 14,
