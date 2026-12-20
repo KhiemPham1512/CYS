@@ -1,0 +1,120 @@
+# Spec: Sổ công thức + game pha chế "Pha Lẹ Kẻo Trễ"
+
+Chốt với user 21/12/2026 (grilling 4 vòng). Thuật ngữ: `GLOSSARY.md` (Công thức, Mini game). Quyết định lưu trữ: ADR 0004. Công nghệ: `docs/research/2026-12-21-cong-nghe-game.md`. Repo công khai: file này và code không chứa tên thương hiệu hay số liệu Công thức thật; số liệu thật chỉ ở DB và `.local-artifacts/`.
+
+## 1. Mục tiêu
+
+Nhân viên học thuộc Công thức pha chế của chuỗi: tra trong **Sổ công thức** và luyện trong game **Pha Lẹ Kẻo Trễ** (thay trò đánh boss ở mục Mini game). Một người chơi làm hết việc của cả ca (order, pha chế, múc trà, ép, giao); lõi game viết sao cho sau này chia vai cho nhiều người chơi.
+
+## 2. Phạm vi
+
+**Bản 1:** Sổ công thức (phát hành trước) và game: màn chờ, cài đặt, hướng dẫn, chơi một ca, kết quả, kỷ lục trên máy.
+
+**Bản sau (không làm bây giờ):** tự nấu trân châu, tự châm thạch, tự châm trà, thử trà, lau dọn quầy, đá lót dưới khay tan phải thêm, nhãn giờ trên nắp khay hết giờ phải thay, hết topping phải lấy từ tủ lạnh bổ sung, nhiều người chơi, bảng xếp hạng chung, màn sửa Công thức trong app.
+
+## 3. Dữ liệu Công thức
+
+- Bảng Supabase dùng chung mọi Chi nhánh; Người dùng đang hoạt động (hoặc Quản trị cấp cao) đọc; chỉ Quản trị cấp cao ghi. Dạng JSON của bước: `src/recipes/types.ts`.
+- Mỗi món: tên, nhóm, thứ tự, size có (M/L), độ đường có (một giá trị = cố định), mức đá có (thiếu "nhiều" = không cho nhiều đá), có nhận topping gọi thêm không, các bước theo thứ tự, ghi chú.
+- Mỗi bước: loại (lấy ly + dán tem, topping, rót, đá, dầm, khuấy, đổ ca vào ly, thêm món rời, nắp, ép, lắc), nguyên liệu, lượng (số + đơn vị, tới vạch, đầy ly) cố định hoặc theo bảng điều kiện size/độ đường/mức đá/topping gọi thêm (dòng đầu khớp thắng, `null` = bỏ bước), đích (ly hoặc ca trà), điều kiện có bước.
+- Độ đường = trộn trà có đường với trà không đường; nhiều đá/bình thường thì pha theo vạch ly, ít/không đá thì đong bằng ca trà (cả hai là bước `pour`, lượng khác đơn vị).
+- Liều topping gọi thêm: bảng riêng (topping → lượng, có tráng ly không). Topping gọi thêm cho vào ngay sau bước lấy ly, trước sốt và đá. Thay đổi kèm theo (vd. giảm kem béo khi có topping X) ghi trong bước của món bằng điều kiện `addon`.
+- Không có số mặc định trong code: lượng đá, trà của từng món đều ghi trong dữ liệu.
+- Vị trí 9 khay topping: lưu theo Chi nhánh; Quản trị quán sửa; mặc định `DEFAULT_TOPPING_LAYOUT`.
+- Nhập liệu: Claude chép từ tài liệu (ảnh scan) thành JSON + SQL chỉ để trên máy, dựng trang đối chiếu, user soát xong mới chạy lên DB.
+
+## 4. Sổ công thức
+
+- Mục "Công thức" trong bảng Chức năng (nhóm Học, cạnh Mini game); màn chờ của game có nút mở nhanh.
+- Danh sách theo nhóm món, ô tìm kiếm (`src/ui/SearchInput.tsx`).
+- Trang món: chọn Size / Độ đường / Mức đá (chỉ các lựa chọn món có), hiện các bước đánh số kèm hình nguyên liệu và đúng lượng cho lựa chọn đó; ghi chú của món ở cuối. Có thể chọn topping gọi thêm để xem bước thay đổi.
+- Mọi vai trò xem được, cả web. Trạng thái đang tải / lỗi + Thử lại / rỗng theo `DESIGN.md`.
+- Thẻ công thức trong game dùng cùng thành phần `RecipeSteps`.
+
+## 5. Game
+
+### 5.1 Luồng màn
+
+Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở khóa âm thanh trên web) → chọn độ khó (Dễ / Vừa / Khó, nhớ lần trước) + nút Chơi, Hướng dẫn, Cài đặt, Công thức, kỷ lục từng độ khó → một ca → bảng kết quả (điểm, số ly đúng, lỗi, 1–3 sao, kỷ lục mới) → Chơi lại / Về màn chờ. App ra nền thì tạm dừng.
+
+### 5.2 Màn chơi (màn dọc)
+
+- Trên: hàng khách (ảnh + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép**. Nút quay lưng sang **bàn trân châu**. Dưới cố định: chồng ly M/L, máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
+- Một người làm: (1) chạm khách hoặc bong bóng → bill tự xác nhận, tem in ra; (2) chạm tem → lấy ly đúng size, dán tem (sai size bị trừ); (3) làm từng bước ở các khu theo thứ tự Công thức, ly đang chọn nhận nguyên liệu; có ca trà làm vật chứa trung gian; (4) khuấy, lắc, dầm: giữ nút; nắp, kem, tấm lót, băng keo: chạm; (5) chạm máy ép, rồi chạm khách để giao (đóng bịch tự động).
+
+### 5.3 Độ khó (cùng thực đơn, đủ size, đủ lựa chọn đường/đá ở mọi độ khó)
+
+|                                               | Dễ                          | Vừa                                    | Khó                              |
+| --------------------------------------------- | --------------------------- | -------------------------------------- | -------------------------------- |
+| Nhập lượng                                    | chọn số bằng nút            | chạm từng vá; giữ để rót, có vạch đích | giữ để rót, chỉ vạch chia của ly |
+| Sai số                                        | rộng                        | vừa                                    | hẹp                              |
+| Thẻ công thức                                 | luôn hiện, bước kế sáng lên | chạm để xem, trừ ít điểm               | chạm để xem, trừ nhiều điểm      |
+| Khách cùng lúc / ly song song                 | 1 / 1                       | 2–3 / 2                                | 3–5 / 3                          |
+| Kiên nhẫn khách                               | dài                         | vừa                                    | ngắn                             |
+| Cửa tủ, nắp khay                              | tự đóng                     | tự đóng                                | phải tự đóng, mở lâu bị trừ      |
+| Ca đặc biệt (vd. không đá → kem để hộp riêng) | không                       | không                                  | có                               |
+| Độ dài ca                                     | 3 phút                      | 4 phút                                 | 5 phút                           |
+
+Con số cụ thể (sai số, kiên nhẫn, điểm) đặt ở `src/brew/engine/config.ts`, chỉnh sau khi chơi thử.
+
+### 5.4 Đơn
+
+Món rút từ bộ bài xáo (mọi món ra một lượt rồi mới lặp); size, độ đường, mức đá ngẫu nhiên trong lựa chọn món có; 0–2 topping gọi thêm theo tỉ lệ của độ khó (chỉ món nhận topping). Tem ghi tên món, size, đường, đá, topping thêm.
+
+### 5.5 Chấm điểm
+
+- Sai thứ tự hoặc sai nguyên liệu: trừ điểm, rung máy + rung hình, vẫn làm tiếp. Lượng trong sai số: đủ điểm; lệch vừa: trừ bớt; lệch nhiều: tính là sai.
+- Đổ bỏ: làm lại ly, trừ nhẹ. Giao thiếu bước hoặc sai món: khách giận, trừ. Khách chờ quá kiên nhẫn: bỏ đi, trừ.
+- Điểm mỗi ly = đúng quy trình + độ chính xác + thưởng nhanh. Khách đặc biệt boa gấp đôi.
+- Kỷ lục theo độ khó lưu trên máy (AsyncStorage), không ghi lên máy chủ.
+
+### 5.6 Nhân vật và thoại
+
+- Khoảng 20 chó/mèo kiểu meme: ảnh chó/mèo thật tách nền (nguồn cho phép dùng và sửa trong app: Unsplash, Pexels, Wikimedia CC0), nón quán tự vẽ, tay emoji (Fluent Emoji, MIT) cầm ví/tiền/điện thoại, đứng ở ô gọi món vẽ theo quầy thật; biểu cảm bằng hình dán (giận, khóc, vui, ngơ ngác, sốt ruột) + chuyển động (nảy khi tới, rung khi giận, phóng to khi ngơ ngác, nghiêng đầu khi chờ). Không lấy ảnh TikTok, không lấy nền/mũ của phim hoạt hình có bản quyền.
+- Khoảng 6 khách đặc biệt (cứ ~15 khách có một): chó/mèo cosplay người nổi tiếng hoặc diễn lại tình huống câu nói nổi tiếng của họ, tên chơi chữ, câu nói lại theo cách khác; không mặt thật, không người dính bê bối/án, không chính trị gia, không câu xúc phạm.
+- Thoại theo 6 tình huống (vào quán, gọi món có `{mon}`, chờ lâu, nhận đúng, nhận sai, bỏ đi), 2–3 câu mỗi tình huống, giọng đời thường, viết theo skill antislop-copywriting. Hiện bằng chữ trong bong bóng + tiếng kêu ngắn tổng hợp; không lồng tiếng.
+- Thiếu ảnh hợp: gom danh sách, hỏi user một lần trước khi dùng Figma AI (tốn credit).
+
+### 5.7 Âm thanh
+
+- Hiệu ứng: ZzFX (MIT, chép hàm tạo mẫu kèm ghi chú giấy phép) tạo lúc chạy, phát qua `react-native-audio-api` (web: Web Audio của trình duyệt).
+- Nhạc: tự sáng tác theo phong cách (không chép giai điệu bài có bản quyền), khoảng 8 bài: màn chờ (Jingle Bells, đã hết bản quyền), V-pop/rap sôi động, lofi, fantasy đồng quê / phương Đông / Nhật, synth-pop vũ trụ, đoạn kết ca. Viết nốt bằng script, phát bằng soundfont nhạc cụ thật (spessasynth_core + FluidR3/MuseScore General, MIT) thành file, nén bằng ffmpeg, đóng gói trong app. Mỗi ca đổi bài ngẫu nhiên.
+
+### 5.8 Cài đặt (nhớ trên máy)
+
+Nhạc bật/tắt, âm thanh bật/tắt, âm lượng, rung bật/tắt. Quản trị quán: sửa vị trí 9 khay topping của Chi nhánh (lưới 3×3, chạm hai khay để đổi chỗ, lưu lên máy chủ; Nhân viên dùng theo, chỉ xem).
+
+### 5.9 Hướng dẫn
+
+Vài trang theo bố cục bảng Hướng dẫn của app (`DESIGN.md`): mục tiêu, cách nhận đơn, cách pha theo độ khó, chấm điểm.
+
+## 6. Kỹ thuật
+
+- Vẽ: `react-native-svg` + `Animated` có sẵn; Reanimated chỉ khi đo thấy giật trên máy yếu (Android 9). Màn dọc.
+- Lõi game: `src/brew/engine/` TS thuần, reducer xác định (seed), action tuần tự hóa được (để sau đồng bộ nhiều người chơi). Hợp đồng: `src/brew/engine/types.ts`.
+- Công thức: `src/recipes/` (types, ingredients, parse, resolve, api, Sổ công thức).
+- Không ghi gì lên máy chủ trừ vị trí khay topping. Không mạng thì không mở được (đúng quyết định 16/12/2026).
+- Hiệu năng mục tiêu: chơi mượt trên máy Android 9 yếu; ảnh khách WebP ≤ ~80 KB; nhạc nén, tổng tài sản game giữ nhỏ.
+
+## 7. Bảo mật (owasp-gate G1 rút gọn)
+
+| Mối đe dọa                                                | Chặn                                                                | Test                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
+| Người chưa đăng nhập / không thuộc quán nào đọc Công thức | RLS select cần thành viên đang hoạt động hoặc Quản trị cấp cao      | SQL: anon, người không là thành viên → 0 dòng |
+| Nhân viên / Quản trị quán sửa Công thức                   | chỉ Quản trị cấp cao insert/update/delete                           | SQL: bị chặn                                  |
+| Tài khoản bị khóa vẫn đọc                                 | điều kiện thành viên loại tài khoản khóa                            | SQL                                           |
+| Quản trị quán A sửa vị trí khay của quán B; Nhân viên sửa | policy `is_branch_admin(branch_id)`; kiểm danh sách 9 id hợp lệ     | SQL + Vitest                                  |
+| JSON Công thức hỏng làm app lỗi                           | `parse.ts` kiểm ở ranh giới; món hỏng bị bỏ qua + log, không ghi gì | Vitest                                        |
+
+## 8. Tiêu chí nghiệm thu
+
+- Sổ công thức: mọi món của tài liệu có trong DB, user đã soát; chọn từng tổ hợp size/đường/đá ra đúng lượng như tài liệu.
+- Game chơi hết ca ở cả 3 độ khó trên web và APK (Xiaomi, vivo Android 9): đơn đúng ràng buộc, chấm đúng các ca sai thứ tự/sai lượng/thiếu bước, khách bỏ đi, kỷ lục lưu lại.
+- Âm thanh và nhạc phát được trên Android và web, tắt được; không quyền Android mới.
+- Test: Vitest cho parse/resolve/engine; test SQL ca xấu cho bảng mới; tsc, Prettier; code-review 3 trục + owasp G3–G4 trước khi đẩy; G5 trước khi đăng APK.
+
+## 9. Còn hỏi user (không chặn việc khác)
+
+- Dung tích "đầy ly" thật của ly PP M/L (đang ước lượng trong `CUP_FULL_MARK`).
+- Món nào không nhận topping gọi thêm (mặc định: mọi món trừ nhóm cà phê).
+- Đúng tên "Thạch Q", "Pudding phô mai" và chỗ đặt sốt socola, lát chanh, bánh vuông mini.

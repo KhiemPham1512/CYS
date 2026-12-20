@@ -86,6 +86,7 @@ import { UseScreen } from "./src/stock/UseScreen";
 import { ReadOrderScreen } from "./src/supplier/ReadOrderScreen";
 import { BossGame } from "./src/game/BossGame";
 import { QuizPopup } from "./src/game/QuizPopup";
+import { BrewDevPreview } from "./src/brew/dev/BrewDevPreview";
 
 const LOCKED_MESSAGE = "Người dùng này đã bị khóa. Liên hệ Quản trị.";
 const GUIDE_SEEN_KEY = "cys.guide-seen";
@@ -93,11 +94,17 @@ const GUIDE_SEEN_KEY = "cys.guide-seen";
 const NO_ACCESS_MESSAGE =
   "Bạn không còn ở Chi nhánh này (bị khóa, bị gỡ hoặc đã chuyển quán). Đăng nhập lại hoặc liên hệ Quản trị.";
 
+// Chỉ khi phát triển trên web: ?brewdev=art|chars|zones|play|book|audio|shell xem thử phần game, không cần đăng nhập.
+const BREW_DEV =
+  __DEV__ && Platform.OS === "web" && typeof location !== "undefined"
+    ? new URLSearchParams(location.search).get("brewdev")
+    : null;
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <Root />
+        {BREW_DEV ? <BrewDevPreview view={BREW_DEV} /> : <Root />}
       </ThemeProvider>
     </SafeAreaProvider>
   );
