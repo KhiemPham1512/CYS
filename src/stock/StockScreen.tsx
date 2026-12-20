@@ -59,7 +59,7 @@ import { ReturnDamagedPanel } from "./ReturnDamagedPanel";
 import { filterByFlag, stockSummary, type StockFlag } from "./summary";
 import {
   formatQty,
-  formatSheetQty,
+  formatInputQty,
   formatStockQty,
   OPEN_CASE_SIZE,
   parseAdjust,
@@ -244,14 +244,7 @@ export function StockScreen({ branchId }: Props) {
     setAdjustInput("");
     setAdjustNote("");
     setAdjustError(null);
-    setMfgQtyInput(
-      first
-        ? formatSheetQty(first.qty, {
-            caseSize: item.case_size,
-            byPercent: item.record_by_percent,
-          })
-        : ""
-    );
+    setMfgQtyInput(first ? formatInputQty(first.qty, qtyOptsOf(item)) : "");
     setMfgQtyError(null);
     setMfgDateInput("");
     setMfgDateError(null);
@@ -756,10 +749,10 @@ export function StockScreen({ branchId }: Props) {
                                 setMfgLotKey(lotKey(lot));
                                 setMfgDateError(null);
                                 setMfgQtyInput(
-                                  formatSheetQty(lot.qty, {
-                                    caseSize: selectedItem.case_size,
-                                    byPercent: selectedItem.record_by_percent,
-                                  })
+                                  formatInputQty(
+                                    lot.qty,
+                                    qtyOptsOf(selectedItem)
+                                  )
                                 );
                                 setMfgQtyError(null);
                               }}

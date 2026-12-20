@@ -341,3 +341,47 @@ export function formatSheetQty(qty: number, opts: ParseQtyOptions): string {
 
   return formatRest(q);
 }
+
+export function formatInputQty(qty: number, opts: ParseQtyOptions): string {
+  const q = round4(qty);
+  if (q <= 0 || opts.byPercent || !opts.units || opts.units.length === 0) {
+    return formatSheetQty(q, opts);
+  }
+
+  const whole = Math.floor(q + 1e-9);
+  const frac = round4(q - whole);
+  if (frac === 0) {
+    return formatSheetQty(q, opts);
+  }
+
+  const sub = Math.round(frac * opts.units[0].size * 100) / 100;
+  const subName = opts.units[0].name.trim().toLowerCase();
+  const candidate =
+    (whole > 0 ? formatSheetQty(whole, opts) + "+" : "") +
+    formatDecimal(sub) +
+    subName;
+  // Chỉ điền theo đơn vị phụ khi khứ hồi ra đúng q, tránh làm tròn lệch vượt quá số lô khi lưu.
+  const parsed = parseQty(candidate, opts);
+  return parsed.ok && parsed.value === q ? candidate : formatSheetQty(q, opts);
+}
+
+export function qtyFeedback(
+  item:
+    | {
+        case_size: number | null;
+        unit: string;
+        record_by_percent: boolean;
+        units?: unknown;
+      }
+    | undefined,
+  raw: string
+): { error: string | null; preview: string | null } {
+  if (!item || !raw.trim()) {
+    return { error: null, preview: null };
+  }
+  const r = parseQty(raw, qtyOptsOf(item));
+  if (!r.ok) {
+    return { error: r.error, preview: null };
+  }
+  return { error: null, preview: `= ${formatStockQty(item, r.value, raw)}` };
+}
