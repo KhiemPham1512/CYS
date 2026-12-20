@@ -315,7 +315,11 @@ export function ExportScreen({ branchId, branchName }: Props) {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>Không tải được dữ liệu.</Text>
-        <Pressable style={styles.primary} onPress={() => void fetchData()}>
+        <Pressable
+          style={styles.primary}
+          onPress={() => void fetchData()}
+          accessibilityRole="button"
+        >
           <Text style={styles.primaryText}>Thử lại</Text>
         </Pressable>
       </View>
@@ -323,7 +327,7 @@ export function ExportScreen({ branchId, branchName }: Props) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.kindRow}>
+      <View style={styles.kindRow} accessibilityRole="tablist">
         {(["order", "stock"] as const).map((k) => (
           <Pressable
             key={k}
@@ -332,7 +336,8 @@ export function ExportScreen({ branchId, branchName }: Props) {
               setKind(k);
               setMessage(null);
             }}
-            accessibilityRole="button"
+            accessibilityRole="tab"
+            aria-selected={kind === k}
           >
             <Text style={[styles.kindText, kind === k && styles.kindTextOn]}>
               {k === "order" ? "Đơn đặt hàng" : "Tồn kho dự tính"}
@@ -356,6 +361,8 @@ export function ExportScreen({ branchId, branchName }: Props) {
                 key={n}
                 style={styles.chip}
                 onPress={() => setOrderer(n)}
+                accessibilityRole="button"
+                accessibilityLabel={`Người đặt: ${n}`}
               >
                 <Text style={styles.chipText}>{n}</Text>
               </Pressable>
@@ -432,6 +439,7 @@ export function ExportScreen({ branchId, branchName }: Props) {
               style={styles.primary}
               onPress={() => void save(false)}
               disabled={busy}
+              accessibilityRole="button"
             >
               <Text style={styles.primaryText}>
                 {busy ? "Đang lưu..." : "Lưu ảnh"}
