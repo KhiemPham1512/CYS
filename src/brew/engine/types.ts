@@ -13,7 +13,7 @@ import type {
 
 export type Difficulty = "de" | "vua" | "kho";
 
-// shortcut: vạch "đầy ly" của ly PP ước lượng; hỏi user số thật trước khi phát hành game.
+// Vạch "đầy ly" của ly PP (user xác nhận 21/12/2026: M 700 ml, L 1000 ml).
 export const CUP_FULL_MARK: Record<Size, number> = { M: 700, L: 1000 };
 
 /** Cách người chơi nhập lượng (do màn chơi hiện; lõi chỉ nhận lượng cuối). */

@@ -115,6 +115,7 @@ Vài trang theo bố cục bảng Hướng dẫn của app (`DESIGN.md`): mục 
 
 ## 9. Còn hỏi user (không chặn việc khác)
 
-- Dung tích "đầy ly" thật của ly PP M/L (đang ước lượng trong `CUP_FULL_MARK`).
 - Món nào không nhận topping gọi thêm (mặc định: mọi món trừ nhóm cà phê).
-- Đúng tên "Thạch Q", "Pudding phô mai" và chỗ đặt sốt socola, lát chanh, bánh vuông mini.
+- Đúng tên "Pudding phô mai" và chỗ đặt sốt socola, lát chanh, bánh vuông mini.
+
+Đã chốt 21/12/2026: ly PP đầy ly M 700 ml, L 1000 ml (`CUP_FULL_MARK`); tên "Thạch Q" đúng.
