@@ -407,6 +407,34 @@ describe("push (Android FCM)", () => {
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
+  it("onPushOpen: bấm thông báo Hạn dùng rồi màn chính dựng lại ngay (app chạy ngầm lâu) vẫn mở Hạn dùng một lần", async () => {
+    let listener: ((response: unknown) => void) | undefined;
+    mockNotifications.addNotificationResponseReceivedListener.mockImplementation(
+      (cb) => {
+        listener = cb;
+        return { remove: vi.fn() };
+      }
+    );
+    mockNotifications.getLastNotificationResponse.mockReturnValue(null);
+    const { onPushOpen } = await loadPush();
+
+    const off = onPushOpen(vi.fn());
+    listener?.({
+      notification: {
+        request: { content: { data: { kind: "expiry" } }, trigger: null },
+      },
+    });
+    off(); // màn chính cũ gỡ ra, đã xóa last response
+
+    const fresh = vi.fn();
+    onPushOpen(fresh);
+    expect(fresh).toHaveBeenCalledWith("expiry");
+
+    const later = vi.fn();
+    onPushOpen(later); // dựng lại lần nữa: không mở lại
+    expect(later).not.toHaveBeenCalled();
+  });
+
   it("onPushOpen trên nền tảng khác (iOS) là no-op", async () => {
     mockPlatform.OS = "ios";
     const { onPushOpen } = await loadPush();

@@ -33,8 +33,8 @@ export function Chip({
     <Pressable
       style={[styles.chip, selected && styles.chipSelected]}
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityRole="radio"
+      aria-checked={selected}
     >
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
         {label}
@@ -177,7 +177,7 @@ export function PlacementFields({
   return (
     <>
       <Text style={styles.label}>Loại trên tờ (cột LOẠI ở Xuất ảnh)</Text>
-      <View style={styles.chipRow}>
+      <View style={styles.chipRow} accessibilityRole="radiogroup">
         {[
           { key: "", c: null as SheetCategory | null },
           ...place.cats.map((c) => ({ key: c.label, c })),
@@ -224,7 +224,7 @@ export function PlacementFields({
       {line.length > 0 && place.catPicked && (
         <>
           <Text style={styles.label}>Đứng sau món</Text>
-          <View style={styles.chipRow}>
+          <View style={styles.chipRow} accessibilityRole="radiogroup">
             <Chip
               selected={after === startAfter}
               label={scopeCat ? "Đầu loại" : "Đầu Nhóm"}

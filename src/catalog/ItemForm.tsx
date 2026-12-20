@@ -49,7 +49,7 @@ function UnitToggle({
   onChange: (unit: ShelfLifeUnit) => void;
 }) {
   return (
-    <View style={styles.unitGroup}>
+    <View style={styles.unitGroup} accessibilityRole="radiogroup">
       {UNIT_OPTIONS.map((opt) => {
         const selected = value === opt.unit;
         return (
@@ -57,8 +57,8 @@ function UnitToggle({
             key={opt.unit}
             style={[styles.unitBtn, selected && styles.unitBtnSelected]}
             onPress={() => onChange(opt.unit)}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
+            accessibilityRole="radio"
+            aria-checked={selected}
           >
             <Text
               style={[
@@ -235,7 +235,7 @@ export function ItemForm({
           />
 
           <Text style={styles.label}>Nhóm *</Text>
-          <View style={styles.chipRow}>
+          <View style={styles.chipRow} accessibilityRole="radiogroup">
             {sortedGroups.map((g) => (
               <Chip
                 key={g.id}

@@ -97,7 +97,8 @@ export function Menu({
           disabled={disabled}
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityState={{ expanded: open, disabled: Boolean(disabled) }}
+          aria-expanded={open}
+          aria-disabled={Boolean(disabled)}
           style={(state) => {
             const { pressed, hovered } = state as PressState;
             return [
@@ -141,10 +142,8 @@ export function Menu({
                     }}
                     disabled={item.disabled}
                     accessibilityRole="menuitem"
-                    accessibilityState={{
-                      selected: item.selected,
-                      disabled: Boolean(item.disabled),
-                    }}
+                    aria-selected={item.selected}
+                    aria-disabled={Boolean(item.disabled)}
                     style={(state) => {
                       const { pressed, hovered } = state as PressState;
                       return [

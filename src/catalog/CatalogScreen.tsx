@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { Pressable } from "../ui/Pressable";
-import { TextInput } from "../ui/TextInput";
+import { SearchInput } from "../ui/SearchInput";
 import { switchTrack, themedStyles } from "../theme/themedStyles";
 import { useTheme } from "../theme/ThemeContext";
 import type { Palette } from "../theme/themes";
@@ -221,8 +221,9 @@ export function CatalogScreen({ branchId, isAdmin, bulkEdit }: Props) {
         />
       )}
       <View style={[styles.toolbar, wide && styles.toolbarWide]}>
-        <TextInput
-          style={[styles.searchInput, wide && styles.searchWide]}
+        <SearchInput
+          containerStyle={wide && styles.searchWide}
+          style={[styles.searchInput, wide && styles.searchWideInput]}
           placeholder="Tìm món"
           value={query}
           onChangeText={setQuery}
@@ -478,7 +479,8 @@ const styles = themedStyles((c: Palette) => ({
     paddingHorizontal: 24,
     borderBottomWidth: 0,
   },
-  searchWide: { flex: 1, minWidth: 180, maxWidth: 480, minHeight: 44 },
+  searchWide: { flex: 1, minWidth: 180, maxWidth: 480 },
+  searchWideInput: { minHeight: 44 },
   filterTrigger: {
     height: 44,
     borderWidth: 1,

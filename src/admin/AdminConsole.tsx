@@ -74,13 +74,14 @@ export function AdminConsole({
     label: string,
     icon: GlyphKey,
     selected: boolean,
-    onPress: () => void
+    onPress: () => void,
+    isTab = true
   ) => (
     <Pressable
       key={key}
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityRole={isTab ? "tab" : "button"}
+      aria-selected={isTab ? selected : undefined}
       style={(state) => {
         const { pressed, hovered } = state as {
           pressed: boolean;
@@ -122,7 +123,8 @@ export function AdminConsole({
     "Mở app tồn kho",
     "external",
     false,
-    onOpenApp
+    onOpenApp,
+    false
   );
 
   return (
@@ -163,9 +165,11 @@ export function AdminConsole({
             style={styles.grow}
             contentContainerStyle={styles.navList}
           >
-            {pageNav}
-            <View style={styles.divider} />
-            {systemNav}
+            <View style={styles.navList} accessibilityRole="tablist">
+              {pageNav}
+              <View style={styles.divider} />
+              {systemNav}
+            </View>
             {appNav}
           </ScrollView>
           <Account email={email} onSignOut={onSignOut} />
@@ -200,7 +204,7 @@ export function AdminConsole({
             <Account email={email} onSignOut={onSignOut} compact />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.navRow}>
+            <View style={styles.navRow} accessibilityRole="tablist">
               {pageNav}
               {systemNav}
               {appNav}

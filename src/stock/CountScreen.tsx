@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, SectionList, StyleSheet, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
-import { TextInput } from "../ui/TextInput";
+import { SearchInput } from "../ui/SearchInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
@@ -393,7 +393,8 @@ export function CountScreen({ branchId }: Props) {
     <View style={styles.container}>
       <View style={styles.toolbar}>
         <View style={styles.searchRow}>
-          <TextInput
+          <SearchInput
+            containerStyle={styles.search}
             style={styles.searchInput}
             placeholder="Tìm món"
             value={query}
@@ -590,6 +591,7 @@ const styles = themedStyles((c: Palette) => ({
     borderBottomColor: c.line,
   },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  search: { flex: 1 },
   iconButton: {
     width: 48,
     height: 48,
@@ -602,7 +604,6 @@ const styles = themedStyles((c: Palette) => ({
   },
   iconButtonPressed: { backgroundColor: c.accentSoft },
   searchInput: {
-    flex: 1,
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 8,

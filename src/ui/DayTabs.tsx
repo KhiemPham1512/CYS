@@ -22,14 +22,17 @@ export function DayTabs({
   flush?: boolean; // sát lề khi đặt trong khối đã có lề (thanh công cụ Tồn kho)
 }) {
   return (
-    <View style={[styles.row, flush && styles.flush]}>
+    <View
+      style={[styles.row, flush && styles.flush]}
+      accessibilityRole="tablist"
+    >
       {days.map((d) => (
         <Pressable
           key={d}
           style={[styles.tab, d === active && styles.tabOn]}
           onPress={() => onPick(d)}
           accessibilityRole="tab"
-          accessibilityState={{ selected: d === active }}
+          aria-selected={d === active}
         >
           <Text style={[styles.text, d === active && styles.textOn]}>
             Đơn ngày {labels.get(d) ?? formatDayMonth(d)}

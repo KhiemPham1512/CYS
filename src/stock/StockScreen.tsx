@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Pressable } from "../ui/Pressable";
+import { SearchInput } from "../ui/SearchInput";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
@@ -401,7 +402,7 @@ export function StockScreen({ branchId }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.toolbar}>
-        <TextInput
+        <SearchInput
           style={styles.searchInput}
           placeholder="Tìm món"
           value={query}
@@ -427,10 +428,10 @@ export function StockScreen({ branchId }: Props) {
                 ]}
                 disabled={n === 0 && !selected}
                 onPress={() => setFlag(selected ? null : key)}
-                accessibilityRole="button"
+                accessibilityRole="checkbox"
                 accessibilityLabel={`${label}: ${n} món`}
                 accessibilityHint="Bấm để lọc danh sách"
-                accessibilityState={{ selected }}
+                aria-checked={selected}
               >
                 <Text style={[styles.sumNum, selected && styles.sumTextOn]}>
                   {n}
@@ -640,7 +641,7 @@ export function StockScreen({ branchId }: Props) {
                   </View>
 
                   {modeTabs.length > 1 && (
-                    <View style={styles.tabRow}>
+                    <View style={styles.tabRow} accessibilityRole="tablist">
                       {modeTabs.map(([key, label]) => {
                         const selected = mode === key;
                         return (
@@ -649,7 +650,7 @@ export function StockScreen({ branchId }: Props) {
                             style={[styles.tab, selected && styles.tabSelected]}
                             onPress={() => setMode(key)}
                             accessibilityRole="tab"
-                            accessibilityState={{ selected }}
+                            aria-selected={selected}
                           >
                             <Text
                               style={[
@@ -735,7 +736,10 @@ export function StockScreen({ branchId }: Props) {
                           ? "Ghi nhầm Ngày sản xuất thì nhập ngày đúng. Số lượng điền sẵn cả Lô; sửa nhỏ lại nếu chỉ một phần bị nhầm."
                           : "Chọn Lô rồi nhập Ngày sản xuất."}
                       </Text>
-                      <View style={styles.chipRow}>
+                      <View
+                        style={styles.chipRow}
+                        accessibilityRole="radiogroup"
+                      >
                         {mfgLots.map((lot) => {
                           const selected = lot === mfgLot;
                           return (
@@ -756,8 +760,8 @@ export function StockScreen({ branchId }: Props) {
                                 );
                                 setMfgQtyError(null);
                               }}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected }}
+                              accessibilityRole="radio"
+                              aria-checked={selected}
                             >
                               <Text
                                 style={[

@@ -186,7 +186,7 @@ export function ExpiryScreen({ branchId }: Props) {
               style={[styles.tab, on && styles.tabOn]}
               onPress={() => pick(t.key)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
+              aria-selected={on}
             >
               <Text
                 style={[styles.tabText, on && styles.tabTextOn]}

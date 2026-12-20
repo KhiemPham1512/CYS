@@ -149,7 +149,7 @@ export function SystemScreen({
               }
               accessibilityRole="button"
               accessibilityLabel={`Sửa ${b.branch_name}`}
-              accessibilityState={{ expanded: editFor === b.branch_id }}
+              aria-expanded={editFor === b.branch_id}
             >
               <Text style={styles.smallButtonText}>Sửa</Text>
             </Pressable>
@@ -398,7 +398,7 @@ export function SystemScreen({
             </>
           }
         />
-        <View style={styles.segment}>
+        <View style={styles.segment} accessibilityRole="radiogroup">
           {roles.map((r, idx) => {
             const selected = roleFilter === r.key;
             return (
@@ -410,9 +410,9 @@ export function SystemScreen({
                   selected && styles.segmentBtnOn,
                 ]}
                 onPress={() => setRoleFilter(r.key)}
-                accessibilityRole="button"
+                accessibilityRole="radio"
                 accessibilityLabel={`Vai trò: ${r.label}`}
-                accessibilityState={{ selected }}
+                aria-checked={selected}
               >
                 <Text
                   style={[styles.segmentText, selected && styles.segmentTextOn]}
@@ -588,10 +588,8 @@ function NewBranchForm({
             onPress={() => setTemplate(b.branch_id)}
             accessibilityRole="radio"
             accessibilityLabel={`Chép Danh mục từ ${b.branch_name}`}
-            accessibilityState={{
-              checked: template === b.branch_id,
-              disabled: off,
-            }}
+            aria-checked={template === b.branch_id}
+            aria-disabled={off}
           >
             <Text style={styles.smallButtonText}>{b.branch_name}</Text>
           </Pressable>
@@ -607,7 +605,7 @@ function NewBranchForm({
         disabled={off}
         onPress={submit}
         accessibilityRole="button"
-        accessibilityState={{ disabled: off }}
+        aria-disabled={off}
       >
         <Text style={styles.buttonText}>
           {busy ? "Đang tạo…" : "Tạo Chi nhánh"}
@@ -750,7 +748,7 @@ function EditBranchForm({
           disabled={off}
           onPress={() => void save()}
           accessibilityRole="button"
-          accessibilityState={{ disabled: off }}
+          aria-disabled={off}
         >
           <Text style={styles.buttonText}>{busy ? "Đang lưu…" : "Lưu"}</Text>
         </Pressable>
@@ -789,9 +787,7 @@ function EditBranchForm({
               disabled={cannotDelete}
               onPress={() => void remove()}
               accessibilityRole="button"
-              accessibilityState={{
-                disabled: cannotDelete,
-              }}
+              aria-disabled={cannotDelete}
             >
               <Text style={styles.buttonText}>
                 {busy ? "Đang xóa…" : "Xóa Chi nhánh"}

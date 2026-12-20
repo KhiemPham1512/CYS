@@ -247,7 +247,7 @@ export function QuizPopup({
             Đã khui: đã mở bao bì · Chưa khui: còn nguyên bao bì
           </Text>
 
-          <View style={styles.choicesWrap}>
+          <View style={styles.choicesWrap} accessibilityRole="radiogroup">
             {rows.map((row, rowIdx) => (
               <View
                 key={rowIdx}
@@ -284,12 +284,10 @@ export function QuizPopup({
                         ]}
                         disabled={answered}
                         onPress={() => handlePick(choiceIndex)}
-                        accessibilityRole="button"
+                        accessibilityRole="radio"
                         accessibilityLabel={choice}
-                        accessibilityState={{
-                          disabled: answered,
-                          selected: picked === choiceIndex,
-                        }}
+                        aria-disabled={answered}
+                        aria-checked={picked === choiceIndex}
                       >
                         <Text
                           style={[

@@ -140,12 +140,22 @@ function readPushKind(
   return req?.content?.data?.kind ?? trigger?.remoteMessage?.data?.kind;
 }
 
+// Bấm thông báo đúng lúc app quay lại sau khi chạy ngầm lâu: màn chính dựng lại ngay sau đó
+// (useResumeReset) làm mất lệnh mở, nên màn mới đăng ký trong vài giây vẫn được mở lại một lần.
+// shortcut: màn chính dựng lại vì lý do khác (đổi người) trong 5 giây đó cũng mở Hạn dùng; tách theo nơi gọi khi có thêm loại mở màn.
+const REOPEN_WINDOW_MS = 5_000;
+let openedAt = 0;
+
 export function onPushOpen(cb: (target: PushTarget) => void): () => void {
   if (Platform.OS === "android") {
     try {
       try {
         const last = Notifications.getLastNotificationResponse();
-        if (readPushKind(last) === "expiry") {
+        if (
+          readPushKind(last) === "expiry" ||
+          Date.now() - openedAt < REOPEN_WINDOW_MS
+        ) {
+          openedAt = 0;
           cb("expiry");
           Notifications.clearLastNotificationResponse();
         }
@@ -156,6 +166,7 @@ export function onPushOpen(cb: (target: PushTarget) => void): () => void {
         (response) => {
           try {
             if (readPushKind(response) === "expiry") {
+              openedAt = Date.now();
               cb("expiry");
               Notifications.clearLastNotificationResponse();
             }
