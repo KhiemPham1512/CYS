@@ -10,7 +10,7 @@ export type StationId =
   | "ngan_sot" // ngăn sốt của tủ đá (cửa kéo)
   | "khay_topping" // 9 khay có nắp trong tủ đá
   | "thung_da" // ngăn đá (cửa tủ đá)
-  | "ke_dung_cu" // ly, nắp, băng keo, tấm lót, chày, cúp đong
+  | "ke_dung_cu" // ly, nắp, băng keo, tấm lót, chày, cúp đong; sốt socola để ngay trên chỗ để ly
   | "tu_tra"
   | "may_ep"
   | "ban_tran_chau";
@@ -71,7 +71,6 @@ export const INGREDIENTS = {
   cot_oi: { name: "Nước cốt ổi hồng", kind: "sauce", station: "ngan_sot" },
   nuoc_duong: { name: "Nước đường", kind: "sauce", station: "ngan_sot" },
   kem_beo: { name: "Kem béo thực vật", kind: "sauce", station: "ngan_sot" },
-  lat_chanh: { name: "Lát chanh", kind: "extra", station: "ngan_sot" },
 
   // 9 khay topping (thứ tự mặc định ở DEFAULT_TOPPING_LAYOUT)
   thach_dua: {
@@ -130,7 +129,7 @@ export const INGREDIENTS = {
   sua_tuoi: { name: "Sữa tươi", kind: "milk", station: "tu_lanh" },
   sua_dac: { name: "Sữa đặc", kind: "milk", station: "tu_lanh" },
   cot_nho: { name: "Cốt nho", kind: "sauce", station: "tu_lanh" },
-  sot_socola: { name: "Sốt socola", kind: "sauce", station: "tu_lanh" },
+  lat_chanh: { name: "Lát chanh", kind: "extra", station: "tu_lanh" },
   chanh_day: { name: "Nước cốt chanh dây", kind: "juice", station: "tu_lanh" },
   nuoc_cam: { name: "Nước ép cam", kind: "juice", station: "tu_lanh" },
   kem_cheese: { name: "Kem cheese", kind: "extra", station: "tu_lanh" },
@@ -155,6 +154,7 @@ export const INGREDIENTS = {
   },
 
   // Dụng cụ
+  sot_socola: { name: "Sốt socola", kind: "sauce", station: "ke_dung_cu" },
   tam_lot: { name: "Tấm lót chống tràn", kind: "tool", station: "ke_dung_cu" },
   hop_topping: {
     name: "Hộp đựng topping riêng",

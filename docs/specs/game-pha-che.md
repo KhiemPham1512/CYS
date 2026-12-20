@@ -39,7 +39,7 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 
 ### 5.2 Màn chơi (màn dọc)
 
-- Trên: hàng khách (ảnh + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép**. Nút quay lưng sang **bàn trân châu**. Dưới cố định: chồng ly M/L, máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
+- Trên: hàng khách (ảnh + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép**. Nút quay lưng sang **bàn trân châu**. Dưới cố định: chồng ly M/L (chai sốt socola để ngay trên), máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
 - Một người làm: (1) chạm khách hoặc bong bóng → bill tự xác nhận, tem in ra; (2) chạm tem → lấy ly đúng size, dán tem (sai size bị trừ); (3) làm từng bước ở các khu theo thứ tự Công thức, ly đang chọn nhận nguyên liệu; có ca trà làm vật chứa trung gian; (4) khuấy, lắc, dầm: giữ nút; nắp, kem, tấm lót, băng keo: chạm; (5) chạm máy ép, rồi chạm khách để giao (đóng bịch tự động).
 
 ### 5.3 Độ khó (cùng thực đơn, đủ size, đủ lựa chọn đường/đá ở mọi độ khó)
@@ -113,9 +113,9 @@ Vài trang theo bố cục bảng Hướng dẫn của app (`DESIGN.md`): mục 
 - Âm thanh và nhạc phát được trên Android và web, tắt được; không quyền Android mới.
 - Test: Vitest cho parse/resolve/engine; test SQL ca xấu cho bảng mới; tsc, Prettier; code-review 3 trục + owasp G3–G4 trước khi đẩy; G5 trước khi đăng APK.
 
-## 9. Còn hỏi user (không chặn việc khác)
+## 9. Đã chốt với user (21/12/2026)
 
-- Món nào không nhận topping gọi thêm (mặc định: mọi món trừ nhóm cà phê).
-- Đúng tên "Pudding phô mai" và chỗ đặt sốt socola, lát chanh, bánh vuông mini.
-
-Đã chốt 21/12/2026: ly PP đầy ly M 700 ml, L 1000 ml (`CUP_FULL_MARK`); tên "Thạch Q" đúng.
+- Ly PP đầy ly: M 700 ml, L 1000 ml (`CUP_FULL_MARK`).
+- Tên đúng: "Thạch Q", "Pudding phô mai".
+- Topping gọi thêm: mọi món nhận, trừ nhóm cà phê.
+- Chỗ đặt: sốt socola ngay trên chỗ để ly (kệ dụng cụ), lát chanh trong tủ lạnh, bánh vuông mini ở bàn trân châu.
