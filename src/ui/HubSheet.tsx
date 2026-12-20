@@ -249,7 +249,7 @@ export function HubSheet({
                     ? `${item.label}, ${badge} việc chờ`
                     : item.label
               }
-              accessibilityState={{ disabled: !!item.soon }}
+              aria-disabled={!!item.soon}
             >
               <View
                 style={[

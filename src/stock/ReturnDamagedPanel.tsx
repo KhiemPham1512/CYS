@@ -71,7 +71,7 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
   return (
     <View style={styles.box}>
       <Text style={styles.label}>Chọn Lô bị hư</Text>
-      <View style={styles.chips}>
+      <View style={styles.chips} accessibilityRole="radiogroup">
         {lots.map((l) => {
           const selected = lotKey(l) === chosen;
           return (
@@ -83,8 +83,8 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
                 setError(null);
                 setDone(null);
               }}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
+              accessibilityRole="radio"
+              aria-checked={selected}
             >
               <Text style={[styles.chipText, selected && styles.chipTextOn]}>
                 {lotLabel(l, item)}: {fmt(l.qty)}

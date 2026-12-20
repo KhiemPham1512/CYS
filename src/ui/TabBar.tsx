@@ -84,7 +84,7 @@ function TabButton({
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityLabel={label}
-      accessibilityState={{ selected: on }}
+      aria-selected={on}
     >
       <Animated.View
         style={{
@@ -143,7 +143,7 @@ function HubButton({
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         style={({ pressed }) => [
           styles.hub,
           {

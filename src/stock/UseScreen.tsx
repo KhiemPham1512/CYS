@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce } from "../lib/debounce";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
+import { SearchInput } from "../ui/SearchInput";
 import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
@@ -275,8 +276,9 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
     <View style={styles.container}>
       <View style={styles.toolbar}>
         <View style={styles.searchRow}>
-          <TextInput
-            style={[styles.input, styles.search]}
+          <SearchInput
+            containerStyle={styles.search}
+            style={styles.input}
             placeholder="Tìm món"
             value={query}
             onChangeText={setQuery}

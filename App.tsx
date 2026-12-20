@@ -36,6 +36,7 @@ import { supabase } from "./src/lib/supabase";
 import { signOutAndClear } from "./src/lib/localData";
 import { useOnline } from "./src/lib/useOnline";
 import { useLockWatch } from "./src/lib/useLockWatch";
+import { useResumeReset } from "./src/lib/useResumeReset";
 import type { HubKey, MainTabKey } from "./src/navigation/tabs";
 import {
   navBack,
@@ -114,6 +115,7 @@ function Root() {
   const [notice, setNotice] = useState<string | null>(null);
   const [splashDone, setSplashDone] = useState(false);
   const online = useOnline();
+  const resets = useResumeReset();
   const onLocked = useCallback(() => {
     setNotice(NO_ACCESS_MESSAGE);
     void signOutAndClear("local"); // đã bị cấm: chỉ xóa phiên trên máy
@@ -154,7 +156,8 @@ function Root() {
           <Loading />
         ) : session ? (
           <HomeScreen
-            key={session.user.id} // đổi người: dựng lại, không sót quán/lựa chọn của người trước
+            // đổi người: dựng lại, không sót quán/lựa chọn của người trước; chạy ngầm lâu: dựng lại cho mới
+            key={`${session.user.id}-${resets}`}
             userId={session.user.id}
             email={session.user.email ?? ""}
             online={online}

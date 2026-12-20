@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { debounce } from "../lib/debounce";
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { confirmAction } from "../ui/confirm";
 import { themedStyles } from "../theme/themedStyles";
@@ -61,6 +74,29 @@ export function OrderScreen({ branchId, branchName }: Props) {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [branchSheet, setBranchSheet] = useState<unknown>(null);
+  // Mỗi Nhóm nhớ chỗ cuộn riêng (mất khi tắt app hoặc app tự nạp lại); Nhóm chưa mở thì từ đầu.
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollByGroup = useRef(new Map<string, number>());
+  const restoring = useRef(false); // vừa đổi Nhóm: bỏ sự kiện cuộn do nội dung đổi, chưa phải người dùng cuộn
+  const restoreScroll = () =>
+    listRef.current?.scrollTo({
+      y: (groupId && scrollByGroup.current.get(groupId)) || 0,
+      animated: false,
+    });
+  // Nội dung Nhóm mới có thể đổi chiều cao vài lần (nạp số nháp): cuộn lại mỗi lần trong lúc chờ,
+  // hết thời gian chờ hoặc người dùng tự cuộn thì bắt đầu ghi lại vị trí.
+  useEffect(() => {
+    if (!restoring.current) return;
+    restoreScroll(); // Nhóm mới cao bằng Nhóm cũ thì không có onContentSizeChange
+    const done = setTimeout(() => (restoring.current = false), 800);
+    return () => clearTimeout(done);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupId]);
+  const userScrolled = () => (restoring.current = false);
+  const rememberScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (groupId && !restoring.current)
+      scrollByGroup.current.set(groupId, e.nativeEvent.contentOffset.y);
+  };
 
   // Chỉ nhận kết quả của lần tải mới nhất; lần tải cũ về sau bị bỏ.
   const latestRequest = useRef(0);
@@ -398,6 +434,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
         showsHorizontalScrollIndicator={false}
         style={styles.tabs}
         contentContainerStyle={styles.tabsContent}
+        accessibilityRole="tablist"
       >
         {groups.map((g) => (
           <Pressable
@@ -412,12 +449,13 @@ export function OrderScreen({ branchId, branchName }: Props) {
                 }
                 flush();
               }
+              if (g.id !== groupId) restoring.current = true;
               setGroupId(g.id);
               setEditingItemId(null);
               setMessage(null);
             }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: g.id === groupId }}
+            accessibilityRole="tab"
+            aria-selected={g.id === groupId}
           >
             <Text
               style={[
@@ -451,7 +489,19 @@ export function OrderScreen({ branchId, branchName }: Props) {
       {!online && <Text style={styles.error}>Mất mạng — không lưu được</Text>}
       {message && <Text style={styles.message}>{message}</Text>}
 
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={listRef}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={50}
+        onScroll={rememberScroll}
+        onScrollEndDrag={rememberScroll} // sự kiện cuối có thể bị giới hạn tần suất bỏ qua
+        onMomentumScrollEnd={rememberScroll}
+        onScrollBeginDrag={userScrolled} // chỉ khi tay kéo: Android cũng báo quán tính cho scrollTo của code
+        // Cuộn sớm khi nội dung chưa đủ dài sẽ bị kẹp về chỗ sai: cuộn lại mỗi lần chiều cao đổi.
+        onContentSizeChange={() => {
+          if (restoring.current) restoreScroll();
+        }}
+      >
         <Text style={styles.section}>{draft ? "Đơn nháp" : "Đơn mới"}</Text>
         {groupItems.map((item) => {
           const stock = totalQty(lotsByItem.get(item.id) ?? []);

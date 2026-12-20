@@ -23,6 +23,7 @@ import { Menu, type MenuItem } from "../ui/Menu";
 import { SCRIM } from "../ui/overlay";
 import { PageHeader } from "../ui/PageHeader";
 import { Pressable } from "../ui/Pressable";
+import { SearchInput } from "../ui/SearchInput";
 import { SheetRise } from "../ui/SheetRise";
 import { Text } from "../ui/Text";
 import { TextInput } from "../ui/TextInput";
@@ -305,7 +306,8 @@ export function AuditScreen({ branchId }: Props) {
         <PageHeader title="Nhật ký thay đổi" />
 
         <View style={styles.filters}>
-          <TextInput
+          <SearchInput
+            containerStyle={styles.searchWrap}
             style={styles.searchInput}
             value={itemText}
             onChangeText={setItemText}
@@ -343,7 +345,7 @@ export function AuditScreen({ branchId }: Props) {
             }
           />
 
-          <View style={styles.presetGroup}>
+          <View style={styles.presetGroup} accessibilityRole="radiogroup">
             {DATE_PRESETS.map((p, idx) => {
               const selected = preset === p.key;
               return (
@@ -355,8 +357,8 @@ export function AuditScreen({ branchId }: Props) {
                     selected && styles.presetBtnSelected,
                   ]}
                   onPress={() => setPreset(p.key)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
+                  accessibilityRole="radio"
+                  aria-checked={selected}
                 >
                   <Text
                     style={[
@@ -732,10 +734,12 @@ const styles = themedStyles((c: Palette) => ({
     gap: 8,
     alignItems: "center",
   },
-  searchInput: {
+  searchWrap: {
     flex: 1,
     minWidth: 180,
     maxWidth: 320,
+  },
+  searchInput: {
     minHeight: 44,
     borderWidth: 1,
     borderColor: c.line,

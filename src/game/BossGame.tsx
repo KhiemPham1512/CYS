@@ -520,7 +520,7 @@ export function BossGame({ branchId }: { branchId: string }) {
         disabled={reveal !== null}
         accessibilityRole="button"
         accessibilityLabel={choice}
-        accessibilityState={{ disabled: reveal !== null }}
+        aria-disabled={reveal !== null}
       >
         <Text
           style={[

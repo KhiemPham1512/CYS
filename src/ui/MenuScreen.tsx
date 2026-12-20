@@ -242,7 +242,7 @@ export function MenuScreen({
       <WebPushCard />
 
       <Text style={[styles.group, { color: palette.muted }]}>CHỦ ĐỀ</Text>
-      <View style={styles.themes}>
+      <View style={styles.themes} accessibilityRole="radiogroup">
         <ThemeCard
           name="pink"
           label="Hồng nơ"
@@ -355,9 +355,9 @@ function ThemeCard({
         },
       ]}
       onPress={() => onPick(name)}
-      accessibilityRole="button"
+      accessibilityRole="radio"
       accessibilityLabel={`Chủ đề ${label}`}
-      accessibilityState={{ selected: on }}
+      aria-checked={on}
     >
       <View
         style={[
