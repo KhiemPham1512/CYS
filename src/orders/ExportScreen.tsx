@@ -354,6 +354,7 @@ export function ExportScreen({ branchId, branchName }: Props) {
             value={orderer}
             onChangeText={setOrderer}
             placeholder="Tên người đặt hàng"
+            accessibilityLabel="Người đặt hàng"
           />
           <View style={styles.chips}>
             {names.map((n) => (
