@@ -13,6 +13,7 @@ export type IconKey =
   | "count"
   | "expiry"
   | "export"
+  | "recipes"
   | "game";
 
 export type MainTabKey = "stock" | "use" | "hub" | "catalog" | "menu";
@@ -24,6 +25,7 @@ export type HubKey =
   | "count"
   | "expiry"
   | "export"
+  | "recipes"
   | "game";
 
 export const MAIN_TABS: { key: MainTabKey; label: string }[] = [
@@ -57,6 +59,9 @@ export const HUB_SECTIONS: {
   },
   {
     title: "Học",
-    items: [{ key: "game", label: "Mini game", soon: true }],
+    items: [
+      { key: "recipes", label: "Công thức" },
+      { key: "game", label: "Mini game", soon: true },
+    ],
   },
 ];

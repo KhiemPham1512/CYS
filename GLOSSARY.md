@@ -49,8 +49,12 @@ Thông tin tra cứu của một Nguyên vật liệu theo tài liệu pha chế
 _Tránh_: cách cất, HSD
 
 **Mini game**:
-Trò đố để học Bảo quản, câu hỏi chọn 1 trong 4 đáp án, sinh từ Bảo quản của các món đang hiện (hạn theo ô, món nào, lượng dùng). Hai cách chơi: **đố vui bật lên** khi mở app (tối đa 5 lần mỗi ngày cho mỗi người trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng (đánh boss 10 máu trong 60 giây, trả lời sai bị trừ 5 giây; từ 12/12/2026 hiện "Sắp phát hành", chưa mở được, chờ làm lại). Không lưu điểm, không ghi gì lên máy chủ.
+Học nghiệp vụ qua trò chơi, không ghi gì lên máy chủ. Hai phần: **đố vui bật lên** khi mở app (câu hỏi chọn 1 trong 4 đáp án sinh từ Bảo quản của các món đang hiện; tối đa 5 lần mỗi ngày cho mỗi người trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng mở game pha chế **Pha Lẹ Kẻo Trễ** (đang làm, 12/2026; thay trò đánh boss cũ): khách tới gọi món, người chơi pha đúng Công thức, đúng thứ tự; sai bị trừ điểm, nhanh được thưởng. Ba độ khó Dễ / Vừa / Khó cùng một thực đơn, đủ size. Một lượt là một ca có giờ; kỷ lục chỉ lưu trên máy. Mọi vai trò chơi được.
 _Tránh_: quiz, trò chơi
+
+**Công thức**:
+Cách pha một món đồ uống theo tài liệu pha chế của chuỗi: các bước làm theo đúng thứ tự (lấy ly, topping, sốt, đá, trà, kem/nắp, ép ly, lắc) và lượng của từng bước theo Size (M/L), Độ đường (100/70/50/30/0%, pha bằng cách trộn trà có đường với trà không đường) và Mức đá (nhiều, bình thường, ít, không). Có món chỉ có size M, có món độ ngọt cố định, có món không cho nhiều đá. Dùng chung cho mọi Chi nhánh; chỉ Quản trị cấp cao sửa (ADR 0004). Dùng trong Pha Lẹ Kẻo Trễ và trong một mục riêng để xem, học Công thức.
+_Tránh_: recipe, định lượng (định lượng là một phần của Công thức)
 
 **Lô**:
 Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".

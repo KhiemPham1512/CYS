@@ -1,0 +1,363 @@
+// Lõi game: reducer thuần, xác định theo seed (RNG lưu trong state.seed). Luật: spec §5.
+import {
+  DEFAULT_TOPPING_LAYOUT,
+  INGREDIENTS,
+  type IngredientId,
+  type StationId,
+} from "../../recipes/ingredients";
+import type { ResolvedStep } from "../../recipes/types";
+import { FIRST_ARRIVAL_MS, POINTS } from "./config";
+import { emit, newId, penalize, removeCup, type Ctx } from "./ctx";
+import { tickCustomers } from "./customers";
+import { makeRng, shuffle } from "./rng";
+import { compareAmount, starsFor, stepMatches } from "./scoring";
+import type {
+  DoorId,
+  GameAction,
+  GameSetup,
+  GameState,
+  PerformedStep,
+  SfxName,
+  ShiftResult,
+  StationDoor,
+} from "./types";
+
+export function createGame(setup: GameSetup): GameState {
+  const rng = makeRng(setup.seed);
+  const deck = shuffle(
+    rng,
+    setup.recipes.map((r) => r.id)
+  );
+  return {
+    config: setup.config,
+    seed: rng.seed,
+    now: 0,
+    paused: false,
+    over: false,
+    score: 0,
+    served: 0,
+    mistakes: 0,
+    customers: [],
+    orders: [],
+    cups: [],
+    openDoors: {},
+    deck,
+    events: [],
+    recipes: setup.recipes,
+    toppingDoses: setup.toppingDoses,
+    characterIds: setup.characterIds,
+    toppingLayout: setup.toppingLayout ?? DEFAULT_TOPPING_LAYOUT,
+    nextId: 1,
+    nextArrivalAt: FIRST_ARRIVAL_MS,
+  };
+}
+
+export function reduce(state: GameState, action: GameAction): GameState {
+  const c: Ctx = {
+    s: {
+      ...state,
+      customers: [...state.customers],
+      orders: [...state.orders],
+      cups: [...state.cups],
+      openDoors: { ...state.openDoors },
+      events: [],
+    },
+    rng: makeRng(state.seed),
+  };
+  if (state.over) return c.s;
+  if (state.paused && action.type !== "resume") return c.s;
+  apply(c, action);
+  c.s.seed = c.rng.seed;
+  return c.s;
+}
+
+function apply(c: Ctx, a: GameAction) {
+  const s = c.s;
+  switch (a.type) {
+    case "tick": {
+      s.now = Math.min(s.now + Math.max(0, a.ms), s.config.shiftMs);
+      tickCustomers(c);
+      tickDoors(c);
+      if (s.now >= s.config.shiftMs) {
+        s.over = true;
+        emit(c, { type: "sfx", name: "timeUp" }, { type: "shiftOver" });
+      }
+      return;
+    }
+    case "pause":
+      s.paused = true;
+      return;
+    case "resume":
+      s.paused = false;
+      return;
+    case "takeOrder": {
+      const i = s.customers.findIndex(
+        (x) => x.id === a.customerId && x.state === "ordering"
+      );
+      if (i < 0) return;
+      const x = s.customers[i];
+      s.customers[i] = { ...x, state: "waiting" };
+      s.orders = s.orders.map((o) =>
+        o.id === x.orderId ? { ...o, labelPrinted: true } : o
+      );
+      emit(
+        c,
+        { type: "sfx", name: "print" },
+        { type: "say", customerId: x.id, situation: "order" }
+      );
+      return;
+    }
+    case "takeCup": {
+      const oi = s.orders.findIndex((o) => o.id === a.orderId);
+      const o = s.orders[oi];
+      if (!o || !o.labelPrinted || o.cupId) return;
+      if (s.cups.length >= s.config.maxCups)
+        return emit(c, { type: "sfx", name: "wrong" });
+      if (a.size !== o.options.size) return penalize(c, "wrong_size");
+      const id = newId(c, "k");
+      const hasCupStep = o.steps[0]?.kind === "cup";
+      s.cups.push({
+        id,
+        size: a.size,
+        orderId: o.id,
+        done: [{ kind: "cup", at: s.now }],
+        pitcher: [],
+        sealed: false,
+        matched: hasCupStep ? [0] : [],
+        quality: hasCupStep ? POINTS.stepOk : 0,
+      });
+      s.orders[oi] = { ...o, cupId: id };
+      s.selectedCupId = id;
+      emit(c, { type: "sfx", name: "stick" });
+      return;
+    }
+    case "selectCup":
+      if (s.cups.some((k) => k.id === a.cupId)) s.selectedCupId = a.cupId;
+      return;
+    case "serve":
+      return serve(c, a.cupId, a.customerId);
+    case "discard": {
+      const cup = s.cups.find((k) => k.id === a.cupId);
+      if (!cup) return;
+      removeCup(c, cup.id);
+      s.orders = s.orders.map((o) =>
+        o.id === cup.orderId ? { ...o, cupId: undefined } : o
+      );
+      penalize(c, "discard", cup.id);
+      emit(c, { type: "sfx", name: "trash" });
+      return;
+    }
+    case "door": {
+      if (!s.config.manualDoors) return;
+      if (a.open) s.openDoors[a.door] ??= s.now;
+      else delete s.openDoors[a.door];
+      emit(c, { type: "sfx", name: "door" });
+      return;
+    }
+    case "peek":
+      if (s.config.hint === "peek" && s.orders.some((o) => o.id === a.orderId))
+        penalize(c, "peek");
+      return;
+    default:
+      return doStep(c, performed(a, s.now));
+  }
+}
+
+type StepAction = Extract<
+  GameAction,
+  {
+    type:
+      | "topping"
+      | "pour"
+      | "ice"
+      | "muddle"
+      | "stir"
+      | "transfer"
+      | "add"
+      | "lid"
+      | "seal"
+      | "shake";
+  }
+>;
+
+function performed(a: StepAction, at: number): PerformedStep {
+  switch (a.type) {
+    case "topping":
+    case "add":
+      return { kind: a.type, item: a.item, amount: a.amount, at };
+    case "pour":
+      return { kind: "pour", item: a.item, amount: a.amount, into: a.into, at };
+    case "ice":
+      return { kind: "ice", item: "da", amount: a.amount, at };
+    case "stir":
+      return { kind: "stir", into: a.into, at };
+    case "lid":
+      return { kind: "lid", lid: a.lid, at };
+    default:
+      return { kind: a.type, at };
+  }
+}
+
+const STEP_SFX: Record<PerformedStep["kind"], SfxName> = {
+  cup: "stick",
+  topping: "scoop",
+  pour: "pour",
+  ice: "ice",
+  muddle: "muddle",
+  stir: "stir",
+  transfer: "pour",
+  add: "tap",
+  lid: "stick",
+  seal: "seal",
+  shake: "shake",
+};
+
+const STATION_DOOR: StationDoor = {
+  tu_lanh: "cua_tu_lanh",
+  tu_dong: "cua_tu_dong",
+  ngan_sot: "cua_ngan_sot",
+  thung_da: "cua_tu_da",
+};
+
+/** Cửa phải mở để lấy nguyên liệu này (khay topping: nắp của ô đang chứa nó). */
+function doorFor(s: GameState, item: IngredientId): DoorId | undefined {
+  const station: StationId = INGREDIENTS[item].station;
+  if (station !== "khay_topping") return STATION_DOOR[station];
+  // Nước đào lấy từ khay đào miếng.
+  const tray = item === "nuoc_dao" ? "dao_mieng" : item;
+  const slot = (s.toppingLayout ?? DEFAULT_TOPPING_LAYOUT).indexOf(tray);
+  return slot < 0 ? undefined : `nap_khay_${slot}`;
+}
+
+/** Thao tác lên ly đang chọn: so với bước kế, chấm, rồi vẫn ghi vào ly (spec §5.5). */
+function doStep(c: Ctx, p: PerformedStep) {
+  const s = c.s;
+  const ci = s.cups.findIndex((k) => k.id === s.selectedCupId);
+  const cup = s.cups[ci];
+  const order = cup && s.orders.find((o) => o.id === cup.orderId);
+  if (!cup || !order || (cup.sealed && p.kind !== "shake"))
+    return emit(c, { type: "sfx", name: "wrong" });
+  if (s.config.manualDoors && p.item) {
+    const door = doorFor(s, p.item);
+    if (door && s.openDoors[door] === undefined)
+      return emit(c, { type: "sfx", name: "door" }, { type: "vibrate" });
+  }
+
+  const matched = cup.matched ?? [];
+  const open = (i: number) => !matched.includes(i);
+  const first = order.steps.findIndex((_, i) => open(i));
+  const idx = order.steps.findIndex((e, i) => open(i) && stepMatches(e, p));
+  let quality = cup.quality ?? 0;
+  if (idx < 0) {
+    penalize(c, p.item ? "wrong_item" : "wrong_order", cup.id);
+  } else {
+    if (idx !== first) penalize(c, "wrong_order", cup.id);
+    const v = compareAmount(
+      order.steps[idx].amount,
+      p.amount,
+      s.config.tolerance,
+      cup.size
+    );
+    if (v === "wrong") penalize(c, "amount_off", cup.id);
+    else quality += v === "ok" ? POINTS.stepOk : POINTS.stepOff;
+  }
+
+  const toPitcher = p.into === "pitcher";
+  s.cups[ci] = {
+    ...cup,
+    done: [...cup.done, p],
+    pitcher:
+      p.kind === "transfer"
+        ? []
+        : toPitcher
+          ? [...cup.pitcher, p]
+          : cup.pitcher,
+    sealed: cup.sealed || p.kind === "seal",
+    matched: idx < 0 ? matched : [...matched, idx],
+    quality,
+  };
+  emit(c, { type: "sfx", name: STEP_SFX[p.kind] });
+}
+
+function serve(c: Ctx, cupId: string, customerId: string) {
+  const s = c.s;
+  const cup = s.cups.find((k) => k.id === cupId);
+  const ci = s.customers.findIndex(
+    (x) => x.id === customerId && x.state === "waiting"
+  );
+  const x = s.customers[ci];
+  const order = cup && s.orders.find((o) => o.id === cup.orderId);
+  if (!cup || !x || !order) return;
+  if (order.customerId !== x.id) {
+    penalize(c, "wrong_customer", cup.id);
+    s.customers[ci] = { ...x, mood: "huh" };
+    emit(c, { type: "say", customerId: x.id, situation: "wrong" });
+    return;
+  }
+  const matched = cup.matched ?? [];
+  const missing =
+    order.steps.some((_, i) => !matched.includes(i)) ||
+    (!cup.sealed && !order.steps.some((st) => st.kind === "lid"));
+  removeCup(c, cup.id);
+  if (missing) {
+    penalize(c, "missing_step", cup.id);
+    s.customers[ci] = { ...x, state: "served", mood: "angry", doneAt: s.now };
+    emit(
+      c,
+      { type: "say", customerId: x.id, situation: "wrong" },
+      { type: "sfx", name: "angry" }
+    );
+    return;
+  }
+  const waited = s.now - x.arrivedAt;
+  const speed = Math.round(
+    POINTS.speedMax * Math.max(0, 1 - waited / x.patienceMs)
+  );
+  const points =
+    (POINTS.serve + (cup.quality ?? 0) + speed) *
+    (x.special ? POINTS.specialTip : 1);
+  s.score += points;
+  s.served++;
+  s.customers[ci] = { ...x, state: "served", mood: "happy", doneAt: s.now };
+  emit(
+    c,
+    { type: "score", points, cupId: cup.id },
+    { type: "sfx", name: "serve" },
+    { type: "sfx", name: "coin" },
+    { type: "say", customerId: x.id, situation: "happy" }
+  );
+}
+
+/** Kho: cửa mở quá doorOpenLimitMs bị trừ, rồi đếm lại từ đầu (mở tiếp thì trừ tiếp). */
+function tickDoors(c: Ctx) {
+  const s = c.s;
+  if (!s.config.manualDoors) return;
+  for (const [door, at] of Object.entries(s.openDoors) as [DoorId, number][]) {
+    if (s.now - at <= s.config.doorOpenLimitMs) continue;
+    penalize(c, "door_open");
+    s.openDoors[door] = s.now;
+  }
+}
+
+/** Bước kế tiếp người chơi cần làm trên ly (để Dễ làm sáng bước, Vừa hiện vạch đích). */
+export function nextStep(
+  state: GameState,
+  cupId: string
+): ResolvedStep | undefined {
+  const cup = state.cups.find((k) => k.id === cupId);
+  const order = cup && state.orders.find((o) => o.id === cup.orderId);
+  if (!order) return undefined;
+  const matched = cup.matched ?? [];
+  return order.steps.find((_, i) => !matched.includes(i));
+}
+
+/** Kết quả ca cho bảng kết quả và kỷ lục. */
+export function shiftResult(state: GameState): ShiftResult {
+  return {
+    difficulty: state.config.difficulty,
+    score: state.score,
+    served: state.served,
+    mistakes: state.mistakes,
+    stars: starsFor(state.config.difficulty, state.score),
+  };
+}

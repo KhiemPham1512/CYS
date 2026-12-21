@@ -40,7 +40,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Thanh dưới cùng",
-            text: "Tồn kho là trang chủ, Ghi dùng để ghi hàng lấy ra pha chế, nút giữa mở bảng Chức năng (Đặt hàng, Nhận hàng, Hàng thiếu, Đọc ảnh đơn, Kiểm kho, Hạn dùng, Xuất ảnh), Danh mục là danh sách món, Menu để đổi tên, chủ đề và đăng xuất. Mất mạng thì có thanh đỏ trên cùng và chưa lưu được gì.",
+            text: "Tồn kho là trang chủ, Ghi dùng để ghi hàng lấy ra pha chế, nút giữa mở bảng Chức năng (Đặt hàng, Nhận hàng, Hàng thiếu, Đọc ảnh đơn, Kiểm kho, Hạn dùng, Xuất ảnh, Công thức), Danh mục là danh sách món, Menu để đổi tên, chủ đề và đăng xuất. Mất mạng thì có thanh đỏ trên cùng và chưa lưu được gì.",
             demo: {
               kind: "tap",
               items: ["Tồn kho", "Ghi dùng", "Chức năng", "Danh mục", "Menu"],
@@ -104,6 +104,16 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
             heading: "Tờ gửi nhà cung cấp",
             text: 'Chọn Đơn đặt hàng hoặc Tồn kho dự tính, gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
             video: "export",
+          },
+        ],
+      },
+      {
+        id: "recipes",
+        title: "Công thức",
+        pages: [
+          {
+            heading: "Sổ công thức",
+            text: "Chọn món, rồi chọn Size, độ đường, độ đá: các bước pha đổi theo lựa chọn. Bật topping gọi thêm để thấy bước múc topping. Ô tìm không cần gõ dấu.",
           },
         ],
       },

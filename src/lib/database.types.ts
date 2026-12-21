@@ -19,18 +19,21 @@ export type Database = {
           branch_name: string;
           sheet: Json;
           shifts: string[];
+          topping_layout: string[] | null; // 9 khay topping; null = mặc định của app. Ghi qua set_topping_layout
         };
         Insert: {
           branch_id: string;
           branch_name: string;
           sheet?: Json;
           shifts?: string[];
+          topping_layout?: string[] | null;
         };
         Update: {
           branch_id?: string;
           branch_name?: string;
           sheet?: Json;
           shifts?: string[];
+          topping_layout?: string[] | null;
         };
         Relationships: [
           {
@@ -242,6 +245,55 @@ export type Database = {
         Update: { ended_at?: string | null };
         Relationships: [];
       };
+      // Công thức dùng chung mọi Chi nhánh; chỉ Quản trị cấp cao ghi. steps/amount kiểm bằng src/recipes/parse.ts.
+      recipes: {
+        Row: {
+          id: string;
+          name: string;
+          group_name: string;
+          sort: number;
+          sizes: string[];
+          sugars: number[];
+          ices: string[];
+          addons: boolean;
+          steps: Json;
+          notes: string[];
+          hidden: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          group_name: string;
+          sort?: number;
+          sizes: string[];
+          sugars: number[];
+          ices: string[];
+          addons?: boolean;
+          steps: Json;
+          notes?: string[];
+          hidden?: boolean;
+        };
+        Update: {
+          name?: string;
+          group_name?: string;
+          sort?: number;
+          sizes?: string[];
+          sugars?: number[];
+          ices?: string[];
+          addons?: boolean;
+          steps?: Json;
+          notes?: string[];
+          hidden?: boolean;
+        };
+        Relationships: [];
+      };
+      recipe_toppings: {
+        Row: { item: string; amount: Json; coat: boolean; sort: number };
+        Insert: { item: string; amount: Json; coat?: boolean; sort?: number };
+        Update: { amount?: Json; coat?: boolean; sort?: number };
+        Relationships: [];
+      };
       shift_messages: {
         Row: {
           id: string;
@@ -448,6 +500,10 @@ export type Database = {
       };
       set_owner: {
         Args: { p_user: string; p_owner: boolean };
+        Returns: undefined;
+      };
+      set_topping_layout: {
+        Args: { p_branch: string; p_layout: string[] };
         Returns: undefined;
       };
       update_branch: {

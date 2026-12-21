@@ -8,18 +8,30 @@ export const HUB_ICON = 52;
 export const HUB_CENTER_FROM_BOTTOM = 54;
 
 // Cụm ô ngồi ngay trên nút Hub (người dùng chốt 08/12: gần Hub, giữa các ô có khoảng trống để thấy hạt chạy).
-const LIFT = 60;
-const RY = 250;
-const INNER = 0.62;
+// 9 ô (thêm Công thức, 22/12/2026): quạt cao hơn và tầng trong trải rộng hơn tầng ngoài, để ô và nhãn
+// không chồng nhau trên màn 360–430px (đo bằng khung chữ thật trên web; 320px thì hai nhãn giữa sát nhau).
+const LIFT = 50;
+const RY = 330;
+const INNER = 0.65;
+
+// Góc bắt đầu của mỗi tầng, đối xứng qua trục đứng.
+const OUTER_FROM = 160;
+const INNER_FROM = 170;
 
 // Vị trí ô so với tâm Hub (y hướng lên): ô chẵn tầng ngoài, ô lẻ tầng trong, so le để không chồng.
 export function fanSpots(width: number, hub: Pt, n: number): Pt[] {
   const rx = Math.min(width / 2 - HUB_ICON / 2 - 14, 160);
-  const from = 165;
-  const step = n > 1 ? (from - 15) / (n - 1) : 0;
+  const ring = (count: number, from: number) => ({
+    from,
+    step: count > 1 ? (2 * from - 180) / (count - 1) : 0,
+  });
+  const outer = ring(Math.ceil(n / 2), OUTER_FROM);
+  const inner = ring(Math.floor(n / 2), INNER_FROM);
   return Array.from({ length: n }, (_, i) => {
-    const k = i % 2 === 0 ? 1 : INNER;
-    const a = ((from - i * step) * Math.PI) / 180;
+    const out = i % 2 === 0;
+    const k = out ? 1 : INNER;
+    const r = out ? outer : inner;
+    const a = ((r.from - Math.floor(i / 2) * r.step) * Math.PI) / 180;
     return {
       x: hub.x + rx * k * Math.cos(a),
       y: hub.y - LIFT - RY * k * Math.sin(a),

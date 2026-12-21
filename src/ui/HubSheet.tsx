@@ -280,6 +280,22 @@ export function HubSheet({
                     <Text style={styles.badgeText}>{badge}</Text>
                   </View>
                 )}
+                {item.soon && (
+                  // Gắn trên ô thay vì thêm dòng dưới nhãn: dòng thêm làm ô cao hơn và đè ô bên dưới (Xiaomi, chữ to).
+                  <View
+                    style={[
+                      styles.soon,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.line,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.soonText, { color: palette.muted }]}>
+                      Sắp có
+                    </Text>
+                  </View>
+                )}
               </View>
               <Text
                 style={[
@@ -290,11 +306,6 @@ export function HubSheet({
               >
                 {item.label}
               </Text>
-              {item.soon && (
-                <Text style={[styles.soon, { color: palette.muted }]}>
-                  Sắp phát hành
-                </Text>
-              )}
             </Pressable>
           </Animated.View>
         );
@@ -579,7 +590,14 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 6,
   },
-  soon: { fontSize: 10, fontFamily: fontFamily.regular },
+  soon: {
+    position: "absolute",
+    top: -8,
+    paddingHorizontal: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  soonText: { fontSize: 9.5, fontFamily: fontFamily.regular },
   badge: {
     position: "absolute",
     top: -5,
