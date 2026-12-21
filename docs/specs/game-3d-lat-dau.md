@@ -14,7 +14,7 @@ Lát đầu: **Bàn đá vẽ 3D** + dải khách ghim trên + dải dưới 2D 
 - Trái `x = -1.05`: ngăn sốt nằm ở **mặt quầy** (thân quầy khuất khỏi khung camera); mở = nắp trượt `+0.25` về phía người chơi và các chai (`itemsAt("ngan_sot")`) trồi lên `+0.15` từ trong quầy.
 - Phải `x = 1.05`: tủ đá có nắp lật bản lề; mở thì thấy đá (vài khối trắng trong) trong thùng.
 - Ngăn trên (kệ `y = 1.35`, `z = -0.55`, x từ -1.2 tới 1.2): chồng ly M (`x = -0.5`) và chồng ly L (`x = -0.15`, cao hơn), mỗi chồng 4 ly trong suốt lồng nhau. Khay: lớp topping nằm trên mặt thân khay, nắp nhựa trong (thấy topping); chai sốt socola `x = 0.2`. `glowSize` (size của tem đang chọn) → chồng ly đó sáng (emissive).
-- Ly đang chọn (`Cup3D`) đứng ở `(cameraX + 0.95, 0.9, 0.55)`, trước tủ đá (không che lưới khay), đi theo camera. Lớp trong ly từ `cupLayers(cup)` (`src/brew/art/cupLayers.ts`): topping dưới đáy, các lớp nước từ đáy lên, đá tới vạch, phần thêm, nắp; `sealed` có màng trên miệng. Chiều cao ly: M 0.42, L 0.52; chiều cao lớp = `ml / fullMl` × chiều cao ly.
+- Ly đang chọn (`Cup3D`) đứng ở `(cameraX + 0.7, 0.9, 0.3)`, trước tủ đá (không che lưới khay), đi theo camera. Lớp trong ly từ `cupLayers(cup)` (`src/brew/art/cupLayers.ts`): topping dưới đáy, các lớp nước từ đáy lên, đá tới vạch, phần thêm, nắp; `sealed` có màng trên miệng. Chiều cao ly: M 0.42, L 0.52; chiều cao lớp = `ml / fullMl` × chiều cao ly.
 
 ## Chạm và vuốt (không dùng sự kiện của r3f)
 

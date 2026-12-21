@@ -27,7 +27,7 @@ import { isTargetOpen, pickAction, type PickTarget } from "./pick";
 import { BENCH_ZONE, cameraFor, isSwipe, isTap, nextZone, ZONE_X } from "./rig";
 
 // Ly đứng trước tủ đá (bên phải), không che lưới khay topping ở giữa.
-const CUP_OFFSET_X = 0.95;
+const CUP_OFFSET_X = 0.7;
 
 export type Counter3DProps = {
   state: GameState;

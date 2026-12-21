@@ -5,7 +5,7 @@ import { INGREDIENT_COLOR } from "../art/palette";
 import { CUP_FULL_MARK } from "../engine/types";
 
 export const COUNTER_Y = 0.9;
-export const CUP_STAND_Z = 0.55;
+export const CUP_STAND_Z = 0.3; // gần camera quá thì ly to, lấp cảnh trên màn dọc
 
 export type TraySlot = {
   index: number;
