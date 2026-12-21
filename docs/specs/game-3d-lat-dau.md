@@ -62,7 +62,7 @@ isTargetOpen(t, state, panelKey?): boolean  // vẽ nắp/cửa mở
 - Biểu tượng SVG đơn giản (`react-native-svg`): khuấy, lắc, dầm, nắp bằng, nắp vòm, tấm lót, hộp, thùng rác, thẻ, tạm dừng, dụng cụ.
 - `ToolsRing`: nút Dụng cụ (vàng) cố định góc dưới phải; chạm → bung 7 `RoundButton` thành vòng cung phía trên-trái nút, chạm ngoài hoặc chạm lại nút → thu; nút không làm được thì mờ.
 - Dải dưới (sửa `CupTray` + `Hud`): hàng 1 tem chờ + máy in tem (giữ `LabelPrinterArt`); hàng 2 các ly đang làm (chạm chọn) + Đổ bỏ (đỏ); hàng 3 giờ + điểm (Baloo, điểm +/- như cũ), Thẻ (xám, Vừa/Khó trừ điểm như cũ), Tạm dừng (xám), Dụng cụ (vàng, góc phải). **Bỏ chồng ly khỏi dải dưới** (đã lên kệ 3D). Tem đang chọn nâng lên `PlayScreen` (`temOrderId` + `onPickTem`); một tem thì tự chọn như cũ. Chạm tem khi camera không ở Bàn đá → về Bàn đá.
-- Dải khách (`CustomerRow`): thêm chấm "!" ~24dp nhấp nháy trên đầu khách trong `orderAlerts`, khách nhún nhẹ; giảm chuyển động thì đứng yên. Không thêm chữ.
+- Dải khách (`CustomerRow`): thêm chấm "!" ~24dp nhấp nháy trên đầu khách trong `orderAlerts`, khách nhún nhẹ; giảm chuyển động thì đứng yên. Không thêm chữ. Sau lát đầu (22/12/2026): khách vẽ 3D trong dải (`three/customer/CustomerBand3D`, camera trực giao, 1 ô = bề rộng ô), bỏ bong bóng "Chạm để nhận đơn" trên mặt khách (đã có "!" và dòng nhắc dưới cảnh), Dễ có một làn bong bóng phía trên.
 - `PlayScreen`: bỏ thanh tab + `ScrollView` phân trang; vùng giữa là `Counter3D`. Thẻ công thức Dễ có **dải riêng cố định** phía trên cảnh (nổi thì che kệ ly; đổi cao thì cảnh giật khung); thẻ xem Vừa/Khó nổi trên cảnh như cũ. Nền màn chơi màu `GAME.bg`.
 - Bản xem thử `?brewdev=play` (`PlayPreview`) truyền `showFps` để hiện số khung/giây góc trên trái cảnh.
 
