@@ -1,7 +1,7 @@
 // Hàng khách trên cùng màn chơi: mỗi khách một ô gọi món (OrderWindowArt) + hình khách + bong bóng thoại
 // + thanh kiên nhẫn. Chạm khách đang chờ gọi → nhận đơn (tem in ra); chạm khách đang đợi → giao ly đang chọn.
 import { memo } from "react";
-import { View } from "react-native";
+import { View, type ViewStyle } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
@@ -12,12 +12,12 @@ import type { Customer, GameAction, GameState } from "../engine/types";
 import { placeBubbles, type Bubbles } from "./feed";
 
 const BAR_H = 6;
-const BAND_H = 52; // nhiều ô: dải riêng cho bong bóng phía trên để không che mặt khách
+const LANE_H = 56; // nhiều ô: 2 làn bong bóng phía trên (khách ô chẵn/lẻ) để không che mặt khách, không mất câu
 
 /** Kích thước một ô theo bề ngang hàng và số khách tối đa của độ khó; h gồm cả dải bong bóng. */
 export function customerSlot(width: number, slots: number) {
   const w = Math.floor(Math.min(130, (width - 8) / Math.max(1, slots)));
-  const band = slots > 1 ? BAND_H : 0;
+  const band = slots > 1 ? LANE_H * 2 : 0;
   return { w, band, h: band + Math.round(w * 0.9) + BAR_H + 6 };
 }
 
@@ -35,18 +35,17 @@ export const CustomerRow = memo(function CustomerRow({
   const slots = state.config.maxCustomers;
   const { w, band, h } = customerSlot(width, slots);
   const rowW = w * slots;
-  const bubbleW = Math.min(width - 8, Math.max(w * 1.6, 170));
+  const bubbleW = Math.min(width - 8, Math.max(w * 1.6, 200));
   const shown = state.customers.slice(0, slots);
   // Tọa độ trong hàng (hàng canh giữa trong bề ngang màn): bong bóng được tràn ra hai bên hàng.
   const placed = placeBubbles(
     shown.flatMap((x, i) =>
-      bubbles[x.id]
-        ? [{ id: x.id, center: i * w + w / 2, until: bubbles[x.id].until }]
-        : []
+      bubbles[x.id] ? [{ id: x.id, center: i * w + w / 2, slot: i }] : []
     ),
     bubbleW,
     (rowW - width) / 2 + 4,
-    (rowW + width) / 2 - 4
+    (rowW + width) / 2 - 4,
+    slots > 1 ? 2 : 1
   );
   return (
     <View style={{ width, height: h, alignItems: "center", zIndex: 2 }}>
@@ -74,33 +73,57 @@ export const CustomerRow = memo(function CustomerRow({
           );
         })}
         {shown.map((x, i) => {
-          const center = i * w + w / 2;
-          const p = placed.find((b) => b.id === x.id);
-          if (p)
-            return (
-              <SpeechBubble
-                key={`b${x.id}`}
-                text={bubbles[x.id].text}
-                left={p.left}
-                top={2}
-                width={bubbleW}
-                tail={center - p.left}
-              />
-            );
           // Khách chưa gọi món mà không nói gì: nhắc chạm vào khách để nhận đơn (khách không tự gọi).
-          if (x.state !== "ordering") return null;
+          if (x.state !== "ordering" || placed.some((b) => b.id === x.id))
+            return null;
           const askW = Math.max(w - 6, 64);
           return (
             <SpeechBubble
               key={`b${x.id}`}
               text="Chạm để nhận đơn"
-              left={center - askW / 2}
-              top={band + 4}
+              style={{
+                position: "absolute",
+                left: i * w + (w - askW) / 2,
+                top: band + 4,
+              }}
               width={askW}
               tail={askW / 2}
             />
           );
         })}
+        {/* Làn bong bóng xếp dòng chảy: câu dài ở làn trên đẩy làn dưới xuống, không đè chữ nhau. */}
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", left: 0, top: 2 }}
+        >
+          {[0, 1].map((lane) => {
+            let right = 0;
+            return (
+              <View
+                key={lane}
+                style={{ flexDirection: "row", alignItems: "flex-end" }}
+              >
+                {placed
+                  .filter((b) => b.lane === lane)
+                  .sort((a, b) => a.left - b.left)
+                  .map((b) => {
+                    const i = shown.findIndex((x) => x.id === b.id);
+                    const marginLeft = b.left - right;
+                    right = b.left + b.width;
+                    return (
+                      <SpeechBubble
+                        key={`b${b.id}`}
+                        text={bubbles[b.id].text}
+                        style={{ marginLeft }}
+                        width={b.width}
+                        tail={i * w + w / 2 - b.left}
+                      />
+                    );
+                  })}
+              </View>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -180,14 +203,12 @@ function Slot({
 
 function SpeechBubble({
   text,
-  left,
-  top,
+  style,
   width,
   tail,
 }: {
   text: string;
-  left: number;
-  top: number;
+  style: ViewStyle;
   width: number;
   tail: number; // vị trí đuôi bong bóng tính từ mép trái bong bóng
 }) {
@@ -195,13 +216,7 @@ function SpeechBubble({
   return (
     <View
       pointerEvents="none"
-      style={{
-        position: "absolute",
-        left,
-        top,
-        width,
-        alignItems: "flex-start",
-      }}
+      style={[style, { width, alignItems: "flex-start" }]}
     >
       <View
         style={{

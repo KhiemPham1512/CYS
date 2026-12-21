@@ -92,18 +92,38 @@ export function liveBubbles(b: Bubbles, now: number): Bubbles {
   return Object.fromEntries(live.map((k) => [k, b[k]]));
 }
 
-/** Xếp bong bóng rộng `bw` lên dải [min, max]: canh giữa trên khách, đè nhau thì giữ câu mới nhất. */
+const BUBBLE_GAP = 4;
+
+/**
+ * Xếp bong bóng lên dải [min, max] không bỏ câu nào: khách ô `slot` nói ở làn `slot % lanes`;
+ * mỗi làn chia đều bề ngang nếu đông (bong bóng hẹp lại, chữ xuống dòng), canh gần khách nhất có thể.
+ */
 export function placeBubbles(
-  items: { id: string; center: number; until: number }[],
+  items: { id: string; center: number; slot: number }[],
   bw: number,
   min: number,
-  max: number
-): { id: string; left: number }[] {
-  const out: { id: string; left: number }[] = [];
-  for (const b of [...items].sort((x, y) => y.until - x.until)) {
-    const left = Math.max(min, Math.min(b.center - bw / 2, max - bw));
-    if (out.every((o) => Math.abs(o.left - left) >= bw))
-      out.push({ id: b.id, left });
+  max: number,
+  lanes = 1
+): { id: string; left: number; width: number; lane: number }[] {
+  const out: { id: string; left: number; width: number; lane: number }[] = [];
+  for (let lane = 0; lane < lanes; lane++) {
+    const row = items
+      .filter((b) => b.slot % lanes === lane)
+      .sort((x, y) => x.center - y.center);
+    if (!row.length) continue;
+    const w = Math.min(bw, (max - min + BUBBLE_GAP) / row.length - BUBBLE_GAP);
+    const lefts = row.map((b) => b.center - w / 2);
+    // Đẩy sang phải cho khỏi đè/tràn trái, rồi đẩy về trái cho khỏi tràn phải (tổng bề rộng luôn vừa).
+    for (let i = 0; i < lefts.length; i++)
+      lefts[i] = Math.max(lefts[i], i ? lefts[i - 1] + w + BUBBLE_GAP : min);
+    for (let i = lefts.length - 1; i >= 0; i--)
+      lefts[i] = Math.min(
+        lefts[i],
+        i < lefts.length - 1 ? lefts[i + 1] - w - BUBBLE_GAP : max - w
+      );
+    row.forEach((b, i) =>
+      out.push({ id: b.id, left: lefts[i], width: w, lane })
+    );
   }
   return out;
 }
