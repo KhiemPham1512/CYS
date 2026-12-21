@@ -109,6 +109,15 @@ export function placeBubbles(
 }
 
 /** Bước thời gian của một tick: máy khựng (ra nền, GC) không làm ca nhảy cả giây. */
+/** Dòng nhắc ở chỗ thẻ công thức (độ khó Dễ) khi chưa có ly đang làm: bước kế người chơi cần làm. */
+export function idleHint(s: GameState): string {
+  if (s.orders.some((o) => o.labelPrinted && !o.cupId))
+    return "Chạm tem, rồi chạm ly đúng size để bắt đầu pha";
+  if (s.customers.some((c) => c.state === "ordering"))
+    return "Chạm vào khách để nhận đơn";
+  return "Chờ khách tới…";
+}
+
 export const clampTick = (ms: number) => Math.min(250, Math.max(0, ms));
 
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>

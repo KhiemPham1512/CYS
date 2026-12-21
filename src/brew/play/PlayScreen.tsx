@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Animated,
+  BackHandler,
   ScrollView,
   View,
   type LayoutChangeEvent,
@@ -18,6 +19,7 @@ import type { GameSetup, ShiftResult } from "../engine/types";
 import { CupTray, CUP_TRAY_H } from "./CupTray";
 import { CustomerRow, customerSlot } from "./CustomerRow";
 import { Hud, HUD_H } from "./Hud";
+import { idleHint } from "./feed";
 import { RecipeCard } from "./RecipeCard";
 import type { ZoneProps } from "./types";
 import { useGame } from "./useGame";
@@ -96,6 +98,16 @@ function Shift({
     onVibrate,
   });
   const cfg = state.config;
+  // Nút quay lại Android giữa ca: tạm dừng (thanh tab đã ẩn, khỏi thoát nhầm); đang dừng thì để App xử lý.
+  const running = !state.paused && !state.over;
+  useEffect(() => {
+    if (!running) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      dispatch({ type: "pause" });
+      return true;
+    });
+    return () => sub.remove();
+  }, [running, dispatch]);
   const [zone, setZone] = useState(0);
   const [back, setBack] = useState(false); // quay lưng: bàn trân châu
   const [peekCup, setPeekCup] = useState<string>();
@@ -206,13 +218,38 @@ function Shift({
 
         {easy && (
           <View style={{ height: cardH, paddingHorizontal: 6, paddingTop: 4 }}>
-            {sel && (
+            {sel ? (
               <RecipeCard
                 state={state}
                 cupId={sel}
                 mode="always"
                 maxHeight={cardH - 6}
               />
+            ) : (
+              <View
+                style={{
+                  flex: 1,
+                  marginBottom: 6,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderStyle: "dashed",
+                  borderColor: palette.line,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingHorizontal: 12,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 16,
+                    color: palette.muted,
+                    textAlign: "center",
+                  }}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {idleHint(state)}
+                </Text>
+              </View>
             )}
           </View>
         )}
