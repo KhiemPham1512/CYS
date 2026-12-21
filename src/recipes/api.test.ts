@@ -70,7 +70,7 @@ describe("loadRecipes", () => {
     });
     expect(
       rq.filter((c) => c.method === "order").map((c) => c.args[0])
-    ).toEqual(["group_name", "sort"]);
+    ).toEqual(["sort"]);
   });
 
   it("món/liều hỏng thì bỏ qua và log id, không ném", async () => {

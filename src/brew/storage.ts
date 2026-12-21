@@ -30,7 +30,7 @@ export function parsePrefs(raw: string | null): BrewPrefs {
   let data: unknown = null;
   try {
     data = raw ? JSON.parse(raw) : null;
-  } catch {}
+  } catch {} // bản lưu không phải JSON: coi như chưa lưu, mọi trường về mặc định
   const o = obj(data);
   const s = obj(o.settings);
   const d = DEFAULT_PREFS.settings;

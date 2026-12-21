@@ -5,6 +5,7 @@ import {
   type IngredientId,
   type StationId,
 } from "../../../recipes/ingredients";
+import { num, unitText } from "../../../recipes/resolve";
 import type { Amount, Size, Unit } from "../../../recipes/types";
 import {
   CUP_FULL_MARK,
@@ -152,23 +153,10 @@ export function toAction(
   }
 }
 
-const UNIT_TEXT: Record<Unit, string> = {
-  va: "vá",
-  cc: "cc",
-  ml: "ml",
-  g: "g",
-  mieng: "miếng",
-  lat: "lát",
-  vien: "viên",
-  tam: "tấm",
-  cai: "cái",
-};
-
-export const num = (n: number) => String(n).replace(".", ",");
-export const unitText = (u: Unit) => UNIT_TEXT[u];
+export { num, unitText };
 
 export function amountLabel(a: Amount): string {
-  if ("n" in a) return `${num(a.n)} ${UNIT_TEXT[a.unit]}`;
+  if ("n" in a) return `${num(a.n)} ${unitText(a.unit)}`;
   if ("mark" in a) return `Vạch ${a.mark}`;
   return "Đầy ly";
 }

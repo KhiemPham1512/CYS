@@ -97,7 +97,8 @@ const UNIT_LABELS: Record<Unit, string> = {
 };
 
 const nameOf = (id?: IngredientId) => (id ? INGREDIENTS[id].name : "");
-const num = (n: number) => String(n).replace(".", ",");
+export const num = (n: number) => String(n).replace(".", ",");
+export const unitText = (u: Unit) => UNIT_LABELS[u];
 
 /** "2 vá" / "tới vạch 500" / "đầy ly"; `name` đặt giữa số lượng và vạch theo cách nói tự nhiên. */
 function withAmount(verb: string, name: string, a?: Amount): string {

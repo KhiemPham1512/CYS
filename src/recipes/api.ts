@@ -21,7 +21,7 @@ export async function loadRecipes(): Promise<{
         "id, name, group_name, sort, sizes, sugars, ices, addons, steps, notes"
       )
       .eq("hidden", false)
-      .order("group_name")
+      // sort đánh số cả sổ theo thực đơn: nhóm hiện theo món đầu tiên của nhóm (groupRecipes giữ thứ tự)
       .order("sort"),
     supabase.from("recipe_toppings").select("item, amount, coat").order("sort"),
   ]);
