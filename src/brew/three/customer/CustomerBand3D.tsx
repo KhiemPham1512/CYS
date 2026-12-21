@@ -13,8 +13,22 @@ const STEEL_L = "#EEF2F5";
 const CAM_TILT = 0.18; // nhìn chếch xuống một chút để thấy mặt quầy
 const LEDGE_AT = 0.14; // mép trên quầy ở 14% chiều cao dải tính từ dưới
 
+// Dải khách chạy chung luồng JS với cảnh chính: vẽ 30 lần/giây là đủ cho nhún/rung (vivo Android 9 tụt
+// còn 41–51 khung/giây ở Khó khi vẽ 60). Giảm chuyển động thì chỉ vẽ khi có thay đổi.
+const BAND_FRAME_MS = 33;
+
+function Ticker() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const id = setInterval(() => invalidate(), BAND_FRAME_MS);
+    return () => clearInterval(id);
+  }, [invalidate]);
+  return null;
+}
+
 function BandCamera({ slotW, height }: { slotW: number; height: number }) {
   const camera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     const viewH = height / slotW; // chiều cao dải theo đơn vị cảnh
     const cy = viewH * (0.5 - LEDGE_AT);
@@ -22,7 +36,8 @@ function BandCamera({ slotW, height }: { slotW: number; height: number }) {
     camera.position.set(0, cy + 6 * Math.tan(CAM_TILT), 6);
     camera.lookAt(0, cy, 0);
     camera.updateProjectionMatrix();
-  }, [camera, slotW, height]);
+    invalidate();
+  }, [camera, invalidate, slotW, height]);
   return null;
 }
 
@@ -53,9 +68,11 @@ export function CustomerBand3D({
     >
       <Canvas
         orthographic
+        frameloop="demand"
         camera={{ position: [0, 1, 6], zoom: slotW, near: 0.1, far: 30 }}
       >
         <BandCamera slotW={slotW} height={height} />
+        {!reduceMotion && <Ticker />}
         <color attach="background" args={[WALL]} />
         <hemisphereLight args={["#fff6f0", "#b9a3c9", 1.2]} />
         <directionalLight position={[-2, 4, 5]} intensity={1.5} />
