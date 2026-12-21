@@ -172,6 +172,20 @@ export function slotItems(tray: IngredientId): IngredientId[] {
   return tray === "dao_mieng" ? [tray, "nuoc_dao"] : [tray];
 }
 
+/** Dụng cụ (tấm lót, hộp riêng) chạm là cho vào, không hỏi lượng. */
+export function quickAdd(
+  s: GameState,
+  item: IngredientId
+): GameAction | undefined {
+  if (INGREDIENTS[item].kind !== "tool") return undefined;
+  const t = planFor(s, item).target;
+  return {
+    type: "add",
+    item,
+    amount: t && "n" in t ? t : { n: 1, unit: "tam" },
+  };
+}
+
 /** Cửa của từng trạm khi phải tự đóng mở (khớp luật cửa của lõi). */
 export const STATION_DOORS: Partial<Record<StationId, DoorId>> = {
   tu_lanh: "cua_tu_lanh",

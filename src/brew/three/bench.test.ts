@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { cupLayers, type CupLayers } from "../art/cupLayers";
+import { CUP_FULL_MARK, type Cup } from "../engine/types";
+import { benchLayout, cupHeight, cupMeshLayers } from "./bench";
+
+function makeCup(size: "M" | "L", done: Cup["done"] = []): Cup {
+  return {
+    id: "ly-test",
+    size,
+    orderId: "don-test",
+    done,
+    pitcher: [],
+    sealed: false,
+  };
+}
+
+describe("benchLayout", () => {
+  it("đặt đúng 9 khay theo thứ tự hàng xa-gần, cột trái-phải trong [-0.6, 0.6]", () => {
+    const layout = benchLayout();
+    expect(layout.trays).toHaveLength(9);
+
+    for (const tray of layout.trays) {
+      expect(tray.x).toBeGreaterThanOrEqual(-0.6);
+      expect(tray.x).toBeLessThanOrEqual(0.6);
+      expect(tray.z).toBeGreaterThanOrEqual(-0.35);
+      expect(tray.z).toBeLessThanOrEqual(0.35);
+    }
+
+    const first = layout.trays[0]!;
+    const last = layout.trays[8]!;
+    expect(first.row).toBe(0);
+    expect(first.col).toBe(0);
+    expect(first.x).toBeLessThan(0);
+    expect(first.z).toBeLessThan(0);
+
+    expect(last.row).toBe(2);
+    expect(last.col).toBe(2);
+    expect(last.x).toBeGreaterThan(0);
+    expect(last.z).toBeGreaterThan(0);
+
+    expect(layout.sauceDrawer.x).toBe(-1.05);
+    expect(layout.iceBin.x).toBe(1.05);
+    expect(layout.shelf.y).toBe(1.35);
+    expect(layout.shelf.z).toBe(-0.55);
+    expect(layout.cupStacks.M.x).toBe(-0.5);
+    expect(layout.cupStacks.L.x).toBe(-0.15);
+    expect(layout.socola.x).toBe(0.2);
+  });
+});
+
+describe("cupHeight & cupMeshLayers", () => {
+  it("trả về chiều cao chuẩn cho ly M và L", () => {
+    expect(cupHeight("M")).toBe(0.42);
+    expect(cupHeight("L")).toBe(0.52);
+  });
+
+  it("ly trống không có đoạn nào", () => {
+    const layers = cupLayers(makeCup("M"));
+    expect(cupMeshLayers(layers, "M")).toEqual([]);
+  });
+
+  it("xếp các đoạn liền nhau từ đáy, không chồng và không vượt chiều cao ly", () => {
+    const cup = makeCup("L", [
+      {
+        kind: "topping",
+        item: "thach_dua",
+        amount: { n: 1, unit: "va" },
+        at: 1,
+      },
+      {
+        kind: "pour",
+        item: "hong_tra_co",
+        amount: { n: 250, unit: "ml" },
+        into: "cup",
+        at: 2,
+      },
+      {
+        kind: "pour",
+        item: "nuoc_duong",
+        amount: { n: 30, unit: "ml" },
+        into: "cup",
+        at: 3,
+      },
+      { kind: "ice", amount: { mark: 700 }, at: 4 },
+      { kind: "add", item: "kem_cheese", amount: { n: 1, unit: "va" }, at: 5 },
+    ]);
+    const segments = cupMeshLayers(cupLayers(cup), "L");
+    expect(segments.length).toBeGreaterThanOrEqual(4);
+    expect(segments[0]!.y0).toBe(0);
+
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i]!;
+      expect(seg.y1).toBeGreaterThan(seg.y0);
+      if (i > 0) {
+        expect(seg.y0).toBeCloseTo(segments[i - 1]!.y1, 10);
+      }
+    }
+    expect(segments[segments.length - 1]!.y1).toBeLessThanOrEqual(
+      cupHeight("L")
+    );
+  });
+
+  it("không vượt chiều cao ly kể cả khi lượng nguyên liệu vượt vạch đầy", () => {
+    const overflow: CupLayers = {
+      fullMl: CUP_FULL_MARK.M,
+      toppings: [{ item: "thach_dua", ml: 500 }],
+      liquids: [{ color: "#B5502A", ml: 500 }],
+      iceMl: 700,
+      extras: ["kem_cheese", "lat_chanh"],
+      sealed: false,
+    };
+    const segments = cupMeshLayers(overflow, "M");
+    expect(segments.length).toBeGreaterThan(0);
+    for (let i = 1; i < segments.length; i++) {
+      expect(segments[i]!.y0).toBeCloseTo(segments[i - 1]!.y1, 10);
+    }
+    expect(segments[segments.length - 1]!.y1).toBeLessThanOrEqual(
+      cupHeight("M")
+    );
+  });
+});

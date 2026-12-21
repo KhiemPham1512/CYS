@@ -76,6 +76,7 @@ export function PlayPreview() {
           toppingLayout={setup.toppingLayout}
           onEnd={setResult}
           onQuit={() => setResult("quit")}
+          showFps
         />
       )}
     </View>

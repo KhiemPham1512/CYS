@@ -1,33 +1,14 @@
 // Bản thử 3D (G15a, mở bằng ?brewdev=3d): quầy low-poly, khách là ảnh dựng đứng, ly trong suốt có nước.
 // Mục đích: đo khung hình/giây trên web và điện thoại cũ trước khi vẽ lại cả màn chơi bằng 3D.
 import { Canvas, useFrame, useLoader } from "@react-three/fiber/native";
-import { Asset } from "expo-asset";
-import { cacheDirectory, copyAsync } from "expo-file-system/legacy";
-import * as ImageManipulator from "expo-image-manipulator";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import * as THREE from "three";
 import { Text } from "../../ui/Text";
 import { CHARACTER_IMAGES } from "../characters/images";
+import { textureUrl } from "./texture";
 
 const CUSTOMERS = ["cho_corgi", "cho_husky", "cho_den_gau"];
-
-// expo-gl trên điện thoại giải mã ảnh bằng stb_image (không đọc được WebP) → đổi sang PNG một lần; web đọc thẳng.
-async function textureUrl(src: number): Promise<string> {
-  if (Platform.OS === "web") return src as unknown as string;
-  const asset = await Asset.fromModule(src).downloadAsync();
-  let uri = asset.localUri ?? asset.uri;
-  // APK release: ảnh là tài nguyên Android (tên trần, không có "file://") → chép ra cache như r3f làm
-  if (!uri.includes(":")) {
-    const to = `${cacheDirectory}ExponentAsset-${asset.hash}.${asset.type}`;
-    await copyAsync({ from: uri, to });
-    uri = to;
-  }
-  const png = await ImageManipulator.manipulateAsync(uri, [], {
-    format: ImageManipulator.SaveFormat.PNG,
-  });
-  return png.uri;
-}
 
 function Customer({ id, x }: { id: string; x: number }) {
   const [url, setUrl] = useState<string | null>(null);

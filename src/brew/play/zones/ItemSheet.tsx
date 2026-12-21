@@ -9,7 +9,14 @@ import type { Amount } from "../../../recipes/types";
 import { IngredientIcon } from "../../art";
 import type { DoorId, GameAction, GameState } from "../../engine/types";
 import { DoorControl } from "./DoorControl";
-import { DISCRETE, planFor, selectedCup, toAction, type Into } from "./logic";
+import {
+  DISCRETE,
+  planFor,
+  quickAdd,
+  selectedCup,
+  toAction,
+  type Into,
+} from "./logic";
 import { PourControl } from "./PourControl";
 import { ScoopControl } from "./ScoopControl";
 import { zs } from "./styles";
@@ -20,19 +27,7 @@ export type Panel = {
   door?: DoorId; // cửa/nắp của trạm (chỉ hiện nút khi manualDoors)
 };
 
-/** Dụng cụ (tấm lót, hộp riêng) chạm là cho vào, không hỏi lượng. */
-export function quickAdd(
-  s: GameState,
-  item: IngredientId
-): GameAction | undefined {
-  if (INGREDIENTS[item].kind !== "tool") return undefined;
-  const t = planFor(s, item).target;
-  return {
-    type: "add",
-    item,
-    amount: t && "n" in t ? t : { n: 1, unit: "tam" },
-  };
-}
+export { quickAdd };
 
 export function ItemSheet({
   state,

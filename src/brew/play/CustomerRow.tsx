@@ -1,8 +1,8 @@
 // Hàng khách trên cùng màn chơi: mỗi khách một ô gọi món (OrderWindowArt) + hình khách + bong bóng thoại
-// + thanh kiên nhẫn. Chạm khách đang chờ gọi → nhận đơn (tem in ra); chạm khách đang đợi → giao ly đang chọn.
-import { memo } from "react";
-import { View, type ViewStyle } from "react-native";
-import { useTheme } from "../../theme/ThemeContext";
+// + thanh kiên nhẫn. Khách chờ nhận đơn chưa in tem có chấm "!" nhấp nháy và nhún nhẹ (tắt khi giảm chuyển động).
+import { memo, useEffect, useRef } from "react";
+import { Animated, StyleSheet, View, type ViewStyle } from "react-native";
+import { loopNativeDriver, useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
 import { CustomerSprite } from "../characters/CustomerSprite";
@@ -10,6 +10,8 @@ import { OrderWindowArt, windowInner } from "../characters/OrderWindowArt";
 import { ROSTER } from "../characters/roster";
 import type { Customer, GameAction, GameState } from "../engine/types";
 import { placeBubbles, type Bubbles } from "./feed";
+import { ACTION, GAME, GAME_FONT } from "./gameTheme";
+import { orderAlerts } from "./tools";
 
 const BAR_H = 6;
 const LANE_H = 56; // nhiều ô: 2 làn bong bóng phía trên (khách ô chẵn/lẻ) để không che mặt khách, không mất câu
@@ -32,6 +34,8 @@ export const CustomerRow = memo(function CustomerRow({
   bubbles: Bubbles;
   width: number;
 }) {
+  const reduceMotion = useReduceMotion();
+  const alerts = orderAlerts(state);
   const slots = state.config.maxCustomers;
   const { w, band, h } = customerSlot(width, slots);
   const rowW = w * slots;
@@ -48,7 +52,15 @@ export const CustomerRow = memo(function CustomerRow({
     slots > 1 ? 2 : 1
   );
   return (
-    <View style={{ width, height: h, alignItems: "center", zIndex: 2 }}>
+    <View
+      style={{
+        width,
+        height: h,
+        alignItems: "center",
+        zIndex: 2,
+        backgroundColor: GAME.bg,
+      }}
+    >
       <View
         style={{
           width: rowW,
@@ -66,6 +78,8 @@ export const CustomerRow = memo(function CustomerRow({
               w={w}
               now={state.now}
               cupId={state.selectedCupId}
+              alert={alerts.includes(x.id)}
+              reduceMotion={reduceMotion}
               dispatch={dispatch}
             />
           ) : (
@@ -134,20 +148,49 @@ function Slot({
   w,
   now,
   cupId,
+  alert,
+  reduceMotion,
   dispatch,
 }: {
   x: Customer;
   w: number;
   now: number;
   cupId?: string; // ly đang chọn
+  alert: boolean;
+  reduceMotion: boolean;
   dispatch: (a: GameAction) => void;
 }) {
-  const { palette } = useTheme();
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!alert || reduceMotion) {
+      pulse.stopAnimation();
+      pulse.setValue(0);
+      return;
+    }
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 450,
+          useNativeDriver: loopNativeDriver,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 450,
+          useNativeDriver: loopNativeDriver,
+        }),
+      ])
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [alert, reduceMotion, pulse]);
+
   const name = ROSTER.find((c) => c.id === x.characterId)?.name ?? "Khách";
   const done = x.state === "served" || x.state === "left";
   const left = Math.max(0, 1 - (now - x.arrivedAt) / x.patienceMs);
   const barColor =
-    left > 0.4 ? palette.green : left > 0.2 ? palette.amber : palette.red;
+    left > 0.4 ? ACTION.take : left > 0.2 ? GAME.mango : ACTION.discard;
   const label =
     x.state === "ordering"
       ? `Nhận đơn của ${name}`
@@ -171,19 +214,61 @@ function Slot({
       style={{ width: w, opacity: done ? 0.55 : 1 }}
     >
       <OrderWindowArt width={w}>
-        <CustomerSprite
-          characterId={x.characterId}
-          mood={x.mood}
-          size={windowInner(w).width}
-        />
+        <Animated.View
+          style={
+            alert && !reduceMotion
+              ? {
+                  transform: [
+                    {
+                      translateY: pulse.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, -4],
+                      }),
+                    },
+                  ],
+                }
+              : undefined
+          }
+        >
+          <CustomerSprite
+            characterId={x.characterId}
+            mood={x.mood}
+            size={windowInner(w).width}
+          />
+        </Animated.View>
       </OrderWindowArt>
+      {alert ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            s.alertBadge,
+            { top: Math.round(w * 0.16), right: 6 },
+            !reduceMotion && {
+              opacity: pulse.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, 0.35],
+              }),
+              transform: [
+                {
+                  scale: pulse.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 1.12],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Text style={s.alertText}>!</Text>
+        </Animated.View>
+      ) : null}
       <View
         style={{
           height: BAR_H,
           marginTop: 3,
           marginHorizontal: w * 0.1,
           borderRadius: 3,
-          backgroundColor: palette.line,
+          backgroundColor: GAME.line,
           overflow: "hidden",
         }}
       >
@@ -212,7 +297,6 @@ function SpeechBubble({
   width: number;
   tail: number; // vị trí đuôi bong bóng tính từ mép trái bong bóng
 }) {
-  const { palette } = useTheme();
   return (
     <View
       pointerEvents="none"
@@ -221,8 +305,8 @@ function SpeechBubble({
       <View
         style={{
           alignSelf: "stretch",
-          backgroundColor: palette.surface,
-          borderColor: palette.ink,
+          backgroundColor: GAME.surface,
+          borderColor: GAME.ink,
           borderWidth: 1.5,
           borderRadius: 12,
           paddingHorizontal: 8,
@@ -234,7 +318,7 @@ function SpeechBubble({
           style={{
             fontSize: 12,
             lineHeight: 15,
-            color: palette.ink,
+            color: GAME.ink,
             textAlign: "center",
           }}
         >
@@ -247,8 +331,8 @@ function SpeechBubble({
           marginTop: -1,
           width: 10,
           height: 10,
-          backgroundColor: palette.surface,
-          borderColor: palette.ink,
+          backgroundColor: GAME.surface,
+          borderColor: GAME.ink,
           borderRightWidth: 1.5,
           borderBottomWidth: 1.5,
           transform: [{ rotate: "45deg" }, { translateY: -6 }],
@@ -257,3 +341,24 @@ function SpeechBubble({
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  alertBadge: {
+    position: "absolute",
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: ACTION.discard,
+    borderWidth: 2,
+    borderColor: GAME.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  alertText: {
+    fontFamily: GAME_FONT.bold,
+    fontSize: 15,
+    lineHeight: 18,
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
+});
