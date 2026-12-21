@@ -8,6 +8,7 @@ import {
   BUBBLE_MS,
   ORDER_BUBBLE_MS,
   clampTick,
+  idleHint,
   liveBubbles,
   needsRender,
   orderSpeech,
@@ -40,6 +41,17 @@ describe("pickLine", () => {
   });
   it("khách chưa có thoại thì dùng DEFAULT_LINES", () => {
     expect(pickLine("khong_co", "leave", 0)).toBe(DEFAULT_LINES.leave[0]);
+  });
+});
+
+describe("idleHint", () => {
+  it("chưa có khách: chờ; khách đang gọi: chạm khách; có tem: chạm tem rồi ly", () => {
+    expect(idleHint(createGame(setup()))).toBe("Chờ khách tới…");
+    const s = withCustomer();
+    expect(s.customers[0].state).toBe("ordering");
+    expect(idleHint(s)).toBe("Chạm vào khách để nhận đơn");
+    const t = reduce(s, { type: "takeOrder", customerId: s.customers[0].id });
+    expect(idleHint(t)).toBe("Chạm tem, rồi chạm ly đúng size để bắt đầu pha");
   });
 });
 

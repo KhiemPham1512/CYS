@@ -57,17 +57,24 @@ export function BrewScreen({
   branchId,
   isAdmin,
   onOpenRecipes,
+  onPlaying,
   load = loadBrewData,
   saveLayout = saveToppingLayout,
 }: {
   branchId: string;
   isAdmin: boolean;
   onOpenRecipes?: () => void; // mở Sổ công thức (App nối)
+  onPlaying?: (on: boolean) => void; // đang trong ca: App ẩn tiêu đề + thanh tab để khỏi bấm nhầm, rộng chỗ
   load?: (branchId: string) => Promise<BrewData>; // bản xem thử truyền dữ liệu hư cấu
   saveLayout?: (branchId: string, layout: IngredientId[]) => Promise<void>;
 }) {
   const { palette } = useTheme();
   const [phase, setPhase] = useState<Phase>({ at: "splash" });
+  const playing = phase.at === "play";
+  useEffect(() => {
+    onPlaying?.(playing);
+    return () => onPlaying?.(false);
+  }, [playing, onPlaying]);
   const [prefs, setPrefs] = useState<BrewPrefs>(DEFAULT_PREFS);
   const [data, setData] = useState<
     | { status: "loading" }

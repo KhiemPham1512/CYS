@@ -481,6 +481,9 @@ function HomeScreen({
     return () => sub.remove();
   }, []);
   const [devMode, setDevMode] = useState(false);
+  const [gamePlaying, setGamePlaying] = useState(false);
+  // Đang trong ca game: ẩn tiêu đề + thanh tab (tránh bấm nhầm sang Tồn kho giữa ca, rộng chỗ cho quầy).
+  const hideChrome = gamePlaying && view === "game";
   // Bấm thông báo Hạn dùng (cả khi app đang tắt) thì mở thẳng màn Hạn dùng.
   useEffect(
     () =>
@@ -635,6 +638,7 @@ function HomeScreen({
             branchId={id}
             isAdmin={isAdmin}
             onOpenRecipes={() => go("recipes")}
+            onPlaying={setGamePlaying}
           />
         );
       case "dev":
@@ -694,39 +698,41 @@ function HomeScreen({
             collapsable={false}
             renderToHardwareTextureAndroid={hubOpen}
           >
-            <View style={styles.topBar}>
-              <View style={styles.topTitle}>
-                <Text style={styles.screenTitle} numberOfLines={1}>
-                  {TITLES[view]}
-                  {theme === "pink" && view === "stock" ? "  " : ""}
-                </Text>
-                <Text style={styles.branchSub} numberOfLines={1}>
-                  {branch.branch_name}
-                </Text>
-              </View>
-              {theme === "pink" && view === "stock" && (
-                <Bow color={palette.accent} width={26} />
-              )}
-              {view === "stock" && (
+            {!hideChrome && (
+              <View style={styles.topBar}>
+                <View style={styles.topTitle}>
+                  <Text style={styles.screenTitle} numberOfLines={1}>
+                    {TITLES[view]}
+                    {theme === "pink" && view === "stock" ? "  " : ""}
+                  </Text>
+                  <Text style={styles.branchSub} numberOfLines={1}>
+                    {branch.branch_name}
+                  </Text>
+                </View>
+                {theme === "pink" && view === "stock" && (
+                  <Bow color={palette.accent} width={26} />
+                )}
+                {view === "stock" && (
+                  <Pressable
+                    onPress={() => setGuideOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Hướng dẫn"
+                    hitSlop={6}
+                    style={styles.helpButton}
+                  >
+                    <Glyph name="help" color={palette.accentDeep} size={26} />
+                  </Pressable>
+                )}
                 <Pressable
-                  onPress={() => setGuideOpen(true)}
+                  onPress={onLogoPress}
                   accessibilityRole="button"
-                  accessibilityLabel="Hướng dẫn"
-                  hitSlop={6}
-                  style={styles.helpButton}
+                  accessibilityLabel="Logo"
                 >
-                  <Glyph name="help" color={palette.accentDeep} size={26} />
+                  <Logo theme={theme} size={34} />
                 </Pressable>
-              )}
-              <Pressable
-                onPress={onLogoPress}
-                accessibilityRole="button"
-                accessibilityLabel="Logo"
-              >
-                <Logo theme={theme} size={34} />
-              </Pressable>
-            </View>
-            {devMode && (
+              </View>
+            )}
+            {devMode && !hideChrome && (
               <Pressable
                 style={styles.devStrip}
                 onPress={() => go("dev")}
@@ -761,7 +767,9 @@ function HomeScreen({
           onClose={closeHub}
           blurTarget={blurTarget}
         />
-        <TabBar selected={selectedTab} hubOpen={hubOpen} onSelect={onTab} />
+        {!hideChrome && (
+          <TabBar selected={selectedTab} hubOpen={hubOpen} onSelect={onTab} />
+        )}
         {guideOpen && <GuideSheet onClose={() => setGuideOpen(false)} />}
         <QuizPopup branchId={branch.branch_id} userId={userId} />
       </View>

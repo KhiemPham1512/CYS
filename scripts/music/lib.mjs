@@ -117,6 +117,12 @@ export const KIT = {
   tamb: 54,
   cowbell: 56,
   shaker: 70,
+  hiBongo: 60,
+  loBongo: 61,
+  muteConga: 62,
+  hiConga: 63,
+  loConga: 64,
+  claves: 75,
   hiBlock: 76,
   loBlock: 77,
   triangle: 81,
@@ -151,5 +157,50 @@ export const shift = (events, by) =>
 export function wrapTail(data, len) {
   const out = data.slice(0, len);
   for (let i = len; i < data.length; i++) out[(i - len) % len] += data[i];
+  return out;
+}
+
+/**
+ * Luyến kiểu đàn bầu/đàn nhị/sáo: nốt từ 1/2 phách trở lên vuốt từ thấp hơn `slide` nửa cung về đúng nốt trong ~0,12 s;
+ * nốt ngắn hơn về thẳng giữa. Trả về các lệnh uốn cao độ { offset (mẫu âm sau lúc bật nốt), value (0..16383, 8192 = giữa) }
+ * theo tầm uốn mặc định ±2 nửa cung.
+ */
+export function glide(dur, slide, sr) {
+  if (dur < 0.5) return [{ offset: 0, value: 8192 }];
+  return Array.from({ length: 9 }, (_, j) => ({
+    offset: Math.round((j * 0.12 * sr) / 8),
+    value: Math.max(0, Math.round(8192 - ((8192 * slide) / 2) * (1 - j / 8))),
+  }));
+}
+
+/**
+ * Láy kiểu người thổi sáo: trước nốt dài (từ 1,5 phách) thứ 1, 3, 5… chèn một nốt hoa mỹ 1/8 phách là nốt kế trên
+ * trong chính câu (nốt cao nhất thì lấy nốt kế dưới), để nốt láy không lạc âm giai.
+ */
+export function ornament(events) {
+  const pitches = [...new Set(events.map((e) => e.note))].sort((a, b) => a - b);
+  let long = 0;
+  return events.flatMap((e) => {
+    if (e.dur < 1.5 || long++ % 2) return [e];
+    const grace =
+      pitches.find((p) => p > e.note) ??
+      pitches.filter((p) => p < e.note).at(-1) ??
+      e.note + 2;
+    return [
+      { ...e, dur: 1 / 8, note: grace, vel: e.vel - 15 },
+      { ...e, beat: e.beat + 1 / 8, dur: e.dur - 1 / 8 },
+    ];
+  });
+}
+
+/** Rung muộn: tắt rung lúc bật nốt; nốt từ 1 phách trở lên rung tăng dần tới `depth` (CC1) từ 0,45 s đến 0,85 s. */
+export function lateVibrato(dur, depth, spb, sr) {
+  const out = [{ offset: 0, value: 0 }];
+  if (dur < 1) return out;
+  for (let j = 1; j <= 8; j++) {
+    const offset = Math.round((0.4 + j * 0.05) * sr);
+    if (offset < dur * spb)
+      out.push({ offset, value: Math.round((depth * j) / 8) });
+  }
   return out;
 }

@@ -17,7 +17,7 @@ import {
   type Order,
 } from "../engine/types";
 
-export const TEM_H = 44;
+export const TEM_H = 62; // tem 3 dòng: tên món + lựa chọn (topping dài xuống dòng)
 const ROW_H = 104;
 export const CUP_TRAY_H = TEM_H + ROW_H + 8;
 
@@ -83,7 +83,7 @@ export const CupTray = memo(function CupTray({
               accessibilityState={{ selected: on }}
               accessibilityLabel={`Tem ${recipeName(state, o)}, ${describeOptions(o.options, r)}`}
               style={{
-                width: 128,
+                width: 176,
                 height: TEM_H - 6,
                 paddingHorizontal: 6,
                 justifyContent: "center",
@@ -95,13 +95,15 @@ export const CupTray = memo(function CupTray({
             >
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
                 style={{ fontSize: 12, fontWeight: "700", color: palette.ink }}
               >
                 {o.options.size} · {recipeName(state, o)}
               </Text>
               <Text
-                numberOfLines={1}
-                style={{ fontSize: 11, color: palette.muted }}
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.2}
+                style={{ fontSize: 11, lineHeight: 14, color: palette.muted }}
               >
                 {describeOptions(o.options, r).replace(/^Size \w · /, "")}
               </Text>

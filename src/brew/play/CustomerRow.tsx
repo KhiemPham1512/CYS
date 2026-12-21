@@ -13,7 +13,6 @@ import { placeBubbles, type Bubbles } from "./feed";
 
 const BAR_H = 6;
 const BAND_H = 52; // nhiều ô: dải riêng cho bong bóng phía trên để không che mặt khách
-const DOTS_W = 40;
 
 /** Kích thước một ô theo bề ngang hàng và số khách tối đa của độ khó; h gồm cả dải bong bóng. */
 export function customerSlot(width: number, slots: number) {
@@ -88,16 +87,17 @@ export const CustomerRow = memo(function CustomerRow({
                 tail={center - p.left}
               />
             );
-          // Khách chưa gọi món mà không nói gì: dấu "…" nhỏ trong ô báo là đang chờ được hỏi.
+          // Khách chưa gọi món mà không nói gì: nhắc chạm vào khách để nhận đơn (khách không tự gọi).
           if (x.state !== "ordering") return null;
+          const askW = Math.max(w - 6, 64);
           return (
             <SpeechBubble
               key={`b${x.id}`}
-              text="…"
-              left={center - DOTS_W / 2}
+              text="Chạm để nhận đơn"
+              left={center - askW / 2}
               top={band + 4}
-              width={DOTS_W}
-              tail={DOTS_W / 2}
+              width={askW}
+              tail={askW / 2}
             />
           );
         })}
@@ -215,7 +215,7 @@ function SpeechBubble({
         }}
       >
         <Text
-          numberOfLines={3}
+          maxFontSizeMultiplier={1.2}
           style={{
             fontSize: 12,
             lineHeight: 15,

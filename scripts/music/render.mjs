@@ -9,7 +9,7 @@ import {
   SoundBankLoader,
   audioToWav,
 } from "spessasynth_core";
-import { wrapTail } from "./lib.mjs";
+import { glide, lateVibrato, wrapTail } from "./lib.mjs";
 import { SONGS } from "./songs.mjs";
 
 const SR = 44100;
@@ -76,20 +76,20 @@ async function renderSong(song, bank) {
         ch: e.ch,
         note: e.note,
       });
-    // luyến kiểu đàn bầu/đàn nhị/sáo: nốt từ 1/2 phách trở lên vuốt lên từ thấp hơn `slide` nửa cung trong ~0,12 s
-    // (tầm uốn mặc định ±2 nửa cung; kênh có luyến phải là một bè đơn)
-    if (c.slide) {
-      const glide = e.dur >= 0.5 ? 8 : 0;
-      for (let j = 0; j <= glide; j++)
+    if (c.slide)
+      // kênh có luyến phải là một bè đơn (uốn cao độ áp cho cả kênh)
+      for (const g of glide(e.dur, c.slide, SR))
+        cmds.push({ at: at + g.offset, kind: 1, ch: e.ch, value: g.value });
+    if (c.lateVib)
+      // rung muộn kiểu người thổi sáo (CC1); kênh này cũng phải là một bè đơn
+      for (const v of lateVibrato(e.dur, c.lateVib, spb, SR))
         cmds.push({
-          at: at + Math.round((j * 0.12 * SR) / 8),
+          at: at + v.offset,
           kind: 1,
           ch: e.ch,
-          value: glide
-            ? Math.round(8192 - ((8192 * c.slide) / 2) * (1 - j / glide))
-            : 8192,
+          cc: 1,
+          value: v.value,
         });
-    }
   }
   cmds.sort((a, b) => a.at - b.at || a.kind - b.kind);
 
@@ -101,7 +101,9 @@ async function renderSong(song, bank) {
     while (k < cmds.length && cmds[k].at <= pos) {
       const m = cmds[k++];
       if (m.kind === 2) synth.noteOn(m.ch, m.note, m.vel);
-      else if (m.kind === 1) synth.pitchWheel(m.ch, Math.min(16383, m.value));
+      else if (m.kind === 1 && m.cc)
+        synth.controllerChange(m.ch, m.cc, m.value);
+      else if (m.kind === 1) synth.pitchWheel(m.ch, m.value);
       else synth.noteOff(m.ch, m.note);
     }
     const next = k < cmds.length ? cmds[k].at : total;
@@ -141,18 +143,21 @@ const writeWav = (file, chs) =>
     Buffer.from(audioToWav(chs, SR, { normalizeAudio: false }))
   );
 
-const only = process.argv.slice(2);
+// --solo: render riêng từng kênh của bài ra .local-artifacts/tmp/music/stems/ (để người nghe chỉ ra nhạc cụ có vấn đề)
+const solo = process.argv.includes("--solo");
+const only = process.argv.slice(2).filter((a) => a !== "--solo");
 fs.mkdirSync(TMP, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
+if (solo) fs.mkdirSync(path.join(TMP, "stems"), { recursive: true });
 const raw = fs.readFileSync(SF);
 const bank = SoundBankLoader.fromArrayBuffer(
   raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
 );
 
-for (const song of SONGS.filter((s) => !only.length || only.includes(s.name))) {
+async function encode(song, name, mp3) {
   const t0 = Date.now();
   const chs = await renderSong(song, bank);
-  const wav = path.join(TMP, `${song.name}.wav`);
+  const wav = path.join(TMP, `${name}.wav`);
   writeWav(wav, chs);
   let peak = 0;
   for (const c of chs) for (const v of c) peak = Math.max(peak, Math.abs(v));
@@ -162,7 +167,6 @@ for (const song of SONGS.filter((s) => !only.length || only.includes(s.name))) {
   );
   for (const c of chs) for (let i = 0; i < c.length; i++) c[i] *= gain;
   writeWav(wav, chs);
-  const mp3 = path.join(OUT, `${song.name}.mp3`);
   ffmpeg([
     "-y",
     "-loglevel",
@@ -175,9 +179,27 @@ for (const song of SONGS.filter((s) => !only.length || only.includes(s.name))) {
     "112k",
     mp3,
   ]);
+  if (solo) fs.rmSync(wav);
   const secs = chs[0].length / SR;
   console.log(
-    `${song.name.padEnd(14)} ${secs.toFixed(1)} s  ${(fs.statSync(mp3).size / 1024).toFixed(0)} KB  ` +
-      `${loudness(mp3).toFixed(1)} LUFS  peak ${(20 * Math.log10(peak * gain)).toFixed(1)} dBFS  (${Date.now() - t0} ms)`
+    `${name.padEnd(14)} ${secs.toFixed(1)} s  ${(fs.statSync(mp3).size / 1024).toFixed(0)} KB  ` +
+      `${loudness(mp3).toFixed(1)} LUFS  peak ${(20 * Math.log10(peak * gain)).toFixed(1)} dBFS (gốc ${(20 * Math.log10(peak)).toFixed(1)})  (${Date.now() - t0} ms)`
   );
+}
+
+for (const song of SONGS.filter((s) => !only.length || only.includes(s.name))) {
+  if (!solo) {
+    await encode(song, song.name, path.join(OUT, `${song.name}.mp3`));
+    continue;
+  }
+  for (const ch of [...new Set(song.events.map((e) => e.ch))].sort(
+    (a, b) => a - b
+  )) {
+    const name = `${song.name}-kenh${ch}`;
+    await encode(
+      { ...song, events: song.events.filter((e) => e.ch === ch) },
+      name,
+      path.join(TMP, "stems", `${name}.mp3`)
+    );
+  }
 }

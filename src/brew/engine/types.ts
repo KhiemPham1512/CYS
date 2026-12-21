@@ -151,6 +151,9 @@ export type MusicTrack =
   | "jpopFast"
   | "jpopGroove"
   | "jpopBallad"
+  | "vpopEdm"
+  | "vpopBolero"
+  | "vpopChill"
   | "result";
 
 export type GameState = {

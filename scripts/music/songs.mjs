@@ -1,7 +1,7 @@
 // 8 bài nhạc nền game (MusicTrack ở src/brew/engine/types.ts). Giai điệu tự sáng tác theo phong cách;
 // riêng "splash" là Jingle Bells (James Lord Pierpont, 1857, phạm vi công cộng), hòa âm tự viết.
 // Mỗi ô nhịp viết một chuỗi, tổng độ dài = số phách của ô nhịp. Chương trình nhạc cụ theo General MIDI (0 = Piano).
-import { drums, pattern, seq } from "./lib.mjs";
+import { drums, ornament, pattern, seq } from "./lib.mjs";
 
 const on = (ch, events) => events.map((e) => ({ ...e, ch }));
 // Mỗi chuỗi là một ô dài `len` phách, đặt cố định theo thứ tự; ô viết dài quá thì báo lỗi ngay.
@@ -84,7 +84,7 @@ function splash() {
       3: { p: 32, v: 105 }, // bass
       4: { p: 48, v: 70, rev: 70 }, // dàn dây
       5: { p: 61, v: 95, pan: 76, rev: 50 }, // kèn đồng: điệp khúc 2
-      6: { p: 73, v: 85, pan: 40, rev: 60 }, // sáo
+      6: { p: 40, v: 85, pan: 40, rev: 70, gate: 0.97 }, // violin
       9: { p: 0, v: 90, rev: 30 },
     },
     events: [
@@ -220,30 +220,49 @@ function lofi() {
   };
 }
 
-// ---------- vpop: La thứ, 104 bpm, 32 ô nhịp (intro 4, verse 8, pre 4, chorus 8, post 8) ----------
+// ---------- vpop: V-pop hiện đại pha nhạc cụ dân tộc Việt (đàn tranh, đàn bầu, sáo trúc, đàn nguyệt, mõ) trên nền trống 808,
+// giai điệu ngũ cung La (La Đô Rê Mi Sol), 104 bpm, 32 ô nhịp (intro 4, verse 8, pre 4, điệp khúc 8, post 8) ----------
+// Soundfont không có đàn Việt: đàn tranh = Koto, đàn bầu = Hawaiian Guitar + luyến + rung, sáo trúc = Tin Whistle + láy + rung muộn, đàn nguyệt = Mandolin.
 function vpop() {
-  const loop = ["Am", "F", "C", "G"];
-  const pre = ["Dm", "F", "Gsus4", "G"];
-  const hook = [
-    "A4:1/2 C5:1/2 E5:1 D5:1/2 C5:1/2 D5:1",
-    "C5:1/2 A4:1/2 F4:1 A4:1/2 C5:1 r:1/2",
-    "E5:1/2 G5:1/2 E5:1/2 D5:1/2 C5:1 E5:1",
-    "D5:3 r:1",
-    "A4:1/2 C5:1/2 E5:1 G5:1/2 E5:1/2 D5:1",
-    "C5:1/2 D5:1/2 E5:1 F5:1 E5:1/2 D5:1/2",
-    "E5:1/2 D5:1/2 C5:1 G4:1 C5:1",
-    "B4:2 D5:2",
+  const V = ["Am", "G", "Em", "Am"];
+  const C = ["F", "G", "Em", "Am"];
+  const pre = ["Dm", "Em", "F", "G"];
+  const introMel = [
+    "E5:3/2 D5:1/2 C5:1 A4:1",
+    "D5:3/2 C5:1/2 A4:1 G4:1",
+    "E4:1 G4:1 A4:1 C5:1",
+    "A4:4",
   ];
-  const bar = 4;
-  const at = {
-    verse: 4 * bar,
-    pre: 12 * bar,
-    chorus: 16 * bar,
-    post: 24 * bar,
-  };
-  const loops = (n) => Array.from({ length: n }, () => loop).flat();
+  const verseMel = [
+    "A4:1 C5:1/2 D5:1/2 E5:1 D5:1",
+    "G4:1/2 A4:1/2 C5:1 D5:3/2 r:1/2",
+    "E5:2 D5:1/2 E5:1/2 G5:1",
+    "E5:3 r:1",
+    "A5:1 G5:1/2 E5:1/2 D5:1 E5:1",
+    "D5:1/2 C5:1/2 D5:1 G4:2",
+    "G4:1/2 A4:1/2 C5:1 E5:1 D5:1",
+    "A4:4",
+  ];
+  const preMel = [
+    "D5:1/2 E5:1/2 G5:1/2 E5:1/2 D5:1 A4:1",
+    "E5:1/2 G5:1/2 A5:1/2 G5:1/2 E5:1 G5:1",
+    "A5:1/2 C6:1/2 A5:1/2 G5:1/2 A5:1 C6:1",
+    "D6:2 C6:1/2 A5:1/2 G5:1",
+  ];
+  const hook = [
+    "A5:1/2 A5:1/2 G5:1/2 A5:1/2 C6:1 A5:1",
+    "G5:1/2 E5:1/2 D5:1/2 E5:1/2 G5:2",
+    "E5:1/2 G5:1/2 A5:1 G5:1/2 E5:1/2 D5:1",
+    "E5:3 r:1",
+    "A5:1/2 A5:1/2 G5:1/2 A5:1/2 C6:1 D6:1",
+    "C6:1/2 A5:1/2 G5:1/2 A5:1/2 D5:2",
+    "E5:1/2 D5:1/2 E5:1/2 G5:1/2 A5:1 G5:1",
+    "A5:4",
+  ];
+  const at = { verse: 16, pre: 48, chorus: 64, post: 96 };
+  const loops = (p, n) => Array.from({ length: n }, () => p).flat();
   const chop =
-    "0^:1/4 r:1/4 0^:1/4 r:1/4 2:1/2 1:1/2 r:1/2 0^:1/4 0^:1/4 2:1/2 r:1/2";
+    "0+1+2:1/4 r:1/4 0+1+2:1/4 r:3/4 0+1+2:1/4 r:1/4 0+1+2:1/2 r:1/2 1+2+3:1/4 r:3/4";
   const trap = {
     kick: "x......x..x.....",
     clap: "........x.......",
@@ -255,50 +274,55 @@ function vpop() {
     hat: "xxxxxxxxxxxxxxxx",
     open: "..x...x...x...x.",
   };
+  const mo = { 76: "x...x...x.x.x..." }; // mõ (nốt 76 của kênh Wood Block)
   return {
     name: "vpop",
     bpm: 104,
     bars: 32,
     channels: {
-      0: { p: 0, v: 90, rev: 40 }, // piano
-      1: { p: 39, v: 110, rev: 10 }, // synth bass
-      2: { p: 80, v: 92, pan: 70, rev: 45, cho: 40 }, // lead vuông
-      3: { p: 62, v: 80, pan: 56, rev: 40 }, // synth brass
-      4: { p: 89, v: 72, rev: 70 }, // pad
-      5: { p: 108, v: 95, pan: 82, rev: 50 }, // kalimba
-      9: { p: 25, v: 100, rev: 20 }, // TR-808
+      0: { p: 107, v: 95, pan: 46, rev: 55, human: 5 }, // đàn tranh
+      1: { p: 39, v: 100, rev: 10 }, // synth bass 808
+      2: { p: 75, bank: 24, v: 84, pan: 70, rev: 65, lateVib: 40 }, // sáo trúc (Tin Whistle)
+      3: {
+        p: 26,
+        bank: 8,
+        v: 96,
+        pan: 60,
+        rev: 70,
+        slide: 2,
+        vib: 70,
+        gate: 0.98,
+      }, // đàn bầu
+      5: { p: 25, bank: 16, v: 82, pan: 82, rev: 40 }, // đàn nguyệt
+      6: { p: 115, v: 80, pan: 36, rev: 30 }, // mõ
+      7: { p: 107, v: 105, pan: 56, rev: 55 }, // đàn tranh dẫn điệp khúc
+      9: { p: 25, v: 86, rev: 20 }, // TR-808
     },
     events: [
-      ...on(0, pattern(loop, "0:1/2 1 2 3 4 3 2 1", { oct: 4, vel: 70 })),
-      ...on(4, pattern(loop, "0+1+2:4", { oct: 4, vel: 50 })),
-      ...on(
-        5,
-        pattern(loops(2), "0:1/2 2 4 2 3 2 4 1", {
-          oct: 4,
-          at: at.verse,
-          vel: 85,
-        })
-      ),
+      ...on(0, pattern(V, "0:1/4 1 2 3 4 5 4 3", { oct: 4, vel: 70 })),
+      ...on(2, ornament(line(introMel, 0, 92))),
+      ...on(3, line(verseMel, at.verse, 95)),
       ...on(
         0,
-        pattern(loops(2), "0+1+2:1 r:1/2 0+1+2:1/2 r:1 1+2+3:1", {
+        pattern(loops(V, 2), "0:1/2 2 4 2 3 2 4 1", {
           oct: 4,
           at: at.verse,
-          vel: 62,
+          vel: 75,
         })
       ),
       ...on(
         1,
-        pattern(loops(2), "0:3/2 0:1/2 r:1 0:1/2 2:1/2", {
+        pattern(loops(V, 2), "0:3/2 0:1/2 r:1 0:1/2 2:1/2", {
           oct: 1,
           at: at.verse,
           vel: 105,
         })
       ),
       ...on(9, drums(8, trap, { at: at.verse })),
-      ...on(0, pattern(pre, "0+1+2:1/2", { oct: 4, at: at.pre, vel: 70 })),
+      ...on(6, drums(8, mo, { at: at.verse })),
+      ...on(2, ornament(line(preMel, at.pre, 95))),
+      ...on(0, pattern(pre, "0:1/4 1 2 3", { oct: 4, at: at.pre, vel: 72 })),
       ...on(1, pattern(pre, "0:1/2", { oct: 1, at: at.pre, vel: 100 })),
-      ...on(4, pattern(pre, "0+1+2:4", { oct: 4, at: at.pre, vel: 60 })),
       ...on(
         9,
         drums(
@@ -315,45 +339,40 @@ function vpop() {
           { at: at.pre + 8 }
         )
       ),
-      ...on(2, line(hook, at.chorus, 100)),
+      ...on(7, line(hook, at.chorus, 105)),
       ...on(
         3,
-        pattern(loops(2), "0+1+2:1/2 r:1 0+1+2:1/2 r:1/2 0+1+2:1/2 r:1", {
-          oct: 4,
-          at: at.chorus,
-          vel: 85,
-        })
+        line(hook, at.chorus, 72).map((e) => ({ ...e, note: e.note - 12 }))
       ),
+      ...on(5, pattern(loops(C, 2), chop, { oct: 4, at: at.chorus, vel: 85 })),
       ...on(
-        4,
-        pattern(loops(2), "0+1+2:4", { oct: 4, at: at.chorus, vel: 58 })
+        0,
+        pattern(loops(C, 2), "0:1/4 2 3 4", { oct: 4, at: at.chorus, vel: 62 })
       ),
       ...on(
         1,
-        pattern(loops(2), "0:1/2 0^:1/2", { oct: 1, at: at.chorus, vel: 105 })
+        pattern(loops(C, 2), "0:1/2 0^:1/2", {
+          oct: 1,
+          at: at.chorus,
+          vel: 105,
+        })
       ),
       ...on(9, drums(8, dance, { at: at.chorus })),
       ...on(9, drums(1, { crash: "X..............." }, { at: at.chorus })),
-      ...on(2, pattern(loops(2), chop, { oct: 4, at: at.post, vel: 88 })),
-      ...on(
-        5,
-        pattern(loops(2), "0:1/2 2 4 2 3 2 4 1", {
-          oct: 5,
-          at: at.post,
-          vel: 70,
-        })
-      ),
+      ...on(6, drums(8, mo, { at: at.chorus })),
+      ...on(3, line(verseMel, at.post, 98)),
+      ...on(5, pattern(loops(V, 2), chop, { oct: 4, at: at.post, vel: 78 })),
       ...on(
         0,
-        pattern(loops(2), "0+1+2:1 r:1/2 0+1+2:1/2 r:1 1+2+3:1", {
-          oct: 4,
+        pattern(loops(V, 2), "0:1/2 2 4 2 3 2 4 1", {
+          oct: 5,
           at: at.post,
-          vel: 62,
+          vel: 65,
         })
       ),
       ...on(
         1,
-        pattern(loops(2), "0:3/2 0:1/2 r:1 0:1/2 2:1/2", {
+        pattern(loops(V, 2), "0:3/2 0:1/2 r:1 0:1/2 2:1/2", {
           oct: 1,
           at: at.post,
           vel: 105,
@@ -368,11 +387,12 @@ function vpop() {
           { at: at.post + 28 }
         )
       ),
+      ...on(6, drums(8, mo, { at: at.post })),
     ],
   };
 }
 
-// ---------- fantasyMeadow: valse 3/4 buồn kiểu nhạc phim giả tưởng (piano, cello, violin, hợp xướng), Rê thứ, 92 bpm, 36 ô nhịp ----------
+// ---------- fantasyMeadow: valse 3/4 buồn kiểu nhạc phim giả tưởng (piano, cello, violin, hợp xướng, accordion), Rê thứ, 92 bpm, 36 ô nhịp ----------
 function fantasyMeadow() {
   const intro = ["Dm", "Bb", "Gm", "A7"];
   const A = ["Dm", "Bb", "F", "C", "Dm", "Bb", "Gm", "A7"];
@@ -411,9 +431,10 @@ function fantasyMeadow() {
       1: { p: 42, v: 100, pan: 48, rev: 75, gate: 0.98 }, // cello
       2: { p: 40, v: 100, pan: 76, rev: 80, gate: 0.98 }, // violin
       3: { p: 49, v: 70, rev: 90 }, // dây chậm
-      4: { p: 52, v: 78, rev: 95 }, // hợp xướng "aah"
+      4: { p: 52, v: 60, rev: 95 }, // hợp xướng "aah"
       5: { p: 46, v: 82, pan: 84, rev: 75 }, // harp
       6: { p: 43, v: 85, rev: 60 }, // contrabass
+      7: { p: 21, v: 78, pan: 36, rev: 60 }, // accordion (valse musette Pháp)
     },
     events: [
       ...on(0, pattern(prog, "0_:1/2 2_ 0 1 2 1", { oct: 4, ...opt, vel: 66 })),
@@ -442,6 +463,15 @@ function fantasyMeadow() {
       ...on(2, line(melA, s(3), 98, 3)),
       ...on(1, down(line(melA, s(3), 78, 3))),
       ...on(
+        7,
+        pattern([...B, ...A], "r:1 1+2+3:1 1+2+3:1", {
+          oct: 4,
+          ...opt,
+          at: s(2),
+          vel: 58,
+        })
+      ),
+      ...on(
         5,
         pattern(A, "0:1/2 1 2 3 2 1", { oct: 5, ...opt, at: s(3), vel: 60 })
       ),
@@ -449,7 +479,10 @@ function fantasyMeadow() {
   };
 }
 
-// ---------- fantasyEast: ngũ cung Sol, 80 bpm, 24 ô nhịp (A B A') ----------
+// ---------- fantasyEast: nhạc cổ phong Trung Hoa (sáo địch, dương cầm, cổ tranh, đàn nhị, tỳ bà, mõ gỗ, chũm chọe),
+// ngũ cung Sol, 80 bpm, 24 ô nhịp (A cổ tranh, B đàn nhị, A' sáo + tỳ bà) ----------
+// Soundfont không có nhạc cụ Trung Hoa: dương cầm = Dulcimer, cổ tranh = Koto, đàn nhị = Violin + luyến + rung,
+// sáo địch = Tin Whistle + láy + rung muộn, tỳ bà = Mandolin đánh vê.
 function fantasyEast() {
   const A = ["G5", "E5", "C5", "D5", "G5", "E5", "C5", "G5"];
   const B = ["E5", "D5", "C5", "D5", "E5", "G5", "A5", "D5"];
@@ -474,28 +507,40 @@ function fantasyEast() {
     "A5:4",
   ];
   const prog = [...A, ...B, ...A];
+  // tỳ bà vê: mỗi nốt đánh lặp móc kép
+  const tremolo = (evs) =>
+    evs.flatMap((e) =>
+      Array.from({ length: Math.max(1, Math.round(e.dur * 4)) }, (_, k) => ({
+        ...e,
+        beat: e.beat + k / 4,
+        dur: 1 / 4,
+      }))
+    );
+  const gliss = (t) => seq("D4:1/12 E4 G4 A4 B4 D5 E5 G5 A5 B5 D6 E6:1", t, 70);
   return {
     name: "fantasyEast",
     bpm: 80,
     bars: 24,
     channels: {
-      0: { p: 73, v: 100, pan: 66, rev: 70, human: 4 }, // sáo
-      1: { p: 15, v: 92, pan: 46, rev: 60, human: 6 }, // dulcimer (gần đàn tranh)
-      2: { p: 45, v: 95, rev: 40 }, // dây gảy (bass)
-      3: { p: 49, v: 66, rev: 80 }, // dây chậm
-      4: { p: 40, v: 92, pan: 76, rev: 70 }, // violin (thay đàn nhị)
+      0: { p: 75, bank: 24, v: 100, pan: 66, rev: 70, lateVib: 40, human: 4 }, // sáo địch (Tin Whistle)
+      1: { p: 15, v: 90, pan: 46, rev: 60, human: 6 }, // dương cầm
+      2: { p: 107, v: 95, pan: 54, rev: 60 }, // cổ tranh
+      4: { p: 40, v: 95, pan: 76, rev: 70, slide: 1, vib: 55, gate: 0.98 }, // đàn nhị
+      5: { p: 25, bank: 16, v: 80, pan: 36, rev: 50 }, // tỳ bà
       9: { p: 0, v: 75, rev: 50 },
     },
     events: [
       ...on(1, pattern(prog, "0:1/2 1 2 3 2 1 2 1", { oct: 4, vel: 70 })),
       ...on(2, pattern(prog, "0:2 1_:1 0:1", { oct: 2, vel: 88 })),
-      ...on(3, pattern(prog, "0+1+2:4", { oct: 3, vel: 52 })),
-      ...on(0, line(melA, 0)),
+      ...on(2, gliss(0)),
+      ...on(2, gliss(32)),
+      ...on(2, gliss(64)),
+      ...on(2, line(melA, 0, 100)),
       ...on(4, line(melB, 32)),
-      ...on(0, line(melA, 64)),
+      ...on(0, ornament(line(melA, 64))),
       ...on(
-        4,
-        line(melA, 64, 70).map((e) => ({ ...e, note: e.note - 12 }))
+        5,
+        tremolo(line(melA, 64, 62)).map((e) => ({ ...e, note: e.note - 12 }))
       ),
       ...on(
         9,
@@ -508,63 +553,58 @@ function fantasyEast() {
   };
 }
 
-// ---------- fantasyJapan: âm giai In (Mi Fa La Si Đô), 76 bpm, 24 ô nhịp (A B A') ----------
+// ---------- fantasyJapan: nhạc nền thám hiểm kiểu xứ Nhật trong game nhập vai (koto trong vắt, shakuhachi nhẹ, lâu lâu một tiếng
+// taiko, chuông gió), âm giai In (Mi Fa La Si Đô), 66 bpm, 20 ô nhịp (A sáo, B koto rồi sáo, đoạn kết koto) ----------
 function fantasyJapan() {
-  const A = ["Am", "F", "E5", "Am", "Am", "F", "E5", "E5"];
+  const A = ["Am", "F", "Am", "E5", "Am", "F", "E5", "E5"];
   const B = ["F", "Am", "F", "E5", "F", "Am", "E5", "Am"];
+  const end = ["Am", "F", "E5", "E5"];
   const melA = [
-    "E5:2 F5:1/2 E5:1/2 C5:1",
-    "A4:3 r:1",
-    "B4:1 C5:1/2 B4:1/2 A4:1 F4:1",
-    "E4:4",
-    "A4:1 B4:1 C5:1 E5:1",
+    "E5:3 F5:1/2 E5:1/2",
+    "C5:2 A4:2",
+    "B4:1 C5:1 E5:2",
+    "B4:4",
+    "A5:2 F5:1 E5:1",
     "F5:3/2 E5:1/2 C5:2",
-    "B4:1 A4:1/2 B4:1/2 C5:1 B4:1",
-    "E5:4",
+    "B4:1/2 C5:1/2 B4:1 A4:1 F4:1",
+    "E4:4",
   ];
-  const melB = [
-    "F5:1 A5:1 F5:1 E5:1",
-    "E5:3 C5:1",
-    "A4:1 C5:1 E5:1 F5:1",
-    "E5:2 B4:2",
-    "C5:1 B4:1/2 A4:1/2 F4:2",
-    "A4:1 C5:1 B4:1 A4:1",
-    "F4:1 E4:3",
-    "A4:4",
+  const kotoB = [
+    "A5:1/2 C6:1/2 B5:1 A5:1/2 F5:1/2 E5:1",
+    "E5:2 r:2",
+    "F5:1/2 A5:1/2 C6:1 B5:2",
+    "B5:1 A5:1/2 F5:1/2 E5:2",
   ];
-  const prog = [...A, ...B, ...A];
+  const fluteB = ["C6:2 B5:1 A5:1", "E5:4", "F5:1 E5:1 C5:1 B4:1", "A4:4"];
+  const prog = [...A, ...B, ...end];
+  const taiko = [12, 28, 44, 60, 76].flatMap((t) => seq("A2:1", t, 100));
   return {
     name: "fantasyJapan",
-    bpm: 76,
-    bars: 24,
+    bpm: 66,
+    bars: 20,
+    tail: 4,
     channels: {
-      0: { p: 107, v: 98, pan: 50, rev: 55, human: 6 }, // koto
-      1: { p: 77, v: 100, pan: 70, rev: 75, human: 4 }, // shakuhachi
-      2: { p: 106, v: 85, pan: 82, rev: 45 }, // shamisen
-      3: { p: 49, v: 60, rev: 80 }, // dây chậm
-      4: { p: 116, v: 100, rev: 50 }, // trống taiko
-      9: { p: 0, v: 70, rev: 50 },
+      0: { p: 107, v: 96, pan: 50, rev: 100, human: 6 }, // koto đệm, vang dài
+      1: { p: 77, v: 100, pan: 70, rev: 95, lateVib: 40, human: 4 }, // shakuhachi
+      2: { p: 107, v: 100, pan: 60, rev: 100 }, // koto giai điệu
+      3: { p: 124, bank: 5, v: 70, pan: 84, rev: 100 }, // chuông gió
+      4: { p: 116, v: 78, rev: 80 }, // taiko: lâu lâu một tiếng
     },
     events: [
-      ...on(0, pattern(prog, "0:1/2 2 3 4 3 2:1 r:1/2", { oct: 3, vel: 72 })),
-      ...on(3, pattern(prog, "0+1+2:4", { oct: 3, vel: 50 })),
-      ...on(1, line(melA, 0)),
-      ...on(1, line(melB, 32)),
       ...on(
-        2,
-        pattern(B, "0^:1/2 0^:1/2 r:1 2:1/2 r:1/2 1^:1", {
-          oct: 3,
-          at: 32,
-          vel: 80,
-        })
+        0,
+        pattern(prog, "0:1/2 2 3:1 r:1/2 4:1/2 3:1", { oct: 4, vel: 62 })
       ),
-      ...on(1, line(melA, 64)),
-      ...on(0, line(melA, 64, 70)),
+      ...on(0, pattern(prog, "0_:4", { oct: 3, vel: 58 })),
+      ...on(1, ornament(line(melA, 0, 85))),
+      ...on(2, line(kotoB, 32, 88)),
+      ...on(1, ornament(line(fluteB, 48, 86))),
+      ...on(4, taiko),
+      ...on(4, seq("A2:1/2 A2:1/2", 62, 85)),
       ...on(
-        4,
-        pattern(prog, "0_:1 r:1 0_:1/2 0_:1/2 r:1", { oct: 3, vel: 90 })
+        3,
+        [0, 32, 64].flatMap((t) => seq("C5:4", t, 70))
       ),
-      ...on(9, drums(24, { loBlock: "....x.......x.x." })),
     ],
   };
 }
@@ -607,11 +647,11 @@ function synthSpace() {
     bpm: 118,
     bars: 36,
     channels: {
-      0: { p: 89, v: 80, rev: 85, cho: 60 }, // pad ấm
+      0: { p: 89, v: 62, rev: 85, cho: 60 }, // pad ấm
       1: { p: 38, v: 105, rev: 10 }, // synth bass
       2: { p: 81, v: 88, pan: 66, rev: 60, cho: 50 }, // lead răng cưa
-      3: { p: 80, v: 70, pan: 44, rev: 50 }, // arp vuông
-      4: { p: 94, v: 75, rev: 90 }, // pad halo
+      3: { p: 81, bank: 1, v: 58, pan: 44, rev: 50 }, // arp răng cưa
+      4: { p: 94, v: 56, rev: 90 }, // pad halo
       9: { p: 24, v: 95, rev: 25 }, // trống điện tử
     },
     events: [
@@ -780,7 +820,7 @@ function jpopFast() {
     channels: {
       0: { p: 0, v: 100, pan: 56, rev: 45, human: 4 }, // piano
       1: { p: 33, v: 100, rev: 15 }, // bass ngón
-      2: { p: 80, v: 86, pan: 70, rev: 45, cho: 50 }, // lead (thay giọng hát)
+      2: { p: 40, v: 96, pan: 70, rev: 55, gate: 0.95 }, // violin (thay giọng hát)
       4: { p: 48, v: 72, rev: 70 }, // dàn dây nhanh
       5: { p: 9, v: 78, pan: 84, rev: 60 }, // glockenspiel lấp lánh
       9: { p: 16, v: 95, rev: 20 }, // trống Power
@@ -945,7 +985,7 @@ function jpopBallad() {
       2: { p: 40, v: 100, pan: 74, rev: 80, gate: 0.98 }, // violin
       3: { p: 42, v: 90, pan: 46, rev: 75, gate: 0.98 }, // cello
       4: { p: 49, v: 70, rev: 90 }, // dây chậm
-      5: { p: 52, v: 70, rev: 95 }, // hợp xướng
+      5: { p: 52, v: 55, rev: 95 }, // hợp xướng
       6: { p: 33, v: 88, rev: 25 }, // bass
       9: { p: 0, v: 80, rev: 35, human: 6 },
     },
@@ -976,6 +1016,286 @@ function jpopBallad() {
   };
 }
 
+// ---------- vpopEdm: V-pop EDM (hook đàn tranh, sáo trúc, đàn bầu; drop synth), ngũ cung La, 128 bpm, 40 ô nhịp
+// (intro 8, build 8, drop 8, break 8, drop 8) ----------
+function vpopEdm() {
+  const P = ["Am", "F", "C", "G"];
+  const two = [...P, ...P];
+  const hook = [
+    "A5:1/2 C6:1/2 A5:1/4 G5:1/4 E5:1/2 G5:1/2 A5:1/2 r:1/2 E5:1/2",
+    "C6:1/2 A5:1/2 G5:1/2 A5:1/2 C6:1 D6:1",
+    "E6:1/2 D6:1/2 C6:1/2 A5:1/2 G5:1 E5:1",
+    "D5:1/2 E5:1/2 G5:1 r:1/2 A5:1/2 G5:1",
+    "A5:1/2 C6:1/2 A5:1/4 G5:1/4 E5:1/2 G5:1/2 A5:1/2 r:1/2 E5:1/2",
+    "C6:1/2 A5:1/2 G5:1/2 A5:1/2 C6:1 D6:1",
+    "E6:1/2 D6:1/2 C6:1/2 D6:1/2 E6:1 G6:1",
+    "D6:2 r:2",
+  ];
+  const sao = [
+    "E5:2 D5:1 C5:1",
+    "A4:2 C5:2",
+    "G4:1 A4:1 C5:1 D5:1",
+    "D5:4",
+    "E5:1 G5:1 A5:2",
+    "G5:1 E5:1 D5:1 C5:1",
+    "D5:1 E5:1 G5:1 E5:1",
+    "D5:4",
+  ];
+  const at = { build: 32, drop: 64, brk: 96, drop2: 128 };
+  const drop = (t) => [
+    ...on(2, line(hook, t, 100)),
+    ...on(
+      0,
+      line(hook, t, 60).map((e) => ({ ...e, note: e.note - 12 }))
+    ),
+    ...on(4, pattern(two, "r:1/4 0+1+2+3:3/4", { oct: 4, at: t, vel: 80 })),
+    ...on(1, pattern(two, "r:1/2 0:1/2", { oct: 2, at: t, vel: 100 })),
+    ...on(
+      9,
+      drums(
+        8,
+        {
+          kick: "x...x...x...x...",
+          clap: "....x.......x...",
+          open: "..x...x...x...x.",
+          hat: "oooooooooooooooo",
+        },
+        { at: t }
+      )
+    ),
+    ...on(9, drums(1, { crash: "X..............." }, { at: t })),
+  ];
+  return {
+    name: "vpopEdm",
+    bpm: 128,
+    bars: 40,
+    channels: {
+      0: { p: 107, v: 92, pan: 44, rev: 60, human: 4 }, // đàn tranh
+      1: { p: 38, bank: 1, v: 105, rev: 10 }, // synth bass
+      2: { p: 81, bank: 12, v: 84, pan: 66, rev: 45, cho: 40 }, // lead synth răng cưa
+      3: { p: 75, bank: 24, v: 98, pan: 70, rev: 70, lateVib: 40 }, // sáo trúc (Tin Whistle)
+      4: { p: 100, bank: 11, v: 82, rev: 50 }, // supersaw
+      5: { p: 89, v: 54, rev: 85 }, // pad
+      6: {
+        p: 26,
+        bank: 8,
+        v: 95,
+        pan: 58,
+        rev: 75,
+        slide: 2,
+        vib: 70,
+        gate: 0.98,
+      }, // đàn bầu
+      9: { p: 26, v: 100, rev: 20 }, // trống Dance
+    },
+    events: [
+      ...on(0, pattern(two, "0:1/2 2 3 4 3 2 1 2", { oct: 4, vel: 72 })),
+      ...on(5, pattern(two, "0+1+2:4", { oct: 4, vel: 50 })),
+      ...on(3, ornament(line(sao, at.build, 95))),
+      ...on(0, pattern(two, "0:1/4 1 2 3", { oct: 4, at: at.build, vel: 62 })),
+      ...on(5, pattern(two, "0+1+2:4", { oct: 4, at: at.build, vel: 58 })),
+      ...on(1, pattern(two, "0:1", { oct: 2, at: at.build, vel: 90 })),
+      ...on(9, drums(4, { kick: "x...x...x...x..." }, { at: at.build })),
+      ...on(
+        9,
+        drums(
+          2,
+          { kick: "x...x...x...x...", snare: "x.x.x.x.x.x.x.x." },
+          { at: at.build + 16 }
+        )
+      ),
+      ...on(
+        9,
+        drums(
+          2,
+          { kick: "x...x...x...x...", snare: "xxxxxxxxxxxxXXXX" },
+          { at: at.build + 24 }
+        )
+      ),
+      ...drop(at.drop),
+      ...on(6, line(sao, at.brk, 95)),
+      ...on(
+        0,
+        pattern(two, "0:1/2 2 3 4 3 2 1 2", { oct: 4, at: at.brk, vel: 70 })
+      ),
+      ...on(5, pattern(two, "0+1+2:4", { oct: 4, at: at.brk, vel: 55 })),
+      ...on(9, drums(6, { hat: "..x...x...x...x." }, { at: at.brk })),
+      ...on(9, drums(2, { snare: "x.x.x.x.xxxxXXXX" }, { at: at.brk + 24 })),
+      ...drop(at.drop2),
+    ],
+  };
+}
+
+// ---------- vpopBolero: bolero / nhạc vàng (guitar phím lõm luyến láy, guitar đệm bolero, trống Latin conga-bongo), La thứ,
+// 72 bpm, 20 ô nhịp (dạo 4, A 8, B 8) ----------
+function vpopBolero() {
+  const intro = ["Dm", "Am", "E7", "Am"];
+  const A = ["Am", "Dm", "G", "C", "F", "Dm", "E7", "Am"];
+  const B = ["Dm", "G", "C", "Am", "Dm", "Am", "E7", "Am"];
+  const melIntro = [
+    "D5:1/2 E5:1/2 F5:1 E5:1 D5:1",
+    "C5:1 B4:1/2 A4:1/2 C5:2",
+    "B4:1 G#4:1 B4:1 D5:1",
+    "A4:4",
+  ];
+  const melA = [
+    "E5:3/2 D5:1/2 C5:1 B4:1",
+    "A4:2 D5:1 F5:1",
+    "G5:3/2 F5:1/2 D5:1 B4:1",
+    "C5:3 E5:1",
+    "F5:3/2 E5:1/2 C5:1 A4:1",
+    "D5:1 F5:1 A5:1 G5:1",
+    "G#5:3/2 F5:1/2 E5:1 D5:1",
+    "C5:1/2 B4:1/2 A4:3",
+  ];
+  const melB = [
+    "F5:1 A5:1 D6:2",
+    "D6:3/2 C6:1/2 B5:1 G5:1",
+    "E5:1 G5:1 C6:2",
+    "C6:3/2 B5:1/2 A5:2",
+    "A5:1 F5:1 D5:1 F5:1",
+    "E5:2 C5:1 A4:1",
+    "B4:1 D5:1 G#5:1 B5:1",
+    "A5:4",
+  ];
+  const prog = [...intro, ...A, ...B];
+  return {
+    name: "vpopBolero",
+    bpm: 72,
+    bars: 20,
+    channels: {
+      0: {
+        p: 26,
+        bank: 8,
+        v: 100,
+        pan: 64,
+        rev: 70,
+        slide: 1,
+        vib: 60,
+        gate: 0.97,
+      }, // guitar phím lõm
+      1: { p: 24, v: 90, pan: 46, rev: 50, human: 6 }, // guitar đệm
+      2: { p: 32, v: 95, rev: 30 }, // bass
+      3: { p: 49, v: 62, rev: 85 }, // dây chậm
+      9: { p: 0, v: 85, rev: 35, human: 6 },
+    },
+    events: [
+      ...on(0, line(melIntro, 0, 92)),
+      ...on(0, line(melA, 16, 95)),
+      ...on(0, line(melB, 48, 98)),
+      ...on(
+        1,
+        pattern(prog, "0_:1 0+1+2:1/2 0+1+2:1/2 2_:1 0+1+2:1/2 0+1+2:1/2", {
+          oct: 4,
+          vel: 70,
+        })
+      ),
+      ...on(2, pattern(prog, "0:3/2 0:1/2 2_:2", { oct: 2, vel: 88 })),
+      ...on(3, pattern(B, "0+1+2:4", { oct: 4, at: 48, vel: 48 })),
+      ...on(
+        9,
+        drums(20, {
+          kick: "x.......x.......",
+          loConga: "x.......x.x.....",
+          muteConga: "....x.......x...",
+          hiBongo: "..x...x...x...x.",
+          shaker: "xoxoxoxoxoxoxoxo",
+        })
+      ),
+    ],
+  };
+}
+
+// ---------- vpopChill: V-pop chill pha bossa nova Brazil (guitar nylon, Rhodes) với đàn bầu, đàn tranh,
+// ngũ cung Rê, 92 bpm, 28 ô nhịp (dạo 4, A guitar, B đàn bầu, A' đàn tranh) ----------
+function vpopChill() {
+  const intro = ["Dmaj7", "Bm7", "Em7", "A7"];
+  const A = ["Dmaj7", "Bm7", "Em7", "A7", "Gmaj7", "F#m7", "Em7", "A7"];
+  const B = ["Gmaj7", "A7", "F#m7", "Bm7", "Em7", "A7", "Dmaj7", "Dmaj7"];
+  const melA = [
+    "F#5:3/2 E5:1/2 D5:1 A4:1",
+    "B4:2 D5:1 E5:1",
+    "E5:3/2 F#5:1/2 E5:1 B4:1",
+    "A4:3 r:1",
+    "B4:1/2 D5:1/2 E5:1 F#5:1 A5:1",
+    "A5:3/2 F#5:1/2 E5:2",
+    "D5:1 E5:1 F#5:1/2 E5:1/2 D5:1",
+    "E5:4",
+  ];
+  const melB = [
+    "D5:1 B4:1 D5:1 E5:1",
+    "E5:3/2 F#5:1/2 A5:2",
+    "A5:1 F#5:1 E5:1 F#5:1",
+    "D5:3 r:1",
+    "B4:1/2 D5:1/2 E5:1 G5:2",
+    "F#5:1 E5:1 C#5:1 A4:1",
+    "D5:2 F#5:1 A5:1",
+    "F#5:4",
+  ];
+  const prog = [...intro, ...A, ...B, ...A];
+  return {
+    name: "vpopChill",
+    bpm: 92,
+    bars: 28,
+    channels: {
+      0: { p: 24, v: 92, pan: 44, rev: 50, human: 6 }, // guitar nylon bossa
+      1: { p: 4, v: 78, pan: 60, rev: 60 }, // Rhodes
+      6: { p: 24, v: 100, pan: 68, rev: 55, human: 4 }, // guitar nylon dẫn
+      3: {
+        p: 26,
+        bank: 8,
+        v: 92,
+        pan: 66,
+        rev: 75,
+        slide: 2,
+        vib: 70,
+        gate: 0.98,
+      }, // đàn bầu
+      4: { p: 107, v: 82, pan: 34, rev: 65 }, // đàn tranh
+      5: { p: 32, v: 92, rev: 25 }, // bass
+      9: { p: 40, v: 80, rev: 30, human: 8 }, // trống brush
+    },
+    events: [
+      ...on(
+        0,
+        pattern(
+          prog,
+          "0+1+2+3:1/2 r:1/4 0+1+2+3:1/4 r:1/2 0+1+2+3:1/2 r:1/4 0+1+2+3:1/4 r:1/2 0+1+2+3:1/2 r:1/2",
+          { oct: 4, vel: 64 }
+        )
+      ),
+      ...on(0, pattern(prog, "0_:1 r:1 2_:1 r:1", { oct: 3, vel: 70 })),
+      ...on(
+        1,
+        pattern(prog.slice(4), "0+1+2+3:4", { oct: 3, at: 16, vel: 48 })
+      ),
+      ...on(
+        5,
+        pattern(prog.slice(4), "0:3/2 2_:1/2 0:3/2 2_:1/2", {
+          oct: 2,
+          at: 16,
+          vel: 85,
+        })
+      ),
+      ...on(6, line(melA, 16, 98)),
+      ...on(3, line(melB, 48, 95)),
+      ...on(4, line(melA, 80, 100)),
+      ...on(
+        9,
+        drums(
+          24,
+          {
+            kick: "x.....x.x.....x.",
+            rim: "x..x..x...x.x...",
+            shaker: "xoxoxoxoxoxoxoxo",
+          },
+          { at: 16 }
+        )
+      ),
+    ],
+  };
+}
+
 export const SONGS = [
   splash(),
   lofi(),
@@ -988,4 +1308,7 @@ export const SONGS = [
   jpopFast(),
   jpopGroove(),
   jpopBallad(),
+  vpopEdm(),
+  vpopBolero(),
+  vpopChill(),
 ];

@@ -25,6 +25,9 @@ const TRACKS: Record<MusicTrack, string> = {
   jpopFast: "J-pop nhanh",
   jpopGroove: "J-pop groove",
   jpopBallad: "J-pop ballad",
+  vpopEdm: "V-pop EDM",
+  vpopBolero: "Bolero",
+  vpopChill: "V-pop chill",
   result: "Kết ca",
 };
 
