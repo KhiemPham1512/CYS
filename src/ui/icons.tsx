@@ -106,6 +106,15 @@ const BLUE: Record<IconKey, Node[]> = {
     ["circle", { cx: 9, cy: 9, r: 2 }],
     p("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"),
   ],
+  // Công thức: bình lắc pha chế (sổ/sách đã là icon Danh mục).
+  recipes: [
+    p("M10 2.5h4"),
+    p("M12 2.5V4"),
+    p("M8.5 7.5a3.5 3.5 0 0 1 7 0"),
+    p("M7 7.5h10"),
+    p("M8 7.5l1.2 12.3a2 2 0 0 0 2 1.7h1.6a2 2 0 0 0 2-1.7L16 7.5"),
+    p("M8.6 12h6.8"),
+  ],
   game: [
     p("M6 11h4"),
     p("M8 9v4"),
@@ -239,6 +248,15 @@ const PINK: Record<IconKey, Node[]> = {
     dot(8, 13),
     dot(16, 13),
     p("M10 16s.8 1 2 1c1.3 0 2-1 2-1"),
+  ],
+  // Công thức: bình lắc pha chế có trái tim (sổ/sách đã là icon Danh mục).
+  recipes: [
+    p("M10 2.5h4"),
+    p("M12 2.5V4"),
+    p("M8.5 7.5a3.5 3.5 0 0 1 7 0"),
+    p("M7 7.5h10"),
+    p("M8 7.5l1.2 12.3a2 2 0 0 0 2 1.7h1.6a2 2 0 0 0 2-1.7L16 7.5"),
+    p("M12 17.6 10.2 15.8a1.25 1.25 0 0 1 1.8-1.8 1.25 1.25 0 0 1 1.8 1.8z"),
   ],
   game: [
     ["rect", { x: 2, y: 6, width: 20, height: 12, rx: 6 }],

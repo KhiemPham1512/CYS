@@ -84,8 +84,9 @@ import { OwedScreen } from "./src/orders/OwedScreen";
 import { ReceiveScreen } from "./src/orders/ReceiveScreen";
 import { UseScreen } from "./src/stock/UseScreen";
 import { ReadOrderScreen } from "./src/supplier/ReadOrderScreen";
-import { BossGame } from "./src/game/BossGame";
 import { QuizPopup } from "./src/game/QuizPopup";
+import { BrewScreen } from "./src/brew/BrewScreen";
+import { RecipeBookScreen } from "./src/recipes/RecipeBookScreen";
 import { BrewDevPreview } from "./src/brew/dev/BrewDevPreview";
 
 const LOCKED_MESSAGE = "Người dùng này đã bị khóa. Liên hệ Quản trị.";
@@ -433,6 +434,7 @@ const TITLES: Record<HomeView, string> = {
   count: "Kiểm kho",
   expiry: "Hạn dùng",
   export: "Xuất ảnh",
+  recipes: "Công thức",
   game: "Mini game",
   dev: "Chế độ phát triển",
 };
@@ -625,8 +627,16 @@ function HomeScreen({
       case "catalog":
         // App tồn kho chỉ xem Danh mục; sửa món ở Trang Quản trị (AdminConsole).
         return <CatalogScreen branchId={id} isAdmin={false} />;
+      case "recipes":
+        return <RecipeBookScreen />;
       case "game":
-        return <BossGame branchId={id} />;
+        return (
+          <BrewScreen
+            branchId={id}
+            isAdmin={isAdmin}
+            onOpenRecipes={() => go("recipes")}
+          />
+        );
       case "dev":
         return (
           <DevScreen

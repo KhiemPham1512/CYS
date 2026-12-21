@@ -18,7 +18,7 @@ describe("thanh tab dưới", () => {
 });
 
 describe("Hub", () => {
-  it("ba nhóm: Đơn hàng, Kho và Học, đủ 8 chức năng", () => {
+  it("ba nhóm: Đơn hàng, Kho và Học, đủ 9 chức năng", () => {
     expect(HUB_SECTIONS.map((s) => s.title)).toEqual([
       "Đơn hàng",
       "Kho",
@@ -35,7 +35,15 @@ describe("Hub", () => {
       "expiry",
       "export",
     ]);
-    expect(HUB_SECTIONS[2].items.map((i) => i.key)).toEqual(["game"]);
+    expect(HUB_SECTIONS[2].items.map((i) => i.key)).toEqual([
+      "recipes",
+      "game",
+    ]);
+  });
+
+  it("Công thức (Sổ công thức) dùng được ngay, nằm cạnh Mini game", () => {
+    const recipes = HUB_SECTIONS[2].items.find((i) => i.key === "recipes");
+    expect(recipes).toEqual({ key: "recipes", label: "Công thức" });
   });
 
   it("chỉ Mini game là 'sắp phát hành' (chưa mở được), mục khác đều dùng được", () => {
