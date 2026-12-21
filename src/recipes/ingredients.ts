@@ -147,6 +147,16 @@ export const INGREDIENTS = {
     kind: "topping",
     station: "ban_tran_chau",
   },
+  tc_cu_nang: {
+    name: "Trân châu củ năng",
+    kind: "topping",
+    station: "ban_tran_chau",
+  },
+  tc_khoai_mon: {
+    name: "Trân châu khoai môn",
+    kind: "topping",
+    station: "ban_tran_chau",
+  },
   banh_vuong: {
     name: "Bánh vuông mini đường đen",
     kind: "topping",

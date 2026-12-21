@@ -19,7 +19,8 @@ export type Unit =
   | "mieng"
   | "lat"
   | "vien"
-  | "tam";
+  | "tam"
+  | "cai"; // nguyên một cái (vd. pudding đóng hộp)
 
 export type Amount =
   | { n: number; unit: Unit }
