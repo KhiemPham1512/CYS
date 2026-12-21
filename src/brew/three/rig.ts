@@ -40,6 +40,14 @@ export function isSwipe(dx: number, dy: number): boolean {
   return absX >= SWIPE_MIN_DX && absX >= SWIPE_MIN_RATIO * absY;
 }
 
+/** Kéo lên rõ rệt: ở Bàn đá thì quay lưng sang bàn trân châu. */
+export function isSwipeUp(dx: number, dy: number): boolean {
+  return -dy >= SWIPE_MIN_DX && -dy >= SWIPE_MIN_RATIO * Math.abs(dx);
+}
+
+/** Kéo xuống rõ rệt: ở bàn trân châu thì quay lại quầy. */
+export const isSwipeDown = (dx: number, dy: number) => isSwipeUp(dx, -dy);
+
 export function nextZone(i: number, dx: number): number {
   const step = dx < 0 ? 1 : dx > 0 ? -1 : 0;
   return clamp(i + step, 0, ZONES.length - 1);

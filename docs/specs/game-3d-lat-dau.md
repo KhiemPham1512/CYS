@@ -5,7 +5,7 @@ Lát đầu: **Bàn đá vẽ 3D** + dải khách ghim trên + dải dưới 2D 
 ## Tọa độ cảnh (đơn vị ~mét, trục y lên, camera nhìn về -z)
 
 - Mặt quầy `y = 0.9`. Tâm khu theo x: `ZONE_X = [-3.6, 0, 3.6]` cho `ZONES = ["lanh", "da", "tra"]`, chỉ số mặc định `1` (Bàn đá, mở ca ở đây).
-- Camera đứng `(x, 2.2, 1.5)`, nhìn `(x, 0.95, 0)` (nhìn chếch xuống để Bàn đá chiếm nhiều chiều cao màn dọc). `back = true` (nút ↻): quay 180°, nhìn `(x, 0.85, 3.2)` nơi đặt bàn trân châu giữ chỗ.
+- Camera đứng `(x, 2.2, 1.5)`, nhìn `(x, 0.95, 0)` (nhìn chếch xuống để Bàn đá chiếm nhiều chiều cao màn dọc). `back = true` (vuốt lên ở Bàn đá, vuốt xuống để về; nút ↻ đã bỏ 22/12/2026): quay 180°, nhìn `(x, 0.85, 3.2)` nơi đặt bàn trân châu giữ chỗ.
 - Khu Tủ lạnh và Tủ trà trong lát này chỉ là khối giữ chỗ đơn giản (tủ đứng, tủ trà), vì giao diện 2D cũ phủ lên.
 
 ## Bàn đá 3D (x = 0, `benchLayout()` trả vị trí, thuần TS để test)
@@ -18,7 +18,7 @@ Lát đầu: **Bàn đá vẽ 3D** + dải khách ghim trên + dải dưới 2D 
 
 ## Chạm và vuốt (không dùng sự kiện của r3f)
 
-- `Canvas` không nhận chạm. Phía trên nó là một `View` trong suốt phủ kín (**CaptureView**), phía trên nữa là các lớp 2D (bảng chọn, thẻ công thức, nút ↻, khu 2D cũ).
+- `Canvas` không nhận chạm. Phía trên nó là một `View` trong suốt phủ kín (**CaptureView**), phía trên nữa là các lớp 2D (bảng chọn, thẻ công thức, khu 2D cũ).
 - Vuốt: `View` ngoài cùng dùng `PanResponder` với `onMoveShouldSetPanResponderCapture` = `isSwipe(dx, dy)` và không có bảng chọn đang mở; `onPanResponderTerminationRequest` trả `false`; thả tay → `onZone(nextZone(zone, dx))`. Vì bắt ở pha capture nên vuốt được cả trên khu 2D cũ.
 - Chạm chọn vật: CaptureView `onStartShouldSetResponder` = đang ở Bàn đá, không quay lưng, không có bảng mở; `onResponderGrant` ghi `pageX/pageY`; `onResponderRelease` nếu `isTap(dx, dy)` → raycast tại `locationX/locationY`. Bị cướp quyền (vuốt) thì không chạm.
 - Raycast: một component trong `Canvas` dùng `useThree` đưa ra hàm `pickAt(x, y)`: đổi sang NDC theo `size`, `raycaster.setFromCamera`, `intersectObjects(scene.children, true)`, đi ngược `parent` tới object có `userData.pick` (một `PickTarget`).
@@ -59,10 +59,10 @@ isTargetOpen(t, state, panelKey?): boolean  // vẽ nắp/cửa mở
 ## Lớp 2D
 
 - `RoundButton`: tròn đường kính 56 (vùng chạm ≥ 48), biểu tượng SVG ở giữa, chữ 1–2 từ dưới nút (`GAME.ink`, cỡ 13, Baloo semi); `kind` quyết màu; `disabled` → mờ 0.4 + `accessibilityState.disabled`, không gọi hàm; `hold` → giữ `HOLD_MS` mới gọi (lấy cách làm của `zones/HoldButton.tsx`, có vòng tiến độ); luôn có `accessibilityLabel`.
-- Biểu tượng SVG đơn giản (`react-native-svg`): khuấy, lắc, dầm, nắp bằng, nắp vòm, tấm lót, hộp, thùng rác, thẻ, tạm dừng, quay ↻, dụng cụ.
+- Biểu tượng SVG đơn giản (`react-native-svg`): khuấy, lắc, dầm, nắp bằng, nắp vòm, tấm lót, hộp, thùng rác, thẻ, tạm dừng, dụng cụ.
 - `ToolsRing`: nút Dụng cụ (vàng) cố định góc dưới phải; chạm → bung 7 `RoundButton` thành vòng cung phía trên-trái nút, chạm ngoài hoặc chạm lại nút → thu; nút không làm được thì mờ.
 - Dải dưới (sửa `CupTray` + `Hud`): hàng 1 tem chờ + máy in tem (giữ `LabelPrinterArt`); hàng 2 các ly đang làm (chạm chọn) + Đổ bỏ (đỏ); hàng 3 giờ + điểm (Baloo, điểm +/- như cũ), Thẻ (xám, Vừa/Khó trừ điểm như cũ), Tạm dừng (xám), Dụng cụ (vàng, góc phải). **Bỏ chồng ly khỏi dải dưới** (đã lên kệ 3D). Tem đang chọn nâng lên `PlayScreen` (`temOrderId` + `onPickTem`); một tem thì tự chọn như cũ. Chạm tem khi camera không ở Bàn đá → về Bàn đá.
-- Dải khách (`CustomerRow`): thêm chấm "!" ~24dp nhấp nháy trên đầu khách trong `orderAlerts`, khách nhún nhẹ; giảm chuyển động thì đứng yên. Không thêm chữ.
+- Dải khách (`CustomerRow`): thêm chấm "!" ~24dp nhấp nháy trên đầu khách trong `orderAlerts`, khách nhún nhẹ; giảm chuyển động thì đứng yên. Không thêm chữ. Sau lát đầu (22/12/2026): khách vẽ 3D trong dải (`three/customer/CustomerBand3D`, camera trực giao, 1 ô = bề rộng ô), bỏ bong bóng "Chạm để nhận đơn" trên mặt khách (đã có "!" và dòng nhắc dưới cảnh), Dễ có một làn bong bóng phía trên.
 - `PlayScreen`: bỏ thanh tab + `ScrollView` phân trang; vùng giữa là `Counter3D`. Thẻ công thức Dễ có **dải riêng cố định** phía trên cảnh (nổi thì che kệ ly; đổi cao thì cảnh giật khung); thẻ xem Vừa/Khó nổi trên cảnh như cũ. Nền màn chơi màu `GAME.bg`.
 - Bản xem thử `?brewdev=play` (`PlayPreview`) truyền `showFps` để hiện số khung/giây góc trên trái cảnh.
 

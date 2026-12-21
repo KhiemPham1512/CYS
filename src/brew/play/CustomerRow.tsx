@@ -1,26 +1,28 @@
-// Hàng khách trên cùng màn chơi: mỗi khách một ô gọi món (OrderWindowArt) + hình khách + bong bóng thoại
-// + thanh kiên nhẫn. Khách chờ nhận đơn chưa in tem có chấm "!" nhấp nháy và nhún nhẹ (tắt khi giảm chuyển động).
+// Hàng khách trên cùng màn chơi: khách 3D đứng sau quầy gọi món (CustomerBand3D) + nút chạm từng khách,
+// bong bóng thoại, thanh kiên nhẫn. Khách chờ nhận đơn chưa in tem có chấm "!" nhấp nháy và nhún nhẹ (tắt khi giảm chuyển động).
 import { memo, useEffect, useRef } from "react";
 import { Animated, StyleSheet, View, type ViewStyle } from "react-native";
 import { loopNativeDriver, useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
-import { CustomerSprite } from "../characters/CustomerSprite";
-import { OrderWindowArt, windowInner } from "../characters/OrderWindowArt";
+import { useTheme } from "../../theme/ThemeContext";
 import { ROSTER } from "../characters/roster";
 import type { Customer, GameAction, GameState } from "../engine/types";
+import { CustomerBand3D } from "../three/customer/CustomerBand3D";
 import { placeBubbles, type Bubbles } from "./feed";
 import { ACTION, GAME, GAME_FONT } from "./gameTheme";
 import { orderAlerts } from "./tools";
 
 const BAR_H = 6;
-const LANE_H = 56; // nhiều ô: 2 làn bong bóng phía trên (khách ô chẵn/lẻ) để không che mặt khách, không mất câu
+const LANE_H = 56; // làn bong bóng phía trên (nhiều ô: 2 làn theo ô chẵn/lẻ) để không che mặt khách, không mất câu
+
+const sceneH = (w: number) => Math.round(w * 0.9); // cao dải khách 3D
 
 /** Kích thước một ô theo bề ngang hàng và số khách tối đa của độ khó; h gồm cả dải bong bóng. */
 export function customerSlot(width: number, slots: number) {
   const w = Math.floor(Math.min(130, (width - 8) / Math.max(1, slots)));
-  const band = slots > 1 ? LANE_H * 2 : 0;
-  return { w, band, h: band + Math.round(w * 0.9) + BAR_H + 6 };
+  const band = LANE_H * (slots > 1 ? 2 : 1);
+  return { w, band, h: band + sceneH(w) + BAR_H + 6 };
 }
 
 export const CustomerRow = memo(function CustomerRow({
@@ -35,6 +37,7 @@ export const CustomerRow = memo(function CustomerRow({
   width: number;
 }) {
   const reduceMotion = useReduceMotion();
+  const { palette } = useTheme();
   const alerts = orderAlerts(state);
   const slots = state.config.maxCustomers;
   const { w, band, h } = customerSlot(width, slots);
@@ -62,6 +65,21 @@ export const CustomerRow = memo(function CustomerRow({
       }}
     >
       <View
+        pointerEvents="none"
+        style={{ position: "absolute", left: 0, top: band }}
+      >
+        <CustomerBand3D
+          customers={shown}
+          slots={slots}
+          slotW={w}
+          width={width}
+          height={sceneH(w)}
+          alerts={alerts}
+          capColor={palette.accentDeep}
+          reduceMotion={reduceMotion}
+        />
+      </View>
+      <View
         style={{
           width: rowW,
           height: h,
@@ -83,26 +101,7 @@ export const CustomerRow = memo(function CustomerRow({
               dispatch={dispatch}
             />
           ) : (
-            <OrderWindowArt key={`empty${i}`} width={w} />
-          );
-        })}
-        {shown.map((x, i) => {
-          // Khách chưa gọi món mà không nói gì: nhắc chạm vào khách để nhận đơn (khách không tự gọi).
-          if (x.state !== "ordering" || placed.some((b) => b.id === x.id))
-            return null;
-          const askW = Math.max(w - 6, 64);
-          return (
-            <SpeechBubble
-              key={`b${x.id}`}
-              text="Chạm để nhận đơn"
-              style={{
-                position: "absolute",
-                left: i * w + (w - askW) / 2,
-                top: band + 4,
-              }}
-              width={askW}
-              tail={askW / 2}
-            />
+            <View key={`empty${i}`} style={{ width: w }} />
           );
         })}
         {/* Làn bong bóng xếp dòng chảy: câu dài ở làn trên đẩy làn dưới xuống, không đè chữ nhau. */}
@@ -213,36 +212,13 @@ function Slot({
       accessibilityLabel={label}
       style={{ width: w, opacity: done ? 0.55 : 1 }}
     >
-      <OrderWindowArt width={w}>
-        <Animated.View
-          style={
-            alert && !reduceMotion
-              ? {
-                  transform: [
-                    {
-                      translateY: pulse.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, -4],
-                      }),
-                    },
-                  ],
-                }
-              : undefined
-          }
-        >
-          <CustomerSprite
-            characterId={x.characterId}
-            mood={x.mood}
-            size={windowInner(w).width}
-          />
-        </Animated.View>
-      </OrderWindowArt>
+      <View style={{ height: sceneH(w) }} />
       {alert ? (
         <Animated.View
           pointerEvents="none"
           style={[
             s.alertBadge,
-            { top: Math.round(w * 0.16), right: 6 },
+            { top: 2, right: 2 },
             !reduceMotion && {
               opacity: pulse.interpolate({
                 inputRange: [0, 1],
