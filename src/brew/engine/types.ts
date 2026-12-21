@@ -58,6 +58,7 @@ export type Customer = {
   arrivedAt: number;
   patienceMs: number;
   orderId: string;
+  doneAt?: number; // lúc nhận ly/bỏ đi (để biến mất sau một lúc)
 };
 
 export type Order = {
@@ -87,6 +88,8 @@ export type Cup = {
   done: PerformedStep[];
   pitcher: PerformedStep[]; // những gì đang trong ca trà gắn với ly này
   sealed: boolean;
+  matched?: number[]; // chỉ số các bước của đơn đã làm (lõi chấm theo đây)
+  quality?: number; // điểm bước tích lũy, cộng khi giao đúng
 };
 
 export type GameEvent =
@@ -145,6 +148,9 @@ export type MusicTrack =
   | "fantasyEast"
   | "fantasyJapan"
   | "synthSpace"
+  | "jpopFast"
+  | "jpopGroove"
+  | "jpopBallad"
   | "result";
 
 export type GameState = {
@@ -163,6 +169,13 @@ export type GameState = {
   openDoors: Partial<Record<DoorId, number>>; // cửa đang mở → mở từ lúc nào
   deck: string[]; // recipeId còn lại trong lượt xáo (hết thì xáo lại)
   events: GameEvent[]; // sự kiện do action vừa rồi sinh ra (UI đọc rồi bỏ)
+  // Dữ liệu ca chép từ GameSetup (createGame luôn đặt) để reducer thuần:
+  recipes?: Recipe[];
+  toppingDoses?: ToppingDose[];
+  characterIds?: GameSetup["characterIds"];
+  toppingLayout?: IngredientId[];
+  nextId?: number;
+  nextArrivalAt?: number;
 };
 
 export type GameAction =
@@ -199,6 +212,7 @@ export type GameSetup = {
   toppingDoses: ToppingDose[];
   characterIds: { regular: string[]; special: string[] };
   seed: number;
+  toppingLayout?: IngredientId[]; // 9 khay theo Chi nhánh; thiếu = DEFAULT_TOPPING_LAYOUT
 };
 
 /** Kết quả một ca (bảng kết quả + kỷ lục). */

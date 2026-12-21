@@ -51,3 +51,35 @@ export const DIFFICULTY: Record<Difficulty, DifficultyConfig> = {
     specials: true,
   },
 };
+
+/** Điểm cộng/trừ (spec §5.5). Điểm ly = SERVE + điểm từng bước + thưởng nhanh; khách đặc biệt x2. */
+export const POINTS = {
+  serve: 30,
+  stepOk: 10, // bước đúng, lượng trong sai số (hoặc bước không có lượng)
+  stepOff: 5, // lượng lệch vừa (≤ 2× sai số)
+  speedMax: 30, // giao ngay lúc khách tới; về 0 khi hết kiên nhẫn
+  specialTip: 2,
+  penalty: {
+    wrong_order: 10,
+    wrong_item: 10,
+    amount_off: 10,
+    wrong_size: 15,
+    missing_step: 20,
+    wrong_customer: 20,
+    customer_left: 25,
+    door_open: 5,
+    discard: 5,
+  },
+} as const;
+
+/** Điểm tối thiểu cho 1, 2, 3 sao. */
+export const STARS: Record<Difficulty, [number, number, number]> = {
+  de: [100, 300, 500],
+  vua: [150, 450, 800],
+  kho: [200, 600, 1100],
+};
+
+export const FIRST_ARRIVAL_MS = 500;
+export const ARRIVAL_GAP_MS: [number, number] = [3_000, 8_000];
+export const IMPATIENT_AT = 0.6; // phần kiên nhẫn đã dùng thì khách sốt ruột
+export const LEAVE_ANIM_MS = 1_500; // khách đã nhận/bỏ đi còn đứng bao lâu rồi biến mất
