@@ -14,4 +14,7 @@ export const MUSIC: Record<MusicTrack, number> = {
   jpopFast: require("./jpopFast.mp3"),
   jpopGroove: require("./jpopGroove.mp3"),
   jpopBallad: require("./jpopBallad.mp3"),
+  vpopEdm: require("./vpopEdm.mp3"),
+  vpopBolero: require("./vpopBolero.mp3"),
+  vpopChill: require("./vpopChill.mp3"),
 };

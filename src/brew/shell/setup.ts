@@ -45,6 +45,9 @@ export const PLAY_TRACKS: MusicTrack[] = [
   "jpopFast",
   "jpopGroove",
   "jpopBallad",
+  "vpopEdm",
+  "vpopBolero",
+  "vpopChill",
 ];
 export const pickTrack = (seed: number): MusicTrack =>
   PLAY_TRACKS[Math.abs(Math.trunc(seed)) % PLAY_TRACKS.length];

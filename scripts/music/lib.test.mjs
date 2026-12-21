@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { chord, drums, midi, pattern, seq, wrapTail } from "./lib.mjs";
+import {
+  chord,
+  drums,
+  glide,
+  lateVibrato,
+  midi,
+  ornament,
+  pattern,
+  seq,
+  wrapTail,
+} from "./lib.mjs";
 
 describe("midi", () => {
   it("đọc tên nốt, C4 = 60", () => {
@@ -76,5 +86,44 @@ describe("wrapTail", () => {
   it("cộng phần đuôi vào đầu để lặp liền mạch", () => {
     const out = wrapTail(new Float32Array([1, 2, 3, 4, 5, 6]), 4);
     expect(Array.from(out)).toEqual([6, 8, 3, 4]);
+  });
+});
+
+describe("glide", () => {
+  it("nốt ngắn về thẳng cao độ đúng", () => {
+    expect(glide(0.25, 2, 44100)).toEqual([{ offset: 0, value: 8192 }]);
+  });
+  it("nốt dài vuốt từ thấp lên, kết thúc đúng giữa sau ~0,12 s", () => {
+    const g = glide(1, 2, 44100);
+    expect(g[0]).toEqual({ offset: 0, value: 0 });
+    expect(g.at(-1)).toEqual({ offset: 5292, value: 8192 });
+    expect(g.every((x, i) => i === 0 || x.value > g[i - 1].value)).toBe(true);
+  });
+});
+
+describe("ornament", () => {
+  it("láy nốt kế trên (hoặc kế dưới nếu là nốt cao nhất) của chính câu, trước nốt dài thứ 1, 3, 5…", () => {
+    const ev = ornament(seq("A4:2 C5:2 E5:2 C5:1"));
+    expect(ev.map((e) => [e.beat, e.note, e.dur])).toEqual([
+      [0, 72, 1 / 8],
+      [1 / 8, 69, 2 - 1 / 8],
+      [2, 72, 2],
+      [4, 72, 1 / 8],
+      [4 + 1 / 8, 76, 2 - 1 / 8],
+      [6, 72, 1],
+    ]);
+  });
+});
+
+describe("lateVibrato", () => {
+  it("nốt ngắn không rung; nốt dài tắt rung lúc bật rồi tăng dần từ 0,45 s", () => {
+    expect(lateVibrato(0.5, 40, 22050, 44100)).toEqual([
+      { offset: 0, value: 0 },
+    ]);
+    const v = lateVibrato(2, 40, 22050, 44100);
+    expect(v[0]).toEqual({ offset: 0, value: 0 });
+    expect(v[1].offset).toBe(Math.round(0.45 * 44100));
+    expect(v.at(-1).value).toBe(40);
+    expect(v.every((x) => x.offset < 2 * 22050)).toBe(true);
   });
 });
