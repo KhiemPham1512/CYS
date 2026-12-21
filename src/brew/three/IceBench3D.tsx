@@ -413,22 +413,10 @@ export function IceBench3D({
   );
 }
 
-/** Khối giữ chỗ cho Tủ lạnh (x=-3.6), Tủ trà (x=3.6) và bàn trân châu (z=3.2). */
+/** Khối giữ chỗ cho Tủ trà (x=3.6) và bàn trân châu (z=3.2). */
 export function PlaceholderZones() {
   return (
     <group>
-      {/* Khu Tủ lạnh / tủ đông ở x = -3.6 */}
-      <group position={[-3.6, 0, 0]}>
-        <mesh position={[-0.35, 1.0, -0.3]}>
-          <boxGeometry args={[1.1, 2.0, 0.8]} />
-          <meshStandardMaterial color="#D6E6EE" roughness={0.5} />
-        </mesh>
-        <mesh position={[0.65, 0.45, 0]}>
-          <boxGeometry args={[0.9, 0.9, 1.1]} />
-          <meshStandardMaterial color="#CBE0EC" roughness={0.5} />
-        </mesh>
-      </group>
-
       {/* Khu Tủ trà ở x = 3.6 */}
       <group position={[3.6, 0, 0]}>
         <mesh position={[0, 0.45, 0]}>

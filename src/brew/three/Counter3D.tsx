@@ -1,4 +1,4 @@
-// Màn quầy 3D: Canvas phủ kín (không nhận chạm), CaptureView raycast khi ở Bàn đá,
+// Màn quầy 3D: Canvas phủ kín (không nhận chạm), CaptureView raycast ở Bàn đá và khu lạnh,
 // PanResponder capture vuốt ngang đổi khu, và phủ giao diện 2D tạm cho các khu chưa dựng 3D.
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import {
@@ -11,21 +11,30 @@ import {
 } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
 import * as THREE from "three";
-import type { IngredientId } from "../../recipes/ingredients";
+import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
 import { useReduceMotion } from "../../ui/motion";
 import { Text } from "../../ui/Text";
 import type { GameAction, GameState } from "../engine/types";
 import { idleHint } from "../play/feed";
 import { GAME, GAME_FONT } from "../play/gameTheme";
-import { ColdZone, PearlTable, TeaZone } from "../play/zones";
+import { PearlTable, TeaZone } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
+import { Cold3D } from "./Cold3D";
+import { COLD_CUP_OFFSET_X } from "./cold";
 import { Cup3D } from "./Cup3D";
 import { IceBench3D, PlaceholderZones } from "./IceBench3D";
-import { isTargetOpen, pickAction, type PickTarget } from "./pick";
+import {
+  type ColdStation,
+  isTargetOpen,
+  pickAction,
+  pickFromHits,
+  type PickTarget,
+} from "./pick";
 import {
   BENCH_ZONE,
   cameraFor,
+  COLD_ZONE,
   isSwipe,
   isSwipeDown,
   isSwipeUp,
@@ -55,9 +64,16 @@ export type Counter3DProps = {
 
 type PickFn = (x: number, y: number) => PickTarget | undefined;
 type OpenPanel = Panel & { key: string };
+type LiftedItem = { item: IngredientId; x: number; y: number };
 
 const CAM_LAMBDA = 6;
 const NEED_TEM_MS = 1_500;
+const LIFT_MS = 1_000;
+const LIFT_PILL_W = 168; // bề rộng ước chừng của tên dài nhất, để không tràn mép phải
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(Math.max(min, max), value));
+}
 
 function CameraRig({
   zone,
@@ -71,7 +87,6 @@ function CameraRig({
   const { camera, size } = useThree();
   const lookAtRef = useRef(new THREE.Vector3(0, 0.85, 0));
   const initialized = useRef(false);
-  const lastAspect = useRef(0);
 
   useFrame((_, dt) => {
     const aspect = size.width / Math.max(1, size.height);
@@ -83,10 +98,9 @@ function CameraRig({
       initialized.current = true;
       camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
       lookAtRef.current.set(pose.lookAt[0], pose.lookAt[1], pose.lookAt[2]);
-      if (persp && (lastAspect.current !== aspect || persp.fov !== pose.fov)) {
+      if (persp && persp.fov !== pose.fov) {
         persp.fov = pose.fov;
         persp.updateProjectionMatrix();
-        lastAspect.current = aspect;
       }
       camera.lookAt(lookAtRef.current);
       return;
@@ -129,25 +143,15 @@ function CameraRig({
       dt
     );
 
-    if (persp && lastAspect.current !== aspect) {
-      persp.fov = pose.fov;
+    // Khu lạnh dùng góc nhìn hẹp hơn: nội suy cả fov khi đổi khu.
+    if (persp && Math.abs(persp.fov - pose.fov) > 0.01) {
+      persp.fov = THREE.MathUtils.damp(persp.fov, pose.fov, CAM_LAMBDA, dt);
       persp.updateProjectionMatrix();
-      lastAspect.current = aspect;
     }
     camera.lookAt(lookAtRef.current);
   });
 
   return null;
-}
-
-function findPick(obj: THREE.Object3D | null): PickTarget | undefined {
-  let cur = obj;
-  while (cur) {
-    const pick = cur.userData?.pick as PickTarget | undefined;
-    if (pick) return pick;
-    cur = cur.parent;
-  }
-  return undefined;
 }
 
 function PickBridge({
@@ -165,11 +169,7 @@ function PickBridge({
       ndc.set((x / size.width) * 2 - 1, -(y / size.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       const hits = raycaster.intersectObjects(scene.children, true);
-      for (const hit of hits) {
-        const found = findPick(hit.object);
-        if (found) return found;
-      }
-      return undefined;
+      return pickFromHits(hits.map((h) => h.object));
     });
     return () => onReady(undefined);
   }, [camera, scene, size, raycaster, ndc, onReady]);
@@ -207,6 +207,8 @@ export function Counter3D({
 }: Counter3DProps) {
   const reduceMotion = useReduceMotion();
   const [panel, setPanel] = useState<OpenPanel | null>(null);
+  const [coldOpen, setColdOpen] = useState<Set<ColdStation>>(() => new Set());
+  const [lifted, setLifted] = useState<LiftedItem | null>(null);
   const [needTem, setNeedTem] = useState(false);
   const [fps, setFps] = useState(0);
 
@@ -219,10 +221,19 @@ export function Counter3D({
   const needTemTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   );
+  const liftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
 
-  // Đóng bảng nguyên liệu khi rời Bàn đá để không che khu 2D phủ lên.
+  // Đóng bảng nguyên liệu và khép cửa tủ lạnh/tủ đông khi đổi khu hoặc quay lưng.
   useEffect(() => {
-    if (zone !== BENCH_ZONE || back) setPanel(null);
+    setPanel(null);
+    setColdOpen(new Set());
+    if (liftTimer.current !== undefined) {
+      clearTimeout(liftTimer.current);
+      liftTimer.current = undefined;
+    }
+    setLifted(null);
   }, [zone, back]);
 
   useEffect(() => {
@@ -233,6 +244,9 @@ export function Counter3D({
     () => () => {
       if (needTemTimer.current !== undefined) {
         clearTimeout(needTemTimer.current);
+      }
+      if (liftTimer.current !== undefined) {
+        clearTimeout(liftTimer.current);
       }
     },
     []
@@ -249,9 +263,30 @@ export function Counter3D({
     }, NEED_TEM_MS);
   }, []);
 
-  const handlePick = (target: PickTarget) => {
+  const showLift = useCallback((item: IngredientId, x: number, y: number) => {
+    setLifted({ item, x, y });
+    if (liftTimer.current !== undefined) {
+      clearTimeout(liftTimer.current);
+    }
+    liftTimer.current = setTimeout(() => {
+      liftTimer.current = undefined;
+      setLifted(null);
+    }, LIFT_MS);
+  }, []);
+
+  const handlePick = (target: PickTarget, x: number, y: number) => {
     const res = pickAction(target, state, toppingLayout, temOrderId);
     for (const a of res.actions) dispatch(a);
+    if (res.toggle) {
+      const station = res.toggle;
+      setColdOpen((prev) => {
+        const next = new Set(prev);
+        if (next.has(station)) next.delete(station);
+        else next.add(station);
+        return next;
+      });
+    }
+    if (res.lift) showLift(res.lift, x, y);
     if (res.panel) setPanel(res.panel);
     if (res.needTem) showNeedTem();
   };
@@ -285,7 +320,8 @@ export function Counter3D({
     })
   ).current;
 
-  const canTap = zone === BENCH_ZONE && !back && panel === null;
+  const canTap =
+    (zone === BENCH_ZONE || zone === COLD_ZONE) && !back && panel === null;
   const selectedCup = state.cups.find((c) => c.id === state.selectedCupId);
   const mutableLayout = useMemo(() => [...toppingLayout], [toppingLayout]);
   const zp = {
@@ -331,20 +367,31 @@ export function Counter3D({
           <CameraRig zone={zone} back={back} reduceMotion={reduceMotion} />
           <IceBench3D
             toppingLayout={toppingLayout}
-            isOpen={(t) => isTargetOpen(t, state, panel?.key)}
+            isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
             glowSize={glowSize}
+            reduceMotion={reduceMotion}
+          />
+          <Cold3D
+            isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
+            lifted={lifted?.item}
             reduceMotion={reduceMotion}
           />
           <PlaceholderZones />
           {selectedCup ? (
-            <Cup3D cup={selectedCup} x={(ZONE_X[zone] ?? 0) + CUP_OFFSET_X} />
+            <Cup3D
+              cup={selectedCup}
+              x={
+                (ZONE_X[zone] ?? 0) +
+                (zone === COLD_ZONE ? COLD_CUP_OFFSET_X : CUP_OFFSET_X)
+              }
+            />
           ) : null}
           <PickBridge onReady={setPickFn} />
           {showFps ? <Fps onFps={setFps} /> : null}
         </Canvas>
       </View>
 
-      {/* CaptureView trong suốt bắt chạm chọn vật trên Bàn đá.
+      {/* CaptureView trong suốt bắt chạm chọn vật trên Bàn đá và khu lạnh.
           shortcut: vật 3D không có nút cho trình đọc màn hình (TalkBack không chọn được khay/ngăn/chồng ly), thêm danh sách nút ẩn khi có người cần. */}
       <View
         style={StyleSheet.absoluteFill}
@@ -365,11 +412,9 @@ export function Counter3D({
           const dx = e.nativeEvent.pageX - start.x;
           const dy = e.nativeEvent.pageY - start.y;
           if (!isTap(dx, dy)) return;
-          const target = pickRef.current?.(
-            e.nativeEvent.locationX,
-            e.nativeEvent.locationY
-          );
-          if (target) handlePick(target);
+          const { locationX, locationY } = e.nativeEvent;
+          const target = pickRef.current?.(locationX, locationY);
+          if (target) handlePick(target, locationX, locationY);
         }}
       />
 
@@ -377,10 +422,6 @@ export function Counter3D({
       {back ? (
         <View style={StyleSheet.absoluteFill}>
           <PearlTable {...zp} />
-        </View>
-      ) : zone === 0 ? (
-        <View style={StyleSheet.absoluteFill}>
-          <ColdZone {...zp} />
         </View>
       ) : zone === 2 ? (
         <View style={StyleSheet.absoluteFill}>
@@ -395,7 +436,11 @@ export function Counter3D({
       ) : null}
 
       {!selectedCup && !panel ? (
-        <View style={s.hintWrap} pointerEvents="none">
+        <View
+          // Khu lạnh: kệ dưới cùng sát mép dưới, đưa gợi ý lên trên để không che món.
+          style={[s.hintWrap, zone === COLD_ZONE && s.hintTop]}
+          pointerEvents="none"
+        >
           <View style={s.hintPill}>
             <Text style={s.hintText} maxFontSizeMultiplier={1.3}>
               {idleHint(state)}
@@ -429,6 +474,23 @@ export function Counter3D({
           onClose={() => setPanel(null)}
         />
       ) : null}
+      {lifted ? (
+        <View
+          style={[
+            s.liftPill,
+            {
+              left: clamp(lifted.x + 12, 8, width - LIFT_PILL_W),
+              // Bảng chọn lượng mở cùng lúc chiếm nửa dưới: giữ tên ở dải trên để không bị che.
+              top: clamp(lifted.y - 44, 8, 40),
+              maxWidth: width - 16,
+            },
+          ]}
+          pointerEvents="none"
+          accessibilityLiveRegion="polite"
+        >
+          <Text style={s.liftText}>{INGREDIENTS[lifted.item].name}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -450,6 +512,10 @@ const s = StyleSheet.create({
     right: 76,
     bottom: 14,
     alignItems: "center",
+  },
+  hintTop: {
+    top: 8,
+    bottom: undefined,
   },
   hintPill: {
     paddingHorizontal: 12,
@@ -492,5 +558,17 @@ const s = StyleSheet.create({
     fontFamily: GAME_FONT.bold,
     fontSize: 13,
     color: GAME.ink,
+  },
+  liftPill: {
+    position: "absolute",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: GAME.ink,
+  },
+  liftText: {
+    fontFamily: GAME_FONT.semi,
+    fontSize: 15,
+    color: GAME.surface,
   },
 });

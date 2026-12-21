@@ -68,8 +68,8 @@ describe("nextZone", () => {
 describe("cameraFor", () => {
   it("đặt x theo zone và tọa độ nhìn mặc định về -z", () => {
     const lanh = cameraFor(1.6, 0, false);
-    expect(lanh.position).toEqual([-3.6, 2.2, 1.5]);
-    expect(lanh.lookAt).toEqual([-3.6, 0.95, 0]);
+    expect(lanh.position[0]).toBe(-3.6);
+    expect(lanh.lookAt[0]).toBe(-3.6);
 
     const da = cameraFor(1.6, 1, false);
     expect(da.position).toEqual([0, 2.2, 1.5]);
@@ -78,6 +78,22 @@ describe("cameraFor", () => {
     const tra = cameraFor(1.6, 2, false);
     expect(tra.position).toEqual([3.6, 2.2, 1.5]);
     expect(tra.lookAt).toEqual([3.6, 0.95, 0]);
+  });
+
+  it("khu lạnh: camera ngang tầm kệ (thấp hơn Bàn đá), khung hẹp hơn để món trên kệ đủ to để chạm", () => {
+    const lanh = cameraFor(1.1, 0, false);
+    const da = cameraFor(1.1, 1, false);
+    expect(lanh.position[1]).toBeLessThan(da.position[1]);
+    expect(lanh.fov).toBeLessThan(da.fov);
+    // Khung nằm ngang (Dễ có làn bong bóng): vẫn khớp đủ 3 tầng kệ, fov được thấp hơn 40.
+    const wide = cameraFor(1.87, 0, false);
+    expect(wide.fov).toBeLessThan(40);
+    expect(wide.fov).toBeGreaterThan(cameraFor(3, 0, false).fov - 1e-9);
+    expect(lanh.lookAt[0]).toBe(ZONE_X[0]);
+    // Quay lưng luôn dùng khung mặc định.
+    expect(cameraFor(1.1, 0, true).position).toEqual(
+      cameraFor(1.1, 1, true).position.map((v, i) => (i === 0 ? ZONE_X[0] : v))
+    );
   });
 
   it("khi back = true nhìn về z = 3.2", () => {
