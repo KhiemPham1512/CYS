@@ -10,10 +10,10 @@ import { faceFor, type Face, type Look } from "./looks";
 const INK = "#2B2340";
 const PINK = "#F4B6C2";
 const TEAR = "#6EC6FF";
-const SCALE = 1;
 const HEAD_Y = 0.4;
 const R = 0.26; // bán kính đầu
 
+// shortcut: vật liệu và hình học dùng chung cấp module, không dispose (vài chục món nhỏ, theo màu cố định); dọn khi tạo màu động.
 const mats = new Map<string, THREE.MeshLambertMaterial>();
 /** Vật liệu dùng chung theo màu (nhiều khách cùng màu không tạo thêm). */
 function mat(color: string, opacity = 1) {
@@ -440,6 +440,7 @@ function Customer3DImpl({
   const tears = useRef<THREE.Group>(null);
   const hearts = useRef<THREE.Group>(null);
   const born = useRef<number | null>(null);
+  const placed = useRef(false); // khung đầu: đặt thẳng vào ô, không trượt từ 0
   const doneAt = useRef<number | null>(null);
   const face = faceFor(mood);
   const wide = look.wide ?? 1;
@@ -470,8 +471,10 @@ function Customer3DImpl({
     }
     if (alert) y += 0.035 * Math.abs(Math.sin(t * 6));
     // Khách trước rời đi thì khách sau trượt sang ô mới (không nhảy cóc).
-    g.position.x =
-      born.current === t ? x : THREE.MathUtils.damp(g.position.x, x, 8, dt);
+    g.position.x = placed.current
+      ? THREE.MathUtils.damp(g.position.x, x, 8, dt)
+      : x;
+    placed.current = true;
     g.position.y = y;
     g.rotation.y = rotY;
     g.scale.y = 1 + 0.015 * Math.sin(t * 2 + seed);
@@ -490,120 +493,113 @@ function Customer3DImpl({
 
   return (
     <group ref={root}>
-      <group scale={SCALE}>
-        {/* Thân + tay áo, chân trước đặt trên mép quầy */}
-        <Part
-          g={G.body}
-          color={look.shirt}
-          p={[0, -0.12, 0]}
-          s={[wide, 1, 1]}
-        />
-        {[-1, 1].map((side) => (
-          <group key={side}>
-            <Part
-              g={G.sleeve}
-              color={look.shirt}
-              p={[side * 0.17 * wide, 0.05, 0.11]}
-              r={[1.2, 0, side * -0.2]}
-            />
-            <Part
-              g={G.ball}
-              color={look.fur}
-              p={[side * 0.15 * wide, 0.03, 0.21]}
-              s={[0.075, 0.055, 0.085]}
-            />
-          </group>
-        ))}
-        {look.necktie && (
-          <group position={[0, 0.07, 0.19]}>
-            <Part g={G.box} color={look.necktie} s={[0.04, 0.035, 0.02]} />
-            <Part
-              g={G.cone}
-              color={look.necktie}
-              p={[0, -0.06, 0]}
-              s={[0.03, 0.09, 0.012]}
-              r={[0, 0, Math.PI]}
-            />
-          </group>
-        )}
-        <PropItem look={look} />
+      {/* Thân + tay áo, chân trước đặt trên mép quầy */}
+      <Part g={G.body} color={look.shirt} p={[0, -0.12, 0]} s={[wide, 1, 1]} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Part
+            g={G.sleeve}
+            color={look.shirt}
+            p={[side * 0.17 * wide, 0.05, 0.11]}
+            r={[1.2, 0, side * -0.2]}
+          />
+          <Part
+            g={G.ball}
+            color={look.fur}
+            p={[side * 0.15 * wide, 0.03, 0.21]}
+            s={[0.075, 0.055, 0.085]}
+          />
+        </group>
+      ))}
+      {look.necktie && (
+        <group position={[0, 0.07, 0.19]}>
+          <Part g={G.box} color={look.necktie} s={[0.04, 0.035, 0.02]} />
+          <Part
+            g={G.cone}
+            color={look.necktie}
+            p={[0, -0.06, 0]}
+            s={[0.03, 0.09, 0.012]}
+            r={[0, 0, Math.PI]}
+          />
+        </group>
+      )}
+      <PropItem look={look} />
 
-        <group ref={head} position={[0, HEAD_Y, 0]}>
-          <group scale={[wide, 1, 1]}>
-            <Part g={G.head} color={look.fur} s={[1.06, 0.96, 1]} />
-            {look.patch?.at === "top" && (
-              <Part g={G.patch} color={look.patch.color} r={[0.2, 0, 0.9]} />
-            )}
-            {look.patch?.at === "eye" && (
-              <Part
-                g={G.smooth}
-                color={look.patch.color}
-                p={[0.1, 0.035, 0.232]}
-                s={[0.085, 0.085, 0.03]}
-              />
-            )}
-            {/* Mõm: chó dài hơn và nhô ra; mũi */}
-            <Part
-              g={G.ball}
-              color={look.muzzle ?? look.light}
-              p={[0, -0.07, dog ? 0.21 : 0.2]}
-              s={dog ? [0.14, 0.1, 0.14] : [0.145, 0.095, 0.09]}
-            />
+      <group ref={head} position={[0, HEAD_Y, 0]}>
+        <group scale={[wide, 1, 1]}>
+          <Part g={G.head} color={look.fur} s={[1.06, 0.96, 1]} />
+          {look.patch?.at === "top" && (
+            <Part g={G.patch} color={look.patch.color} r={[0.2, 0, 0.9]} />
+          )}
+          {look.patch?.at === "eye" && (
             <Part
               g={G.smooth}
-              color={dog ? INK : "#E88A9A"}
-              p={[0, dog ? -0.03 : -0.035, dog ? 0.345 : 0.29]}
-              s={dog ? [0.045, 0.03, 0.03] : [0.028, 0.02, 0.02]}
+              color={look.patch.color}
+              p={[0.1, 0.035, 0.232]}
+              s={[0.085, 0.085, 0.03]}
             />
-            <Ears look={look} />
-            <Eyes face={face} />
-            <Mouth face={face} look={look} z={mouthZ} />
-            {face.blush &&
-              [-1, 1].map((side) => (
+          )}
+          {/* Mõm: chó dài hơn và nhô ra; mũi */}
+          <Part
+            g={G.ball}
+            color={look.muzzle ?? look.light}
+            p={[0, -0.07, dog ? 0.21 : 0.2]}
+            s={dog ? [0.14, 0.1, 0.14] : [0.145, 0.095, 0.09]}
+          />
+          <Part
+            g={G.smooth}
+            color={dog ? INK : "#E88A9A"}
+            p={[0, dog ? -0.03 : -0.035, dog ? 0.345 : 0.29]}
+            s={dog ? [0.045, 0.03, 0.03] : [0.028, 0.02, 0.02]}
+          />
+          <Ears look={look} />
+          <Eyes face={face} />
+          <Mouth face={face} look={look} z={mouthZ} />
+          {face.blush &&
+            [-1, 1].map((side) => (
+              <Part
+                key={side}
+                g={G.smooth}
+                color={mood === "angry" ? "#FF6B6B" : "#F48FB1"}
+                p={[side * 0.16, -0.045, 0.2]}
+                s={[0.05, 0.03, 0.02]}
+                opacity={0.85}
+              />
+            ))}
+          {face.tears && (
+            <group ref={tears}>
+              {[-1, 1, -1, 1].map((side, i) => (
                 <Part
-                  key={side}
+                  key={i}
                   g={G.smooth}
-                  color={mood === "angry" ? "#FF6B6B" : "#F48FB1"}
-                  p={[side * 0.16, -0.045, 0.2]}
-                  s={[0.05, 0.03, 0.02]}
-                  opacity={0.85}
+                  color={TEAR}
+                  p={[side * 0.12, -0.02, 0.24]}
+                  s={[0.02, 0.028, 0.02]}
                 />
               ))}
-            {face.tears && (
-              <group ref={tears}>
-                {[-1, 1, -1, 1].map((side, i) => (
-                  <Part
-                    key={i}
-                    g={G.smooth}
-                    color={TEAR}
-                    p={[side * 0.12, -0.02, 0.24]}
-                    s={[0.02, 0.028, 0.02]}
-                  />
-                ))}
-              </group>
-            )}
-            {face.sweat && (
-              <group position={[0.23, 0.17, 0.1]}>
-                <Part g={G.smooth} color={TEAR} s={0.035} />
-                <Part
-                  g={G.cone}
-                  color={TEAR}
-                  p={[0, 0.04, 0]}
-                  s={[0.025, 0.04, 0.025]}
-                />
-              </group>
-            )}
-            <Glasses look={look} />
-            <Hat look={look} capColor={capColor} />
-          </group>
+            </group>
+          )}
+          {face.sweat && (
+            <group position={[0.23, 0.17, 0.1]}>
+              <Part g={G.smooth} color={TEAR} s={0.035} />
+              <Part
+                g={G.cone}
+                color={TEAR}
+                p={[0, 0.04, 0]}
+                s={[0.025, 0.04, 0.025]}
+              />
+            </group>
+          )}
+          <Glasses look={look} />
+          <Hat look={look} capColor={capColor} />
         </group>
-        {look.hearts && (
-          <group ref={hearts}>
-            <Heart x={-0.48} />
-            <Heart x={0.48} />
-          </group>
-        )}
       </group>
+      {look.hearts && (
+        <group ref={hearts}>
+          <Heart x={-0.48} />
+          <Heart x={0.48} />
+        </group>
+      )}
     </group>
   );
 }

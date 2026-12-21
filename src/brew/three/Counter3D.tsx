@@ -299,7 +299,13 @@ export function Counter3D({
   return (
     <View
       style={[s.root, { width, height }]}
-      accessibilityLabel="Quầy pha chế, vuốt ngang để đổi khu, vuốt lên để quay ra bàn trân châu, vuốt xuống để quay lại"
+      // Không còn nút Quay: trình đọc màn hình dùng thao tác tùy chỉnh trên vùng quầy.
+      // shortcut: iOS cần accessible trên View này (sẽ gộp các nút con), thêm nút ẩn riêng khi phát hành iOS.
+      accessibilityLabel={
+        back
+          ? "Bàn trân châu, vuốt xuống để quay lại quầy"
+          : "Quầy pha chế, vuốt ngang để đổi khu, vuốt lên ở Bàn đá để quay ra bàn trân châu"
+      }
       accessibilityActions={[
         {
           name: "turn",
@@ -308,7 +314,9 @@ export function Counter3D({
             : "Quay lưng sang bàn trân châu",
         },
       ]}
-      onAccessibilityAction={() => onBack(!back)}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === "turn") onBack(!back);
+      }}
       {...panResponder.panHandlers}
     >
       {/* Lớp 3D nền: tắt pointerEvents để mọi thao tác qua CaptureView và lớp 2D. */}

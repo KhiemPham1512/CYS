@@ -1,5 +1,5 @@
-// Màn chơi một ca (màn dọc, spec §5.2b): trên hàng khách; giữa quầy 3D vuốt ngang 3 khu + nút quay lưng
-// sang bàn trân châu; dưới khay ly + tem, rồi Hud, kèm ToolsRing phủ góc phải. Hết ca → onEnd(kết quả).
+// Màn chơi một ca (màn dọc, spec §5.2b): trên hàng khách; giữa quầy 3D vuốt ngang 3 khu, vuốt lên/xuống
+// quay sang bàn trân châu; dưới khay ly + tem, rồi Hud, kèm ToolsRing phủ góc phải. Hết ca → onEnd(kết quả).
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
