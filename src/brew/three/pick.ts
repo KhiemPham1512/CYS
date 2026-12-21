@@ -1,0 +1,109 @@
+// Ánh xạ vật chạm trên Bàn đá 3D sang GameAction và Panel của ItemSheet.
+// Tách thuần TS (không React/Three) để test thẳng với reducer của lõi game.
+import {
+  DEFAULT_TOPPING_LAYOUT,
+  INGREDIENTS,
+  type IngredientId,
+} from "../../recipes/ingredients";
+import type { Size } from "../../recipes/types";
+import type { DoorId, GameAction, GameState } from "../engine/types";
+import type { Panel } from "../play/zones/ItemSheet";
+import { itemsAt, slotItems, STATION_DOORS } from "../play/zones/logic";
+
+// Kiểm tra trực tiếp trên state để giữ pick.ts thuần TS, tránh kéo react-native từ DoorControl.tsx khi chạy test.
+const isOpen = (s: GameState, door: DoorId) => s.openDoors[door] !== undefined;
+
+export type PickTarget =
+  | { kind: "tray"; index: number }
+  | { kind: "station"; station: "ngan_sot" | "thung_da" }
+  | { kind: "cupStack"; size: Size }
+  | { kind: "socola" };
+
+export type PickResult = {
+  actions: GameAction[];
+  panel?: Panel & { key: string };
+  needTem?: true;
+};
+
+const STATION_TITLE: Record<"ngan_sot" | "thung_da", string> = {
+  ngan_sot: "Ngăn sốt",
+  thung_da: "Ngăn đá",
+};
+
+function targetDoor(t: PickTarget): { key: string; door?: DoorId } | undefined {
+  if (t.kind === "tray") {
+    return { key: `khay${t.index}`, door: `nap_khay_${t.index}` };
+  }
+  if (t.kind === "station") {
+    const door = STATION_DOORS[t.station];
+    return door ? { key: t.station, door } : { key: t.station };
+  }
+  return undefined;
+}
+
+function doorActions(state: GameState, door?: DoorId): GameAction[] {
+  // Chỉ tự gửi action mở khi độ khó bắt quản lý cửa và cửa đang đóng.
+  if (!door || !state.config.manualDoors || isOpen(state, door)) return [];
+  return [{ type: "door", door, open: true }];
+}
+
+export function pickAction(
+  t: PickTarget,
+  state: GameState,
+  toppingLayout: readonly IngredientId[] = DEFAULT_TOPPING_LAYOUT,
+  temOrderId?: string
+): PickResult {
+  if (t.kind === "cupStack") {
+    return temOrderId
+      ? { actions: [{ type: "takeCup", size: t.size, orderId: temOrderId }] }
+      : { actions: [], needTem: true };
+  }
+  if (t.kind === "socola") {
+    return {
+      actions: [],
+      panel: {
+        key: "socola",
+        title: INGREDIENTS.sot_socola.name,
+        items: ["sot_socola"],
+      },
+    };
+  }
+  if (t.kind === "tray") {
+    const item =
+      toppingLayout[t.index] ?? DEFAULT_TOPPING_LAYOUT[t.index] ?? "thach_dua";
+    const door: DoorId = `nap_khay_${t.index}`;
+    return {
+      actions: doorActions(state, door),
+      panel: {
+        key: `khay${t.index}`,
+        title: INGREDIENTS[item].name,
+        items: slotItems(item),
+        door,
+      },
+    };
+  }
+  const door = STATION_DOORS[t.station];
+  return {
+    actions: doorActions(state, door),
+    panel: {
+      key: t.station,
+      title: STATION_TITLE[t.station],
+      items: itemsAt(t.station),
+      ...(door ? { door } : {}),
+    },
+  };
+}
+
+/** Nắp/cửa đang mở để vẽ góc mở 3D: theo openDoors khi manualDoors, theo panel đang mở khi tự động. */
+export function isTargetOpen(
+  t: PickTarget,
+  state: GameState,
+  panelKey?: string
+): boolean {
+  const info = targetDoor(t);
+  if (!info) return false;
+  if (state.config.manualDoors) {
+    return info.door !== undefined && isOpen(state, info.door);
+  }
+  return panelKey === info.key;
+}

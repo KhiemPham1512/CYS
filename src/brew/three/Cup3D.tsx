@@ -1,0 +1,108 @@
+import { useMemo } from "react";
+import * as THREE from "three";
+import { cupLayers } from "../art/cupLayers";
+import type { Cup } from "../engine/types";
+import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
+
+export type Cup3DProps = {
+  cup: Cup;
+  x: number;
+};
+
+const CUP_RADII = {
+  M: { bottom: 0.11, top: 0.145 },
+  L: { bottom: 0.13, top: 0.175 },
+} as const;
+
+export function Cup3D({ cup, x }: Cup3DProps) {
+  const height = cupHeight(cup.size);
+  const { bottom, top } = CUP_RADII[cup.size];
+
+  const { layers, segments } = useMemo(() => {
+    const computed = cupLayers(cup);
+    return {
+      layers: computed,
+      segments: cupMeshLayers(computed, cup.size),
+    };
+  }, [cup]);
+
+  return (
+    <group position={[x, COUNTER_Y, CUP_STAND_Z]}>
+      {/* Các lớp nguyên liệu từ đáy lên theo tỉ lệ ml/fullMl */}
+      {segments.map((seg, idx) => {
+        const segH = seg.y1 - seg.y0;
+        const r0 = (bottom + (top - bottom) * (seg.y0 / height)) * 0.94;
+        const r1 = (bottom + (top - bottom) * (seg.y1 / height)) * 0.94;
+        const midY = (seg.y0 + seg.y1) / 2;
+        const isIce = seg.kind === "ice";
+
+        return (
+          <mesh key={idx} position={[0, midY, 0]}>
+            <cylinderGeometry args={[r1, r0, segH, 16]} />
+            <meshStandardMaterial
+              color={seg.color}
+              roughness={isIce ? 0.2 : 0.6}
+              transparent={isIce}
+              opacity={isIce ? 0.72 : 1}
+            />
+          </mesh>
+        );
+      })}
+
+      {/* Vỏ ly trong suốt hở 2 đầu, đáy hẹp hơn miệng */}
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[top, bottom, height, 16, 1, true]} />
+        <meshStandardMaterial
+          color="#ffffff"
+          transparent
+          opacity={0.35}
+          roughness={0.1}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Màng ép miệng ly */}
+      {layers.sealed && (
+        <mesh position={[0, height + 0.002, 0]}>
+          <cylinderGeometry args={[top * 1.01, top * 1.01, 0.004, 16]} />
+          <meshStandardMaterial
+            color="#FDF8F0"
+            transparent
+            opacity={0.75}
+            roughness={0.2}
+          />
+        </mesh>
+      )}
+
+      {/* Nắp bằng hoặc nắp cheese trên miệng ly */}
+      {layers.lid === "bang" && (
+        <mesh position={[0, height + 0.012, 0]}>
+          <cylinderGeometry args={[top * 1.03, top * 1.05, 0.02, 16]} />
+          <meshStandardMaterial color="#F5F2EC" roughness={0.3} />
+        </mesh>
+      )}
+      {layers.lid === "cheese" && (
+        <group position={[0, height, 0]}>
+          <mesh position={[0, 0.012, 0]}>
+            <cylinderGeometry args={[top * 1.03, top * 1.05, 0.024, 16]} />
+            <meshStandardMaterial
+              color="#F8F5EE"
+              transparent
+              opacity={0.85}
+              roughness={0.25}
+            />
+          </mesh>
+          <mesh position={[0, 0.032, 0]}>
+            <cylinderGeometry args={[top * 0.78, top * 1.0, 0.02, 16]} />
+            <meshStandardMaterial
+              color="#F8F5EE"
+              transparent
+              opacity={0.85}
+              roughness={0.25}
+            />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}

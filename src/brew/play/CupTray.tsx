@@ -1,13 +1,11 @@
-// Khay dưới màn chơi: dải tem chờ (in ra khi nhận đơn), chồng ly M/L, máy in tem, các ly đang làm, Đổ bỏ.
-// Chạm tem để chọn (một tem thì tự chọn) → chạm chồng ly đúng size để lấy ly + dán tem.
-import { memo, useState } from "react";
+// Khay dưới màn chơi: hàng 1 máy in tem + dải tem chờ; hàng 2 các ly đang làm + Đổ bỏ.
+// Tem đang chọn nâng lên PlayScreen (một tem chờ thì PlayScreen tự chọn); chạm tem → về Bàn đá.
+import { memo } from "react";
 import { ScrollView, View } from "react-native";
-import type { Size } from "../../recipes/types";
 import { describeOptions } from "../../recipes/resolve";
-import { useTheme } from "../../theme/ThemeContext";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
-import { CupArt, CupStackArt, LabelPrinterArt } from "../art";
+import { CupArt, LabelPrinterArt } from "../art";
 import { nextStep } from "../engine/game";
 import {
   CUP_FULL_MARK,
@@ -16,6 +14,8 @@ import {
   type GameState,
   type Order,
 } from "../engine/types";
+import { GAME, GAME_FONT } from "./gameTheme";
+import { RoundButton } from "./RoundButton";
 
 export const TEM_H = 62; // tem 3 dòng: tên món + lựa chọn (topping dài xuống dòng)
 const ROW_H = 104;
@@ -38,79 +38,105 @@ export const CupTray = memo(function CupTray({
   state,
   dispatch,
   width,
+  temOrderId,
+  onPickTem,
 }: {
   state: GameState;
   dispatch: (a: GameAction) => void;
   width: number;
+  temOrderId?: string;
+  onPickTem: (orderId: string) => void;
 }) {
-  const { palette } = useTheme();
   const tems = state.orders.filter((o) => o.labelPrinted && !o.cupId);
-  const [picked, setPicked] = useState<string>();
-  const tem = tems.find((o) => o.id === picked) ?? tems[0];
   const selected = state.cups.find((k) => k.id === state.selectedCupId);
 
   const slots = state.config.maxCups;
-  const fixed = 40 * 2 + 52 + 60 + 8 * 6;
-  const cupW = Math.floor(Math.min(56, (width - fixed) / slots - 4));
-
-  const takeCup = (size: Size) =>
-    tem && dispatch({ type: "takeCup", size, orderId: tem.id });
+  const fixed = 64 + 8 * 4;
+  const cupW = Math.floor(
+    Math.min(56, (width - fixed) / Math.max(1, slots) - 4)
+  );
 
   return (
     <View
       style={{
         width,
         height: CUP_TRAY_H,
-        backgroundColor: palette.surface,
+        backgroundColor: GAME.surface,
         borderTopWidth: 1,
-        borderColor: palette.line,
+        borderColor: GAME.line,
       }}
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ height: TEM_H, flexGrow: 0 }}
-        contentContainerStyle={{ gap: 6, paddingHorizontal: 8, paddingTop: 4 }}
+      <View
+        style={{
+          height: TEM_H,
+          flexDirection: "row",
+          alignItems: "center",
+          paddingLeft: 8,
+          gap: 6,
+        }}
       >
-        {tems.map((o) => {
-          const on = o.id === tem?.id;
-          const r = state.recipes?.find((x) => x.id === o.recipeId);
-          return (
-            <Pressable
-              key={o.id}
-              onPress={() => setPicked(o.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`Tem ${recipeName(state, o)}, ${describeOptions(o.options, r)}`}
-              style={{
-                width: 176,
-                height: TEM_H - 6,
-                paddingHorizontal: 6,
-                justifyContent: "center",
-                borderRadius: 6,
-                borderWidth: on ? 2 : 1,
-                borderColor: on ? palette.accentDeep : palette.line,
-                backgroundColor: on ? palette.accentSoft : palette.surface,
-              }}
-            >
-              <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
-                style={{ fontSize: 12, fontWeight: "700", color: palette.ink }}
+        <View
+          accessible
+          accessibilityLabel={
+            tems.length ? `Máy in tem, ${tems.length} tem chờ` : "Máy in tem"
+          }
+        >
+          <LabelPrinterArt width={52} height={52} printing={tems.length > 0} />
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flex: 1, height: TEM_H }}
+          contentContainerStyle={{
+            gap: 6,
+            paddingRight: 8,
+            alignItems: "center",
+          }}
+        >
+          {tems.map((o) => {
+            const on = o.id === temOrderId;
+            const r = state.recipes?.find((x) => x.id === o.recipeId);
+            return (
+              <Pressable
+                key={o.id}
+                onPress={() => onPickTem(o.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Tem ${recipeName(state, o)}, ${describeOptions(o.options, r)}`}
+                style={{
+                  width: 176,
+                  height: TEM_H - 6,
+                  paddingHorizontal: 6,
+                  justifyContent: "center",
+                  borderRadius: 8,
+                  borderWidth: on ? 2 : 1,
+                  borderColor: on ? GAME.grape : GAME.line,
+                  backgroundColor: on ? GAME.bg : GAME.surface,
+                }}
               >
-                {o.options.size} · {recipeName(state, o)}
-              </Text>
-              <Text
-                numberOfLines={2}
-                maxFontSizeMultiplier={1.2}
-                style={{ fontSize: 11, lineHeight: 14, color: palette.muted }}
-              >
-                {describeOptions(o.options, r).replace(/^Size \w · /, "")}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                  style={{
+                    fontFamily: GAME_FONT.semi,
+                    fontSize: 12,
+                    color: GAME.ink,
+                  }}
+                >
+                  {o.options.size} · {recipeName(state, o)}
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1.2}
+                  style={{ fontSize: 11, lineHeight: 14, color: GAME.muted }}
+                >
+                  {describeOptions(o.options, r).replace(/^Size \w · /, "")}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       <View
         style={{
@@ -121,27 +147,6 @@ export const CupTray = memo(function CupTray({
           paddingHorizontal: 8,
         }}
       >
-        {(["M", "L"] as const).map((size) => (
-          <Pressable
-            key={size}
-            onPress={() => takeCup(size)}
-            disabled={!tem}
-            accessibilityRole="button"
-            accessibilityLabel={`Lấy ly size ${size}`}
-            style={{ width: 40, minHeight: 60, opacity: tem ? 1 : 0.5 }}
-          >
-            <CupStackArt size={size} width={40} />
-          </Pressable>
-        ))}
-        <View
-          accessible
-          accessibilityLabel={
-            tems.length ? `Máy in tem, ${tems.length} tem chờ` : "Máy in tem"
-          }
-        >
-          <LabelPrinterArt width={52} height={52} printing={tems.length > 0} />
-        </View>
-
         <View style={{ flex: 1, flexDirection: "row", gap: 4 }}>
           {state.cups.map((k) => {
             const o = state.orders.find((x) => x.id === k.orderId);
@@ -159,8 +164,8 @@ export const CupTray = memo(function CupTray({
                   alignItems: "center",
                   borderRadius: 8,
                   borderWidth: 2,
-                  borderColor: on ? palette.accentDeep : "transparent",
-                  backgroundColor: on ? palette.accentSoft : undefined,
+                  borderColor: on ? GAME.mint : "transparent",
+                  backgroundColor: on ? GAME.bg : undefined,
                 }}
               >
                 <CupArt
@@ -170,7 +175,7 @@ export const CupTray = memo(function CupTray({
                 />
                 <Text
                   numberOfLines={1}
-                  style={{ fontSize: 10, color: palette.muted, maxWidth: cupW }}
+                  style={{ fontSize: 10, color: GAME.muted, maxWidth: cupW }}
                 >
                   {name}
                 </Text>
@@ -179,28 +184,16 @@ export const CupTray = memo(function CupTray({
           })}
         </View>
 
-        <Pressable
+        <RoundButton
+          kind="discard"
+          icon="trash"
+          label="Đổ bỏ"
+          a11y="Đổ bỏ ly đang chọn"
+          disabled={!selected}
           onPress={() =>
             selected && dispatch({ type: "discard", cupId: selected.id })
           }
-          disabled={!selected}
-          accessibilityRole="button"
-          accessibilityLabel="Đổ bỏ ly đang chọn"
-          style={{
-            width: 60,
-            minHeight: 44,
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 8,
-            borderWidth: 1.5,
-            borderColor: palette.red,
-            opacity: selected ? 1 : 0.4,
-          }}
-        >
-          <Text style={{ fontSize: 13, fontWeight: "600", color: palette.red }}>
-            Đổ bỏ
-          </Text>
-        </Pressable>
+        />
       </View>
     </View>
   );

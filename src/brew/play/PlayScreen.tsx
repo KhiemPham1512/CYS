@@ -1,14 +1,11 @@
-// Màn chơi một ca (màn dọc, spec §5.2): trên hàng khách; giữa quầy vuốt ngang 3 khu + nút quay lưng
-// sang bàn trân châu; dưới khay ly + tem, rồi Hud. Hết ca → onEnd(kết quả).
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+// Màn chơi một ca (màn dọc, spec §5.2b): trên hàng khách; giữa quầy 3D vuốt ngang 3 khu + nút quay lưng
+// sang bàn trân châu; dưới khay ly + tem, rồi Hud, kèm ToolsRing phủ góc phải. Hết ca → onEnd(kết quả).
+import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   BackHandler,
-  ScrollView,
   View,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from "react-native";
 import type { IngredientId } from "../../recipes/ingredients";
 import { useTheme } from "../../theme/ThemeContext";
@@ -16,24 +13,18 @@ import { useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
 import type { GameSetup, ShiftResult } from "../engine/types";
+import { Counter3D } from "../three/Counter3D";
+import { BENCH_ZONE } from "../three/rig";
 import { CupTray, CUP_TRAY_H } from "./CupTray";
 import { CustomerRow, customerSlot } from "./CustomerRow";
+import { GAME } from "./gameTheme";
 import { Hud, HUD_H } from "./Hud";
-import { idleHint } from "./feed";
 import { RecipeCard } from "./RecipeCard";
-import type { ZoneProps } from "./types";
+import { ToolsRing } from "./ToolsRing";
 import { useGame } from "./useGame";
-import { ColdZone, IceCounterZone, PearlTable, TeaZone } from "./zones";
 
 const MAX_W = 480; // web máy tính: giữ khung dọc như điện thoại
-const TABS_H = 44;
-const EASY_CARD_H = 132; // dòng tên món + 3 bước
-
-const ZONES: { label: string; Zone: (p: ZoneProps) => React.ReactElement }[] = [
-  { label: "Tủ lạnh", Zone: ColdZone },
-  { label: "Bàn đá", Zone: IceCounterZone },
-  { label: "Tủ trà", Zone: TeaZone },
-];
+const EASY_CARD_H = 132;
 
 export function PlayScreen({
   setup,
@@ -41,14 +32,15 @@ export function PlayScreen({
   onEnd,
   onQuit,
   onVibrate,
+  showFps,
 }: {
   setup: GameSetup;
   toppingLayout: IngredientId[];
   onEnd: (result: ShiftResult) => void;
   onQuit: () => void;
   onVibrate?: () => void; // rung máy theo Cài đặt (G12 feedback.ts); thiếu thì không rung
+  showFps?: boolean;
 }) {
-  const { palette } = useTheme();
   const [box, setBox] = useState<{ w: number; h: number }>();
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -57,7 +49,7 @@ export function PlayScreen({
   return (
     <View
       onLayout={onLayout}
-      style={{ flex: 1, alignItems: "center", backgroundColor: palette.bg }}
+      style={{ flex: 1, alignItems: "center", backgroundColor: GAME.bg }}
     >
       {box && (
         <Shift
@@ -66,6 +58,7 @@ export function PlayScreen({
           onEnd={onEnd}
           onQuit={onQuit}
           onVibrate={onVibrate}
+          showFps={showFps}
           width={box.w}
           height={box.h}
         />
@@ -80,6 +73,7 @@ function Shift({
   onEnd,
   onQuit,
   onVibrate,
+  showFps,
   width: W,
   height: H,
 }: {
@@ -88,10 +82,10 @@ function Shift({
   onEnd: (result: ShiftResult) => void;
   onQuit: () => void;
   onVibrate?: () => void;
+  showFps?: boolean;
   width: number;
   height: number;
 }) {
-  const { palette } = useTheme();
   const reduceMotion = useReduceMotion();
   const { state, dispatch, bubbles, flash } = useGame(setup, {
     onEnd,
@@ -108,10 +102,35 @@ function Shift({
     });
     return () => sub.remove();
   }, [running, dispatch]);
-  const [zone, setZone] = useState(0);
+
+  const [zone, setZone] = useState(BENCH_ZONE);
   const [back, setBack] = useState(false); // quay lưng: bàn trân châu
+  const [temOrderId, setTemOrderId] = useState<string | undefined>(undefined);
   const [peekCup, setPeekCup] = useState<string>();
-  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  const waitingTems = state.orders.filter((o) => o.labelPrinted && !o.cupId);
+  const onlyWaitingId =
+    waitingTems.length === 1 ? waitingTems[0].id : undefined;
+  const stillWaiting =
+    temOrderId !== undefined && waitingTems.some((o) => o.id === temOrderId);
+
+  // Tự chọn khi chỉ còn 1 tem chờ; bỏ chọn ngay khi tem đã thành ly hoặc biến mất.
+  useEffect(() => {
+    if (onlyWaitingId !== undefined) {
+      if (temOrderId !== onlyWaitingId) setTemOrderId(onlyWaitingId);
+      return;
+    }
+    if (temOrderId !== undefined && !stillWaiting) {
+      setTemOrderId(undefined);
+    }
+  }, [onlyWaitingId, temOrderId, stillWaiting]);
+
+  const effectiveTemId =
+    onlyWaitingId ?? (stillWaiting ? temOrderId : undefined);
+  const pickedOrder = effectiveTemId
+    ? waitingTems.find((o) => o.id === effectiveTemId)
+    : undefined;
+  const glowSize = pickedOrder?.options.size;
 
   // Rung hình khi sai (spec §5.5); giảm chuyển động thì bỏ.
   const shake = useRef(new Animated.Value(0)).current;
@@ -132,19 +151,21 @@ function Shift({
   const easy = cfg.hint === "always";
   const sel = state.selectedCupId;
   const custH = customerSlot(W, cfg.maxCustomers).h;
+  // Dễ: thẻ công thức có dải riêng cố định trên cảnh (nổi thì che kệ ly; đổi cao thì cảnh giật khung)
   const cardH = easy ? EASY_CARD_H : 0;
-  const zoneH = Math.max(120, H - custH - TABS_H - cardH - CUP_TRAY_H - HUD_H);
-  const zp = { state, dispatch, toppingLayout, width: W, height: zoneH };
+  const sceneH = Math.max(160, H - custH - cardH - CUP_TRAY_H - HUD_H);
 
-  const goZone = (i: number) => {
+  const onZone = (i: number) => {
     setBack(false);
     setZone(i);
-    pager.current?.scrollTo({ x: i * W, animated: !reduceMotion });
   };
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.round(e.nativeEvent.contentOffset.x / W);
-    if (i !== zone && i >= 0 && i < ZONES.length) setZone(i);
+
+  const onPickTem = (orderId: string) => {
+    setTemOrderId(orderId);
+    if (zone !== BENCH_ZONE) setZone(BENCH_ZONE);
+    if (back) setBack(false);
   };
+
   const peek = () => {
     const cup = state.cups.find((k) => k.id === sel);
     if (!cup) return;
@@ -152,22 +173,19 @@ function Shift({
     setPeekCup(cup.id);
   };
 
-  const tab = (on: boolean) => ({
-    flex: 1,
-    minHeight: TABS_H - 6,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    borderRadius: 8,
-    backgroundColor: on ? palette.accentSoft : undefined,
-  });
-  const tabText = (on: boolean) => ({
-    fontSize: 13,
-    fontWeight: on ? ("700" as const) : ("500" as const),
-    color: on ? palette.accentDeep : palette.muted,
-  });
+  const recipeOverlay =
+    !easy && peekCup && peekCup === sel ? (
+      <RecipeCard
+        state={state}
+        cupId={peekCup}
+        mode="peek"
+        maxHeight={sceneH - 16}
+        onClose={() => setPeekCup(undefined)}
+      />
+    ) : undefined;
 
   return (
-    <View style={{ width: W, height: H }}>
+    <View style={{ width: W, height: H, backgroundColor: GAME.bg }}>
       <Animated.View
         style={{ width: W, height: H, transform: [{ translateX: shake }] }}
       >
@@ -178,130 +196,42 @@ function Shift({
           width={W}
         />
 
-        <View
-          accessibilityRole="tablist"
-          style={{
-            height: TABS_H,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 4,
-            paddingHorizontal: 6,
-            borderTopWidth: 1,
-            borderColor: palette.line,
-            backgroundColor: palette.surface,
-          }}
-        >
-          {ZONES.map((z, i) => {
-            const on = !back && zone === i;
-            return (
-              <Pressable
-                key={z.label}
-                onPress={() => goZone(i)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                style={tab(on)}
-              >
-                <Text style={tabText(on)}>{z.label}</Text>
-              </Pressable>
-            );
-          })}
-          <Pressable
-            onPress={() => setBack((b) => !b)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: back }}
-            accessibilityLabel="Quay lưng: bàn trân châu"
-            style={[tab(back), { flex: 1.3 }]}
-          >
-            <Text style={tabText(back)}>↺ Trân châu</Text>
-          </Pressable>
-        </View>
-
         {easy && (
           <View style={{ height: cardH, paddingHorizontal: 6, paddingTop: 4 }}>
-            {sel ? (
+            {sel && (
               <RecipeCard
                 state={state}
                 cupId={sel}
                 mode="always"
                 maxHeight={cardH - 6}
               />
-            ) : (
-              <View
-                style={{
-                  flex: 1,
-                  marginBottom: 6,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderStyle: "dashed",
-                  borderColor: palette.line,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingHorizontal: 12,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 16,
-                    color: palette.muted,
-                    textAlign: "center",
-                  }}
-                  maxFontSizeMultiplier={1.3}
-                >
-                  {idleHint(state)}
-                </Text>
-              </View>
             )}
           </View>
         )}
 
-        <View style={{ width: W, height: zoneH }}>
-          <View
-            style={{ opacity: back ? 0 : 1 }}
-            pointerEvents={back ? "none" : "auto"}
-            importantForAccessibility={back ? "no-hide-descendants" : "auto"}
-          >
-            <ScrollView
-              ref={pager}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onScroll={onScroll}
-              scrollEventThrottle={32}
-              style={{ width: W, height: zoneH }}
-            >
-              {ZONES.map(({ label, Zone }) => (
-                <View key={label} style={{ width: W, height: zoneH }}>
-                  <Zone {...zp} />
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-          {back && (
-            <View style={{ position: "absolute", left: 0, top: 0 }}>
-              <PearlTable {...zp} />
-            </View>
-          )}
-          {!easy && peekCup && peekCup === sel && (
-            <View
-              style={{
-                position: "absolute",
-                left: 6,
-                right: 6,
-                top: 4,
-              }}
-            >
-              <RecipeCard
-                state={state}
-                cupId={peekCup}
-                mode="peek"
-                maxHeight={zoneH - 8}
-                onClose={() => setPeekCup(undefined)}
-              />
-            </View>
-          )}
-        </View>
+        <Counter3D
+          state={state}
+          dispatch={dispatch}
+          toppingLayout={toppingLayout}
+          width={W}
+          height={sceneH}
+          zone={zone}
+          back={back}
+          onZone={onZone}
+          onBack={setBack}
+          temOrderId={effectiveTemId}
+          glowSize={glowSize}
+          showFps={showFps}
+          overlay={recipeOverlay}
+        />
 
-        <CupTray state={state} dispatch={dispatch} width={W} />
+        <CupTray
+          state={state}
+          dispatch={dispatch}
+          width={W}
+          temOrderId={effectiveTemId}
+          onPickTem={onPickTem}
+        />
         <Hud
           leftMs={cfg.shiftMs - state.now}
           score={state.score}
@@ -312,6 +242,12 @@ function Shift({
           onPause={() => dispatch({ type: "pause" })}
         />
       </Animated.View>
+
+      <ToolsRing
+        state={state}
+        dispatch={dispatch}
+        reduceMotion={reduceMotion}
+      />
 
       {(state.paused || state.over) && (
         <Overlay

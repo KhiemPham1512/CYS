@@ -1,15 +1,14 @@
 // Thanh dưới cùng màn chơi: đồng hồ ca (còn lại), điểm (+/- vừa được hiện rồi mờ), nút thẻ công thức
-// (Vừa/Khó: xem bị trừ điểm), tạm dừng.
+// (Vừa/Khó: xem bị trừ điểm), tạm dừng; chừa chỗ bên phải cho nút Dụng cụ của ToolsRing.
 import { memo, useEffect, useRef } from "react";
 import { Animated, View } from "react-native";
-import { useTheme } from "../../theme/ThemeContext";
-import { Glyph } from "../../ui/icons";
 import { useReduceMotion } from "../../ui/motion";
-import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
+import { ACTION, GAME, GAME_FONT } from "./gameTheme";
+import { RoundButton } from "./RoundButton";
 import type { Flash } from "./useGame";
 
-export const HUD_H = 52;
+export const HUD_H = 88;
 
 const clock = (ms: number) => {
   const s = Math.ceil(Math.max(0, ms) / 1000);
@@ -33,7 +32,6 @@ export const Hud = memo(function Hud({
   onPeek: () => void;
   onPause: () => void;
 }) {
-  const { palette } = useTheme();
   const reduce = useReduceMotion();
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -48,33 +46,29 @@ export const Hud = memo(function Hud({
   }, [flash.key, flash.delta, fade, reduce]);
 
   const urgent = leftMs <= 30_000;
-  const btn = {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    borderRadius: 8,
-  };
+
   return (
     <View
       style={{
         height: HUD_H,
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
-        paddingHorizontal: 12,
-        backgroundColor: palette.surface,
+        gap: 10,
+        paddingLeft: 12,
+        // Chừa chỗ cho nút Dụng cụ cố định góc dưới phải ở ToolsRing.
+        paddingRight: 76,
+        backgroundColor: GAME.surface,
         borderTopWidth: 1,
-        borderColor: palette.line,
+        borderColor: GAME.line,
       }}
     >
       <Text
         accessibilityLabel={`Còn ${clock(leftMs)}`}
         style={{
-          fontSize: 18,
-          fontWeight: "700",
-          color: urgent ? palette.red : palette.ink,
-          minWidth: 52,
+          fontFamily: GAME_FONT.bold,
+          fontSize: 20,
+          color: urgent ? ACTION.discard : GAME.ink,
+          minWidth: 54,
           fontVariant: ["tabular-nums"],
         }}
       >
@@ -85,15 +79,15 @@ export const Hud = memo(function Hud({
           flex: 1,
           flexDirection: "row",
           alignItems: "baseline",
-          gap: 8,
+          gap: 6,
         }}
       >
-        <Text style={{ fontSize: 13, color: palette.muted }}>Điểm</Text>
+        <Text style={{ fontSize: 13, color: GAME.muted }}>Điểm</Text>
         <Text
           style={{
-            fontSize: 18,
-            fontWeight: "700",
-            color: palette.ink,
+            fontFamily: GAME_FONT.bold,
+            fontSize: 20,
+            color: GAME.ink,
             fontVariant: ["tabular-nums"],
           }}
         >
@@ -104,9 +98,9 @@ export const Hud = memo(function Hud({
           importantForAccessibility="no"
           style={{
             opacity: fade,
+            fontFamily: GAME_FONT.bold,
             fontSize: 15,
-            fontWeight: "700",
-            color: flash.delta < 0 ? palette.red : palette.green,
+            color: flash.delta < 0 ? ACTION.discard : ACTION.take,
             transform: [
               {
                 translateY: reduce
@@ -123,42 +117,22 @@ export const Hud = memo(function Hud({
         </Animated.Text>
       </View>
       {peekPenalty !== undefined && (
-        <Pressable
-          onPress={onPeek}
+        <RoundButton
+          kind="view"
+          icon="card"
+          label={`Thẻ −${peekPenalty}`}
+          a11y={`Xem thẻ công thức, trừ ${peekPenalty} điểm`}
           disabled={!canPeek}
-          accessibilityRole="button"
-          accessibilityLabel={`Xem thẻ công thức, trừ ${peekPenalty} điểm`}
-          style={[
-            btn,
-            {
-              flexDirection: "row",
-              gap: 4,
-              paddingHorizontal: 10,
-              borderWidth: 1.5,
-              borderColor: palette.accentDeep,
-              opacity: canPeek ? 1 : 0.4,
-            },
-          ]}
-        >
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "600",
-              color: palette.accentDeep,
-            }}
-          >
-            Thẻ −{peekPenalty}
-          </Text>
-        </Pressable>
+          onPress={onPeek}
+        />
       )}
-      <Pressable
+      <RoundButton
+        kind="view"
+        icon="pause"
+        label="Tạm dừng"
+        a11y="Tạm dừng"
         onPress={onPause}
-        accessibilityRole="button"
-        accessibilityLabel="Tạm dừng"
-        style={[btn, { backgroundColor: palette.accentSoft }]}
-      >
-        <Glyph name="pause" color={palette.accentDeep} size={22} />
-      </Pressable>
+      />
     </View>
   );
 });

@@ -9,6 +9,7 @@ import { PlayPreview } from "../play/PlayPreview";
 import { AudioPreview } from "../audio/AudioPreview";
 import { ShellPreview } from "../shell/ShellPreview";
 import { BookPreview } from "../../recipes/BookPreview";
+import { Scene3DPreview } from "../three/Scene3DPreview";
 
 const VIEWS: Record<string, () => React.ReactElement> = {
   art: ArtPreview,
@@ -18,6 +19,7 @@ const VIEWS: Record<string, () => React.ReactElement> = {
   audio: AudioPreview,
   shell: ShellPreview,
   book: BookPreview,
+  "3d": Scene3DPreview,
 };
 
 export function BrewDevPreview({ view }: { view: string }) {

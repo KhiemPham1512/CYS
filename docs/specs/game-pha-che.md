@@ -1,6 +1,6 @@
 # Spec: Sổ công thức + game pha chế "Pha Lẹ Kẻo Trễ"
 
-Chốt với user 21/12/2026 (grilling 4 vòng). Thuật ngữ: `GLOSSARY.md` (Công thức, Mini game). Quyết định lưu trữ: ADR 0004. Công nghệ: `docs/research/2026-12-21-cong-nghe-game.md`. Repo công khai: file này và code không chứa tên thương hiệu hay số liệu Công thức thật; số liệu thật chỉ ở DB và `.local-artifacts/`.
+Chốt với user 21/12/2026 (grilling 4 vòng). Thuật ngữ: `GLOSSARY.md` (Công thức, Mini game). Quyết định lưu trữ: ADR 0004. Vẽ bằng 3D thật: ADR 0005. Công nghệ: `docs/research/2026-12-21-cong-nghe-game.md`. Repo công khai: file này và code không chứa tên thương hiệu hay số liệu Công thức thật; số liệu thật chỉ ở DB và `.local-artifacts/`.
 
 ## 1. Mục tiêu
 
@@ -41,6 +41,24 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 
 - Trên: hàng khách (ảnh + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép**. Nút quay lưng sang **bàn trân châu**. Dưới cố định: chồng ly M/L (chai sốt socola để ngay trên), máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
 - Một người làm: (1) chạm khách hoặc bong bóng → bill tự xác nhận, tem in ra; (2) chạm tem → lấy ly đúng size, dán tem (sai size bị trừ); (3) làm từng bước ở các khu theo thứ tự Công thức, ly đang chọn nhận nguyên liệu; có ca trà làm vật chứa trung gian; (4) khuấy, lắc, dầm: giữ nút; nắp, kem, tấm lót, băng keo: chạm; (5) chạm máy ép, rồi chạm khách để giao (đóng bịch tự động).
+
+### 5.2b Giao diện 3D (làm lại, chốt với user 21/12/2026; thay phần vẽ của 5.2, luồng thao tác giữ nguyên)
+
+- **Cảnh 3D** (three.js qua react-three-fiber + expo-gl, xem `docs/research/2026-12-21-cong-nghe-3d.md`): góc nhìn người pha chế đứng trong quầy, camera nâng cao một chút. **Vuốt ngang** để camera trượt dọc quầy, không có thanh tab hay mũi tên (dạy trong Hướng dẫn). Thứ tự: Tủ lạnh đứng + tủ đông nằm (nắp lật) | **Bàn đá** (mở ca ở đây) | Tủ trà + máy ép. Nút **↻** quay 180° ra bàn trân châu. Chạm (ngón di chuyển ít) là chọn vật, kéo xa là vuốt.
+- **Lớp 2D phủ trên** cho mọi thứ cần đọc/bấm: dải khách **ghim ở trên** (không trượt theo camera), bong bóng, tem, thẻ công thức, nút, giờ, điểm.
+- Không có nhãn tên khu/trạm (vẫn có nhãn cho trình đọc màn hình). Ngoại lệ: **bình trà có nhãn ngắn chữ to in trên thân bình**, màu nước theo loại trà.
+- Nhắc nhận đơn: chấm "!" nhỏ nhấp nháy trên đầu khách + khách nhún, không chữ (ca đầu ở Dễ có chữ nhỏ một lần).
+- **Tủ lạnh/tủ đông:** cửa mở thật theo bản lề, chạm thẳng vào đồ 3D trên kệ; chạm thì món nhấc lên và tên hiện cạnh ~1 giây. Đồ đựng vẽ theo quán thật: khay (hạt sen, mứt nho, pudding phô mai, tép cam); hộp (khoai môn nghiền; pudding sương sáo, lát chanh: hộp nhỏ); ca lớn 3,5 L (cà phê); bình nhựa có tay cầm (sữa tươi); hộp sữa đặc; chai (cốt nho); bình nhựa (nước cốt chanh dây, nước ép cam); bình inox rót được (kem cheese).
+- **Bàn đá:** 9 khay topping to, ở giữa, chìm trong lòng bàn, có nắp. Trái: ngăn sốt cửa kéo (chạm → mở, chai nổi lên). Phải: cửa tủ đá, mở ra múc đá ngay trong thùng. Ngăn trên: chồng ly M/L + chai socola cạnh đó. Chạm tem khi đang ở khu khác → camera tự về bàn đá, chồng ly đúng size sáng lên.
+- **Nút Dụng cụ** cố định góc dưới phải, bung vòng nút to: Khuấy, Lắc, Dầm, Nắp bằng, Nắp cheese, Tấm lót, Hộp riêng; chưa làm được thì mờ. Chạm trực tiếp vật 3D: máy ép, ca trà (→ Khuấy ca / Đổ vào ly).
+- **Ly đang chọn** đứng 3D trên mặt quầy trước camera, đi theo camera, thấy từng lớp dâng lên; dải dưới có hình nhỏ các ly để đổi.
+- **Dải dưới 2D:** máy in tem (chỗ cũ, vẽ có khối 3D) + tem, các ly đang làm, Đổ bỏ, thẻ công thức, giờ, điểm, tạm dừng; cùng một kiểu nút tròn to (biểu tượng + 1–2 chữ), màu theo loại (lấy xanh lá, bỏ đỏ, xem xám, dụng cụ vàng).
+- **Nhập lượng:** giữ cách theo độ khó, tấm nhỏ ở đáy màn, nút to. Đồ rót (ca trà, ly, ca cà phê, bình kem cheese, bình sữa) có **vạch ml ghi số** (~100 ml một vạch); Dễ/Vừa thêm vạch đích màu, Khó chỉ vạch số. Bình nghiêng 3D khi rót.
+- **Khó:** chạm lại cửa/nắp đang mở để đóng; mở lâu có vòng đếm giờ đổi màu trên cửa.
+- **Máy yếu:** tự giảm tải khi < 25 khung/giây (native không hạ được độ phân giải: giảm vật/vật liệu, tắt hiệu ứng).
+- **Chủ đề riêng của game** (mọi màn game, không theo chủ đề hồng/xanh của app): kiểu kẹo ngọt game di động nhưng **trong, sạch** (nền sáng, màu tươi vừa phải: bạc hà, vàng xoài, tím nho), tên game là bảng hiệu treo trên quầy, chữ dày có viền + bóng nhiều lớp (lớp 2D), các chữ rơi xuống. Font **Baloo 2** (OFL, có tiếng Việt) cho tên game, nút to, điểm; chữ nhỏ giữ Be Vietnam Pro. Ô "Mini game" ở trang Chức năng hiện bảng tên game thu nhỏ.
+- Hướng dẫn: cập nhật ảnh giao diện mới (vuốt ngang, ↻, Dụng cụ, "!" trên khách); không dạy trong ca.
+- Thứ tự làm: lát đầu (Bàn đá + dải khách + dải dưới + ly 3D) → đo trên Xiaomi + vivo Android 9 → Tủ lạnh/tủ đông → Tủ trà → Bàn trân châu → Hướng dẫn. ADR 0005 viết sau khi đo trên vivo.
 
 ### 5.3 Độ khó (cùng thực đơn, đủ size, đủ lựa chọn đường/đá ở mọi độ khó)
 

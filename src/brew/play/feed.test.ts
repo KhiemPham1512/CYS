@@ -135,23 +135,29 @@ describe("liveBubbles", () => {
 
 describe("placeBubbles", () => {
   it("canh giữa trên khách, kẹp trong hàng", () => {
-    const out = placeBubbles([{ id: "a", center: 10, until: 1 }], 100, 0, 300);
-    expect(out).toEqual([{ id: "a", left: 0 }]);
-    const r = placeBubbles([{ id: "a", center: 290, until: 1 }], 100, 0, 300);
-    expect(r).toEqual([{ id: "a", left: 200 }]);
+    const out = placeBubbles([{ id: "a", center: 10, slot: 0 }], 100, 0, 300);
+    expect(out).toEqual([{ id: "a", left: 0, width: 100, lane: 0 }]);
+    const r = placeBubbles([{ id: "a", center: 290, slot: 0 }], 100, 0, 300);
+    expect(r).toEqual([{ id: "a", left: 200, width: 100, lane: 0 }]);
   });
-  it("hai bong bóng đè nhau thì giữ câu mới nhất", () => {
-    const out = placeBubbles(
-      [
-        { id: "cu", center: 100, until: 1000 },
-        { id: "moi", center: 150, until: 2000 },
-        { id: "xa", center: 400, until: 500 },
-      ],
-      100,
-      0,
-      500
-    );
-    expect(out.map((b) => b.id).sort()).toEqual(["moi", "xa"]);
+  it("5 khách cùng nói: đủ 5 câu, cùng làn không đè nhau, không tràn màn", () => {
+    const items = [0, 1, 2, 3, 4].map((i) => ({
+      id: `k${i}`,
+      center: 35 + i * 70,
+      slot: i,
+    }));
+    const out = placeBubbles(items, 170, 0, 360, 2);
+    expect(out.map((b) => b.id).sort()).toEqual(items.map((x) => x.id));
+    for (const b of out) {
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.left + b.width).toBeLessThanOrEqual(360);
+      for (const o of out)
+        if (o !== b && o.lane === b.lane)
+          expect(o.left >= b.left + b.width || b.left >= o.left + o.width).toBe(
+            true
+          );
+    }
+    expect(out.find((b) => b.id === "k1")?.lane).toBe(1); // làn theo vị trí khách, không nhảy làn
   });
 });
 
