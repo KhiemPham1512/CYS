@@ -305,7 +305,8 @@ export function Counter3D({
         </Canvas>
       </View>
 
-      {/* CaptureView trong suốt bắt chạm chọn vật trên Bàn đá. */}
+      {/* CaptureView trong suốt bắt chạm chọn vật trên Bàn đá.
+          shortcut: vật 3D không có nút cho trình đọc màn hình (TalkBack không chọn được khay/ngăn/chồng ly), thêm danh sách nút ẩn khi có người cần. */}
       <View
         style={StyleSheet.absoluteFill}
         onStartShouldSetResponder={() => canTap}
