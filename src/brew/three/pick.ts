@@ -17,12 +17,18 @@ export type PickTarget =
   | { kind: "tray"; index: number }
   | { kind: "station"; station: "ngan_sot" | "thung_da" }
   | { kind: "cupStack"; size: Size }
-  | { kind: "socola" };
+  | { kind: "socola" }
+  | { kind: "door"; station: ColdStation } // cửa tủ lạnh / nắp tủ đông
+  | { kind: "item"; item: IngredientId }; // món trên kệ tủ
+
+export type ColdStation = "tu_lanh" | "tu_dong";
 
 export type PickResult = {
   actions: GameAction[];
   panel?: Panel & { key: string };
   needTem?: true;
+  toggle?: ColdStation; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
+  lift?: IngredientId; // món nhấc lên + tên hiện ~1 giây
 };
 
 const STATION_TITLE: Record<"ngan_sot" | "thung_da", string> = {
@@ -57,6 +63,26 @@ export function pickAction(
     return temOrderId
       ? { actions: [{ type: "takeCup", size: t.size, orderId: temOrderId }] }
       : { actions: [], needTem: true };
+  }
+  if (t.kind === "door") {
+    const door = STATION_DOORS[t.station];
+    if (!state.config.manualDoors || !door) {
+      return { actions: [], toggle: t.station };
+    }
+    return { actions: [{ type: "door", door, open: !isOpen(state, door) }] };
+  }
+  if (t.kind === "item") {
+    const door = STATION_DOORS[INGREDIENTS[t.item].station];
+    return {
+      actions: doorActions(state, door),
+      panel: {
+        key: `mon_${t.item}`,
+        title: INGREDIENTS[t.item].name,
+        items: [t.item],
+        ...(door ? { door } : {}),
+      },
+      lift: t.item,
+    };
   }
   if (t.kind === "socola") {
     return {
@@ -94,16 +120,46 @@ export function pickAction(
   };
 }
 
-/** Nắp/cửa đang mở để vẽ góc mở 3D: theo openDoors khi manualDoors, theo panel đang mở khi tự động. */
+/** Nắp/cửa đang mở để vẽ góc mở 3D: theo openDoors khi manualDoors; tự động thì theo panel đang mở (khay, ngăn) hoặc localOpen (cửa tủ). */
 export function isTargetOpen(
   t: PickTarget,
   state: GameState,
-  panelKey?: string
+  panelKey?: string,
+  localOpen?: ReadonlySet<string>
 ): boolean {
+  if (t.kind === "item") return false;
+  if (t.kind === "door") {
+    const door = STATION_DOORS[t.station];
+    return state.config.manualDoors
+      ? door !== undefined && isOpen(state, door)
+      : localOpen?.has(t.station) === true;
+  }
   const info = targetDoor(t);
   if (!info) return false;
   if (state.config.manualDoors) {
     return info.door !== undefined && isOpen(state, info.door);
   }
   return panelKey === info.key;
+}
+
+/** Một vật trong cảnh (khớp THREE.Object3D) đủ để tìm PickTarget mà không phải import three. */
+export type PickNode = {
+  userData: { pick?: unknown; block?: unknown };
+  parent: PickNode | null;
+};
+
+/**
+ * Điểm trúng của tia (gần → xa) → vật được chọn. Vật không có pick thì tia đi xuyên (vách mỏng, kệ kính);
+ * vật thuộc nhóm `block` (vỏ tủ đặc, gờ tủ đông) chặn tia để vùng chạm vô hình phía sau không bắt nhầm.
+ */
+export function pickFromHits(
+  objects: readonly PickNode[]
+): PickTarget | undefined {
+  for (const obj of objects) {
+    for (let cur: PickNode | null = obj; cur; cur = cur.parent) {
+      if (cur.userData.pick) return cur.userData.pick as PickTarget;
+      if (cur.userData.block) return undefined;
+    }
+  }
+  return undefined;
 }

@@ -2,6 +2,7 @@ export const ZONES = ["lanh", "da", "tra"] as const;
 
 export const ZONE_X = [-3.6, 0, 3.6] as const;
 
+export const COLD_ZONE = 0;
 export const BENCH_ZONE = 1;
 
 export type CameraPose = {
@@ -53,6 +54,38 @@ export function nextZone(i: number, dx: number): number {
   return clamp(i + step, 0, ZONES.length - 1);
 }
 
+type View = {
+  camY: number;
+  camZ: number;
+  lookY: number;
+  lookZ: number;
+  halfWidth: number;
+  halfHeight: number; // 0 = chỉ khớp bề ngang
+  minFov: number;
+};
+
+const DEFAULT_VIEW: View = {
+  camY: CAM_Y,
+  camZ: CAM_Z,
+  lookY: LOOK_Y,
+  lookZ: LOOK_Z_FRONT,
+  halfWidth: BENCH_HALF_WIDTH,
+  halfHeight: 0,
+  minFov: MIN_FOV,
+};
+
+// Khu lạnh: camera ngang tầm 3 tầng kệ, khung vừa cả bề ngang (tủ + tủ đông) lẫn bề cao kệ
+// (vùng cảnh có lúc chỉ ~390 × 209 px) để mỗi ô kệ ~50 px.
+const COLD_VIEW: View = {
+  camY: 1.55,
+  camZ: 2.0,
+  lookY: 1.08,
+  lookZ: -0.3,
+  halfWidth: 1.28,
+  halfHeight: 0.64,
+  minFov: 20,
+};
+
 export function cameraFor(
   aspect: number,
   zone: number,
@@ -60,17 +93,21 @@ export function cameraFor(
 ): CameraPose {
   const zoneIndex = clamp(Math.round(zone), 0, ZONE_X.length - 1);
   const x = ZONE_X[zoneIndex] ?? 0;
-  const lookZ = back ? LOOK_Z_BACK : LOOK_Z_FRONT;
+  const v = !back && zoneIndex === 0 ? COLD_VIEW : DEFAULT_VIEW;
+  const lookZ = back ? LOOK_Z_BACK : v.lookZ;
 
-  const dist = Math.hypot(CAM_Y - LOOK_Y, CAM_Z - lookZ);
-  const hfov = 2 * Math.atan(BENCH_HALF_WIDTH / dist);
+  const dist = Math.hypot(v.camY - v.lookY, v.camZ - lookZ);
+  const hfov = 2 * Math.atan(v.halfWidth / dist);
   const safeAspect = aspect > 0 ? aspect : 1;
-  const vfovDeg =
-    (2 * Math.atan(Math.tan(hfov / 2) / safeAspect) * 180) / Math.PI;
+  const vfov = Math.max(
+    2 * Math.atan(Math.tan(hfov / 2) / safeAspect),
+    2 * Math.atan(v.halfHeight / dist)
+  );
+  const vfovDeg = (vfov * 180) / Math.PI;
 
   return {
-    position: [x, CAM_Y, CAM_Z],
-    lookAt: [x, LOOK_Y, lookZ],
-    fov: clamp(vfovDeg, MIN_FOV, MAX_FOV),
+    position: [x, v.camY, v.camZ],
+    lookAt: [x, v.lookY, lookZ],
+    fov: clamp(vfovDeg, v.minFov, MAX_FOV),
   };
 }
