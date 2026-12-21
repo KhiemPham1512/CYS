@@ -52,3 +52,7 @@ Màn mới: mờ dần + trượt nhẹ 180–220ms; giảm chuyển động th�
 ## Dấu nhận diện
 
 Logo lục giác có dải hồng và chiếc nơ cạnh logo ở chủ đề Hồng nơ (màn đăng nhập, Menu). Nhãn vai trò dạng ô chữ nền `accentSoft` bo 6.
+
+## Chủ đề game Pha Lẹ Kẻo Trễ
+
+Game có chủ đề riêng, khác hẳn app (mọi màn game, không đổi theo Hồng nơ/Xanh trắng): kiểu kẹo ngọt của game di động nhưng trong và sạch, nền sáng, màu tươi vừa phải (bạc hà, vàng xoài, tím nho). Tên game là bảng hiệu treo trên quầy, chữ dày có viền và bóng nhiều lớp; font Baloo 2 cho tên game, nút to và điểm, chữ nhỏ vẫn Be Vietnam Pro. Nút thao tác cùng một kiểu (tròn to, biểu tượng + 1–2 chữ), màu theo loại: lấy xanh lá, bỏ đỏ, xem xám, dụng cụ vàng. Cảnh chơi là 3D, chữ và nút ở lớp 2D phủ trên. Chi tiết: `docs/specs/game-pha-che.md` §5.2b.
