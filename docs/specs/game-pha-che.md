@@ -1,6 +1,6 @@
 # Spec: Sổ công thức + game pha chế "Pha Lẹ Kẻo Trễ"
 
-Chốt với user 21/12/2026 (grilling 4 vòng). Thuật ngữ: `GLOSSARY.md` (Công thức, Mini game). Quyết định lưu trữ: ADR 0004. Công nghệ: `docs/research/2026-12-21-cong-nghe-game.md`. Repo công khai: file này và code không chứa tên thương hiệu hay số liệu Công thức thật; số liệu thật chỉ ở DB và `.local-artifacts/`.
+Chốt với user 21/12/2026 (grilling 4 vòng). Thuật ngữ: `GLOSSARY.md` (Công thức, Mini game). Quyết định lưu trữ: ADR 0004. Vẽ bằng 3D thật: ADR 0005. Công nghệ: `docs/research/2026-12-21-cong-nghe-game.md`. Repo công khai: file này và code không chứa tên thương hiệu hay số liệu Công thức thật; số liệu thật chỉ ở DB và `.local-artifacts/`.
 
 ## 1. Mục tiêu
 
