@@ -4,6 +4,10 @@ import {
   BeVietnamPro_600SemiBold,
   BeVietnamPro_700Bold,
 } from "@expo-google-fonts/be-vietnam-pro";
+import {
+  Baloo2_600SemiBold,
+  Baloo2_800ExtraBold,
+} from "@expo-google-fonts/baloo-2";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -118,6 +122,8 @@ function Root() {
     BeVietnamPro_500Medium,
     BeVietnamPro_600SemiBold,
     BeVietnamPro_700Bold,
+    Baloo2_600SemiBold, // font game (DESIGN.md: tên game, nút to, điểm)
+    Baloo2_800ExtraBold,
   });
   const [session, setSession] = useState<Session | null | undefined>();
   const [notice, setNotice] = useState<string | null>(null);

@@ -43,4 +43,6 @@ export const fontFamily = {
   medium: "BeVietnamPro_500Medium",
   semi: "BeVietnamPro_600SemiBold",
   bold: "BeVietnamPro_700Bold",
+  gameSemi: "Baloo2_600SemiBold",
+  gameBold: "Baloo2_800ExtraBold",
 };
