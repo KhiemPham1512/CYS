@@ -8,6 +8,8 @@ import {
   type GainNode,
 } from "react-native-audio-api";
 import type { MusicTrack, SfxName } from "../engine/types";
+import { MUSIC } from "../../../assets/brew/music";
+import { loopBounds } from "./loop";
 import { SFX_PRESETS } from "./presets";
 import { zzfxSamples } from "./zzfx";
 
@@ -15,6 +17,7 @@ export type AudioSettings = { music: boolean; sfx: boolean; volume: number }; //
 
 const FADE = 0.8; // giây, chuyển bài
 const MUSIC_LEVEL = 0.5; // nhạc nhỏ hơn hiệu ứng
+const ONCE: MusicTrack = "result"; // đoạn kết ca phát một lần, mọi bài khác lặp
 
 type Engine = {
   ctx: AudioContext;
@@ -96,19 +99,6 @@ export function playSfx(name: SfxName): void {
   }
 }
 
-// Nguồn nhạc của G10: require trong try là phụ thuộc tùy chọn của Metro, chưa có file thì không vỡ bundle.
-// Web: require mp3 trả URL chuỗi; native: số asset (thư viện tự tìm file).
-function musicSource(track: MusicTrack): number | string | undefined {
-  try {
-    const mod = require("../../../assets/brew/music") as {
-      MUSIC?: Record<MusicTrack, number>;
-    };
-    return mod.MUSIC?.[track];
-  } catch {
-    return undefined;
-  }
-}
-
 function fadeOut(en: Engine, p: Playing) {
   try {
     const t = en.ctx.currentTime;
@@ -124,11 +114,11 @@ function fadeOut(en: Engine, p: Playing) {
 // shortcut: giải mã cả bài vào RAM (~30 MB/bài 90 s stereo), chỉ giữ bài đang phát; máy yếu hết bộ nhớ thì chuyển sang phát luồng.
 async function startTrack(track: MusicTrack) {
   const en = getEngine();
-  const source = musicSource(track);
-  if (!en || source === undefined) return;
+  if (!en) return;
   const seq = ++loadSeq;
   try {
-    const buf = await en.ctx.decodeAudioData(source);
+    // Web: require mp3 trả URL chuỗi; native: số asset (thư viện tự tìm file).
+    const buf = await en.ctx.decodeAudioData(MUSIC[track]);
     if (seq !== loadSeq || wanted !== track || !settings.music) return; // đã đổi ý trong lúc tải
     if (playing) fadeOut(en, playing);
     const gain = en.ctx.createGain();
@@ -138,7 +128,15 @@ async function startTrack(track: MusicTrack) {
     gain.connect(en.music);
     const src = en.ctx.createBufferSource();
     src.buffer = buf;
-    src.loop = true;
+    if (track !== ONCE) {
+      const ch = Array.from({ length: buf.numberOfChannels }, (_, i) =>
+        buf.getChannelData(i)
+      );
+      const { start, end } = loopBounds(ch, buf.sampleRate);
+      src.loop = true;
+      src.loopStart = start;
+      src.loopEnd = end;
+    }
     src.connect(gain);
     src.start();
     playing = { track, src, gain };
@@ -149,7 +147,7 @@ async function startTrack(track: MusicTrack) {
 
 export function playMusic(track: MusicTrack): void {
   wanted = track;
-  if (!settings.music || playing?.track === track) return;
+  if (!settings.music || (playing?.track === track && track !== ONCE)) return;
   void startTrack(track);
 }
 
