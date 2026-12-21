@@ -29,9 +29,16 @@ $env:Path = "$StudioJbr\bin;D:\CNPM\NodeJS;$env:Path"
 
 $version = (Get-Content app.json -Raw | ConvertFrom-Json).expo.version
 
+# react-native-audio-api tải thư viện dựng sẵn bằng bash ở đường dẫn cứng C:\Program Files\Git (máy này cài Git chỗ khác):
+# tự chạy script tải bằng bash của Git đang dùng, rồi bỏ task đó của gradle.
+$gitUsrBin = Join-Path (Split-Path (Split-Path (Get-Command git).Source)) 'usr\bin'
+$env:Path = "$gitUsrBin;$env:Path" # script cần curl/unzip của Git
+& "$gitUsrBin\bash.exe" node_modules/react-native-audio-api/scripts/download-prebuilt-binaries.sh android skipffmpeg | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'audio-api prebuilt download failed' }
+
 Push-Location android
 try {
-  .\gradlew.bat assembleRelease '-PreactNativeArchitectures=arm64-v8a'
+  .\gradlew.bat assembleRelease '-PreactNativeArchitectures=arm64-v8a' -x ':react-native-audio-api:downloadPrebuiltBinaries'
   if ($LASTEXITCODE -ne 0) { throw 'gradle failed' }
 } finally { Pop-Location }
 
