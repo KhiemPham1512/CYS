@@ -27,7 +27,7 @@ export function RecipeSteps({
   current?: number;
 }) {
   const steps = resolveRecipe(recipe, options, doses);
-  const icon = compact ? 24 : 36;
+  const icon = compact ? 24 : 30;
   return (
     <View style={compact ? styles.listCompact : styles.list}>
       {steps.map((s, i) => {
@@ -72,8 +72,8 @@ const styles = themedStyles((c: Palette) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 4,
     borderRadius: 8,
   },
   rowCompact: { gap: 8, paddingVertical: 4, paddingHorizontal: 6 },

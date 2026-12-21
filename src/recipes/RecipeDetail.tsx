@@ -1,5 +1,6 @@
 // Trang một món của Sổ công thức: chọn Size / Độ ngọt / Đá (+ topping gọi thêm), hiện các bước đúng lượng.
-import { useEffect, useState } from "react";
+// Phần chọn ghim ở trên, mỗi mục một hàng; chỉ các bước cuộn, để đổi lựa chọn mà vẫn thấy bước (user 21/12).
+import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, ScrollView, View } from "react-native";
 import { Chip } from "../catalog/ItemPlacement";
 import { themedStyles } from "../theme/themedStyles";
@@ -11,8 +12,15 @@ import { Text } from "../ui/Text";
 import { defaultOptions, toggleAddon } from "./book";
 import { INGREDIENTS } from "./ingredients";
 import { RecipeSteps } from "./RecipeSteps";
-import { ICE_LABELS, sugarLabel } from "./resolve";
-import type { DrinkOptions, Recipe, ToppingDose } from "./types";
+import type { DrinkOptions, IceLevel, Recipe, ToppingDose } from "./types";
+
+// Nhãn ngắn trên nút: tên hàng ("Đường", "Đá") đã nói phần còn lại.
+const ICE_SHORT: Record<IceLevel, string> = {
+  nhieu: "Nhiều",
+  binhthuong: "Bình thường",
+  it: "Ít",
+  khong: "Không",
+};
 
 export function RecipeDetail({
   recipe,
@@ -39,53 +47,52 @@ export function RecipeDetail({
 
   const fixedSugar = recipe.sugars.length === 1;
   return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <View style={styles.head}>
-        <Pressable
-          style={styles.back}
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Về danh sách món"
-          hitSlop={6}
-        >
-          <View style={styles.backIcon}>
-            <Glyph name="chev" color={palette.accentDeep} size={24} />
+    <View style={styles.page}>
+      <View style={styles.pinned}>
+        <View style={styles.head}>
+          <Pressable
+            style={styles.back}
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="Về danh sách món"
+            hitSlop={6}
+          >
+            <View style={styles.backIcon}>
+              <Glyph name="chev" color={palette.accentDeep} size={24} />
+            </View>
+          </Pressable>
+          <View style={styles.headText}>
+            <Text style={styles.title} accessibilityRole="header">
+              {recipe.name}
+            </Text>
+            <Text style={styles.sub}>{recipe.group}</Text>
           </View>
-        </Pressable>
-        <View style={styles.headText}>
-          <Text style={styles.title} accessibilityRole="header">
-            {recipe.name}
-          </Text>
-          <Text style={styles.sub}>{recipe.group}</Text>
         </View>
-      </View>
 
-      <View style={styles.card}>
-        <Choice
-          label="Size"
-          fixed={recipe.sizes.length === 1 ? `Chỉ size ${o.size}` : null}
-          items={recipe.sizes.map((s) => ({ key: s, label: s }))}
-          value={o.size}
-          onPick={(size) => set({ size })}
-        />
-        <Choice
-          label="Độ ngọt"
-          fixed={fixedSugar ? "Độ ngọt cố định" : null}
-          items={recipe.sugars.map((s) => ({ key: s, label: sugarLabel(s) }))}
-          value={o.sugar}
-          onPick={(sugar) => set({ sugar })}
-        />
-        <Choice
-          label="Đá"
-          fixed={recipe.ices.length === 1 ? ICE_LABELS[o.ice] : null}
-          items={recipe.ices.map((s) => ({ key: s, label: ICE_LABELS[s] }))}
-          value={o.ice}
-          onPick={(ice) => set({ ice })}
-        />
-        {recipe.addons && doses.length > 0 && (
-          <View style={styles.field}>
-            <Text style={styles.label}>Topping gọi thêm</Text>
-            <View style={styles.chips}>
+        <View style={styles.card}>
+          <Choice
+            label="Size"
+            fixed={recipe.sizes.length === 1 ? `Chỉ ${o.size}` : null}
+            items={recipe.sizes.map((s) => ({ key: s, label: s }))}
+            value={o.size}
+            onPick={(size) => set({ size })}
+          />
+          <Choice
+            label="Đường"
+            fixed={fixedSugar ? "Cố định" : null}
+            items={recipe.sugars.map((s) => ({ key: s, label: `${s}%` }))}
+            value={o.sugar}
+            onPick={(sugar) => set({ sugar })}
+          />
+          <Choice
+            label="Đá"
+            fixed={recipe.ices.length === 1 ? ICE_SHORT[o.ice] : null}
+            items={recipe.ices.map((s) => ({ key: s, label: ICE_SHORT[s] }))}
+            value={o.ice}
+            onPick={(ice) => set({ ice })}
+          />
+          {recipe.addons && doses.length > 0 && (
+            <Row label="Thêm">
               {doses.map((d) => {
                 const on = o.addons.includes(d.item);
                 return (
@@ -96,6 +103,7 @@ export function RecipeDetail({
                       set({ addons: toggleAddon(o.addons, d.item) })
                     }
                     accessibilityRole="checkbox"
+                    accessibilityLabel={`Topping gọi thêm ${INGREDIENTS[d.item].name}`}
                     aria-checked={on}
                   >
                     <Text style={[styles.chipText, on && styles.chipTextOn]}>
@@ -105,27 +113,59 @@ export function RecipeDetail({
                   </Pressable>
                 );
               })}
-            </View>
+            </Row>
+          )}
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollBody}
+      >
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Các bước</Text>
+          <RecipeSteps recipe={recipe} options={o} doses={doses} />
+        </View>
+
+        {recipe.notes.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Ghi chú</Text>
+            {recipe.notes.map((n, i) => (
+              <Text key={i} style={styles.noteLine}>
+                • {n}
+              </Text>
+            ))}
           </View>
         )}
-      </View>
+      </ScrollView>
+    </View>
+  );
+}
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Các bước</Text>
-        <RecipeSteps recipe={recipe} options={o} doses={doses} />
-      </View>
-
-      {recipe.notes.length > 0 && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Ghi chú</Text>
-          {recipe.notes.map((n, i) => (
-            <Text key={i} style={styles.noteLine}>
-              • {n}
-            </Text>
-          ))}
-        </View>
-      )}
-    </ScrollView>
+// Một hàng chọn: tên bên trái, nút xếp ngang (nhiều nút thì vuốt ngang), cao cố định để phần ghim không phình.
+function Row({
+  label,
+  children,
+  group,
+}: {
+  label: string;
+  children: ReactNode;
+  group?: boolean;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <ScrollView
+        horizontal
+        style={styles.rowScroll}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        role={group ? "radiogroup" : undefined}
+        aria-label={label}
+      >
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -142,35 +182,36 @@ function Choice<K extends string | number>({
   value: K;
   onPick: (k: K) => void;
 }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      {fixed ? (
+  if (fixed)
+    return (
+      <View style={styles.field}>
+        <Text style={styles.label}>{label}</Text>
         <Text style={styles.fixed}>{fixed}</Text>
-      ) : (
-        <View style={styles.chips} role="radiogroup" aria-label={label}>
-          {items.map((it) => (
-            <Chip
-              key={it.key}
-              label={it.label}
-              selected={it.key === value}
-              onPress={() => onPick(it.key)}
-            />
-          ))}
-        </View>
-      )}
-    </View>
+      </View>
+    );
+  return (
+    <Row label={label} group>
+      {items.map((it) => (
+        <Chip
+          key={it.key}
+          label={it.label}
+          selected={it.key === value}
+          onPress={() => onPick(it.key)}
+        />
+      ))}
+    </Row>
   );
 }
 
 const styles = themedStyles((c: Palette) => ({
-  page: {
+  page: { flex: 1, width: "100%", maxWidth: 640, alignSelf: "center" },
+  pinned: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  scroll: { flex: 1 },
+  scrollBody: {
     padding: 16,
+    paddingTop: 10,
     paddingBottom: 120, // chừa chỗ thanh tab nổi
     gap: 12,
-    width: "100%",
-    maxWidth: 640,
-    alignSelf: "center",
   },
   head: { flexDirection: "row", alignItems: "center", gap: 4 },
   back: {
@@ -189,14 +230,15 @@ const styles = themedStyles((c: Palette) => ({
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 16,
-    padding: 14,
-    gap: 12,
+    padding: 12,
+    gap: 8,
   },
   cardTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
-  field: { gap: 6 },
-  label: { fontSize: 13, fontWeight: "600", color: c.muted },
-  fixed: { fontSize: 16, color: c.ink },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  field: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  label: { width: 52, fontSize: 13, fontWeight: "600", color: c.muted },
+  fixed: { flex: 1, fontSize: 16, color: c.ink },
+  rowScroll: { flex: 1 },
+  chips: { flexDirection: "row", alignItems: "center", gap: 8 },
   chip: {
     borderWidth: 1,
     borderColor: c.line,
