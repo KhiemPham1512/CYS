@@ -12,7 +12,6 @@ export type IconName =
   | "trash"
   | "card"
   | "pause"
-  | "turn"
   | "tools";
 
 export type GameIconProps = {
@@ -124,13 +123,6 @@ function renderPaths(name: IconName, color: string, s: StrokeProps) {
         <>
           <Line x1="9" y1="5" x2="9" y2="19" {...s} />
           <Line x1="15" y1="5" x2="15" y2="19" {...s} />
-        </>
-      );
-    case "turn":
-      return (
-        <>
-          <Path d="M19 12a7 7 0 1 1-2.1-5L19 9" {...s} />
-          <Path d="M19 4v5h-5" {...s} />
         </>
       );
     case "tools":

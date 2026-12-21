@@ -5,6 +5,8 @@ import {
   ZONES,
   cameraFor,
   isSwipe,
+  isSwipeDown,
+  isSwipeUp,
   isTap,
   nextZone,
 } from "./rig";
@@ -94,5 +96,26 @@ describe("cameraFor", () => {
       expect(fov).toBeGreaterThanOrEqual(40);
       expect(fov).toBeLessThanOrEqual(80);
     }
+  });
+});
+
+describe("isSwipeUp", () => {
+  it("đạt khi kéo lên rõ rệt (dy = -16, |dx| nhỏ)", () => {
+    expect(isSwipeUp(0, -16)).toBe(true);
+    expect(isSwipeUp(10, -16)).toBe(true);
+  });
+
+  it("không đạt khi kéo xuống, kéo ngắn hoặc chéo nhiều", () => {
+    expect(isSwipeUp(0, 16)).toBe(false);
+    expect(isSwipeUp(0, -15)).toBe(false);
+    expect(isSwipeUp(11, -16)).toBe(false);
+  });
+});
+
+describe("isSwipeDown", () => {
+  it("là gương của isSwipeUp", () => {
+    expect(isSwipeDown(0, 16)).toBe(true);
+    expect(isSwipeDown(0, -16)).toBe(false);
+    expect(isSwipeDown(11, 16)).toBe(false);
   });
 });

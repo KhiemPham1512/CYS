@@ -39,12 +39,12 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 
 ### 5.2 Màn chơi (màn dọc)
 
-- Trên: hàng khách (ảnh + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép**. Nút quay lưng sang **bàn trân châu**. Dưới cố định: chồng ly M/L (chai sốt socola để ngay trên), máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
+- Trên: hàng khách (ảnh + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép**. Vuốt lên ở Bàn đá để quay lưng sang **bàn trân châu**, vuốt xuống để quay lại. Dưới cố định: chồng ly M/L (chai sốt socola để ngay trên), máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
 - Một người làm: (1) chạm khách hoặc bong bóng → bill tự xác nhận, tem in ra; (2) chạm tem → lấy ly đúng size, dán tem (sai size bị trừ); (3) làm từng bước ở các khu theo thứ tự Công thức, ly đang chọn nhận nguyên liệu; có ca trà làm vật chứa trung gian; (4) khuấy, lắc, dầm: giữ nút; nắp, kem, tấm lót, băng keo: chạm; (5) chạm máy ép, rồi chạm khách để giao (đóng bịch tự động).
 
 ### 5.2b Giao diện 3D (làm lại, chốt với user 21/12/2026; thay phần vẽ của 5.2, luồng thao tác giữ nguyên)
 
-- **Cảnh 3D** (three.js qua react-three-fiber + expo-gl, xem `docs/research/2026-12-21-cong-nghe-3d.md`): góc nhìn người pha chế đứng trong quầy, camera nâng cao một chút. **Vuốt ngang** để camera trượt dọc quầy, không có thanh tab hay mũi tên (dạy trong Hướng dẫn). Thứ tự: Tủ lạnh đứng + tủ đông nằm (nắp lật) | **Bàn đá** (mở ca ở đây) | Tủ trà + máy ép. Nút **↻** quay 180° ra bàn trân châu. Chạm (ngón di chuyển ít) là chọn vật, kéo xa là vuốt.
+- **Cảnh 3D** (three.js qua react-three-fiber + expo-gl, xem `docs/research/2026-12-21-cong-nghe-3d.md`): góc nhìn người pha chế đứng trong quầy, camera nâng cao một chút. **Vuốt ngang** để camera trượt dọc quầy, không có thanh tab hay mũi tên (dạy trong Hướng dẫn). Thứ tự: Tủ lạnh đứng + tủ đông nằm (nắp lật) | **Bàn đá** (mở ca ở đây) | Tủ trà + máy ép. **Vuốt lên** ở Bàn đá quay 180° ra bàn trân châu, **vuốt xuống** quay lại (bỏ nút ↻, user chốt 22/12/2026; trình đọc màn hình dùng thao tác tùy chỉnh "Quay"). Chạm (ngón di chuyển ít) là chọn vật, kéo xa là vuốt.
 - **Lớp 2D phủ trên** cho mọi thứ cần đọc/bấm: dải khách **ghim ở trên** (không trượt theo camera), bong bóng, tem, thẻ công thức, nút, giờ, điểm.
 - Không có nhãn tên khu/trạm (vẫn có nhãn cho trình đọc màn hình). Ngoại lệ: **bình trà có nhãn ngắn chữ to in trên thân bình**, màu nước theo loại trà.
 - Nhắc nhận đơn: chấm "!" nhỏ nhấp nháy trên đầu khách + khách nhún, không chữ (ca đầu ở Dễ có chữ nhỏ một lần).
@@ -57,7 +57,7 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 - **Khó:** chạm lại cửa/nắp đang mở để đóng; mở lâu có vòng đếm giờ đổi màu trên cửa.
 - **Máy yếu:** tự giảm tải khi < 25 khung/giây (native không hạ được độ phân giải: giảm vật/vật liệu, tắt hiệu ứng).
 - **Chủ đề riêng của game** (mọi màn game, không theo chủ đề hồng/xanh của app): kiểu kẹo ngọt game di động nhưng **trong, sạch** (nền sáng, màu tươi vừa phải: bạc hà, vàng xoài, tím nho), tên game là bảng hiệu treo trên quầy, chữ dày có viền + bóng nhiều lớp (lớp 2D), các chữ rơi xuống. Font **Baloo 2** (OFL, có tiếng Việt) cho tên game, nút to, điểm; chữ nhỏ giữ Be Vietnam Pro. Ô "Mini game" ở trang Chức năng hiện bảng tên game thu nhỏ.
-- Hướng dẫn: cập nhật ảnh giao diện mới (vuốt ngang, ↻, Dụng cụ, "!" trên khách); không dạy trong ca.
+- Hướng dẫn: cập nhật ảnh giao diện mới (vuốt ngang, vuốt lên/xuống để quay, Dụng cụ, "!" trên khách); không dạy trong ca.
 - Thứ tự làm: lát đầu (Bàn đá + dải khách + dải dưới + ly 3D) → đo trên Xiaomi + vivo Android 9 → Tủ lạnh/tủ đông → Tủ trà → Bàn trân châu → Hướng dẫn. ADR 0005 viết sau khi đo trên vivo.
 
 ### 5.3 Độ khó (cùng thực đơn, đủ size, đủ lựa chọn đường/đá ở mọi độ khó)

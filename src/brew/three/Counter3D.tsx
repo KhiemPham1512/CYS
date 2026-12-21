@@ -18,13 +18,21 @@ import { Text } from "../../ui/Text";
 import type { GameAction, GameState } from "../engine/types";
 import { idleHint } from "../play/feed";
 import { GAME, GAME_FONT } from "../play/gameTheme";
-import { RoundButton } from "../play/RoundButton";
 import { ColdZone, PearlTable, TeaZone } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
 import { Cup3D } from "./Cup3D";
 import { IceBench3D, PlaceholderZones } from "./IceBench3D";
 import { isTargetOpen, pickAction, type PickTarget } from "./pick";
-import { BENCH_ZONE, cameraFor, isSwipe, isTap, nextZone, ZONE_X } from "./rig";
+import {
+  BENCH_ZONE,
+  cameraFor,
+  isSwipe,
+  isSwipeDown,
+  isSwipeUp,
+  isTap,
+  nextZone,
+  ZONE_X,
+} from "./rig";
 
 // Ly đứng trước tủ đá (bên phải), không che lưới khay topping ở giữa.
 const CUP_OFFSET_X = 0.7;
@@ -249,16 +257,30 @@ export function Counter3D({
   };
 
   // Giữ tham chiếu mới nhất vì PanResponder chỉ tạo một lần khi gắn.
-  const swipeRef = useRef({ zone, hasPanel: false, onZone });
-  swipeRef.current = { zone, hasPanel: panel !== null, onZone };
+  const swipeRef = useRef({ zone, back, hasPanel: false, onZone, onBack });
+  swipeRef.current = { zone, back, hasPanel: panel !== null, onZone, onBack };
+  // Kéo lên chỉ bắt ở mặt trước Bàn đá: khu khác còn bảng 2D cuộn dọc.
+  const canTurnUp = (dx: number, dy: number) =>
+    swipeRef.current.zone === BENCH_ZONE &&
+    !swipeRef.current.back &&
+    isSwipeUp(dx, dy);
+  const canTurnDown = (dx: number, dy: number) =>
+    swipeRef.current.back && isSwipeDown(dx, dy);
 
   const panResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) =>
-        !swipeRef.current.hasPanel && isSwipe(g.dx, g.dy),
+        !swipeRef.current.hasPanel &&
+        (isSwipe(g.dx, g.dy) || canTurnUp(g.dx, g.dy)),
+      // Kéo xuống ở bàn trân châu bắt pha bubble: bảng 2D đang cuộn được ưu tiên.
+      onMoveShouldSetPanResponder: (_, g) =>
+        !swipeRef.current.hasPanel && canTurnDown(g.dx, g.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
-        swipeRef.current.onZone(nextZone(swipeRef.current.zone, g.dx));
+        if (canTurnUp(g.dx, g.dy)) swipeRef.current.onBack(true);
+        else if (canTurnDown(g.dx, g.dy)) swipeRef.current.onBack(false);
+        else if (isSwipe(g.dx, g.dy))
+          swipeRef.current.onZone(nextZone(swipeRef.current.zone, g.dx));
       },
     })
   ).current;
@@ -277,7 +299,16 @@ export function Counter3D({
   return (
     <View
       style={[s.root, { width, height }]}
-      accessibilityLabel="Quầy pha chế, vuốt ngang để đổi khu"
+      accessibilityLabel="Quầy pha chế, vuốt ngang để đổi khu, vuốt lên để quay ra bàn trân châu, vuốt xuống để quay lại"
+      accessibilityActions={[
+        {
+          name: "turn",
+          label: back
+            ? "Quay lại quầy pha chế"
+            : "Quay lưng sang bàn trân châu",
+        },
+      ]}
+      onAccessibilityAction={() => onBack(!back)}
       {...panResponder.panHandlers}
     >
       {/* Lớp 3D nền: tắt pointerEvents để mọi thao tác qua CaptureView và lớp 2D. */}
@@ -381,16 +412,6 @@ export function Counter3D({
         </View>
       ) : null}
 
-      <View style={s.turnBtn}>
-        <RoundButton
-          kind="view"
-          icon="turn"
-          label="Quay"
-          a11y={back ? "Quay lại quầy pha chế" : "Quay lưng sang bàn trân châu"}
-          onPress={() => onBack(!back)}
-        />
-      </View>
-
       {panel ? (
         <ItemSheet
           key={panel.key}
@@ -463,10 +484,5 @@ const s = StyleSheet.create({
     fontFamily: GAME_FONT.bold,
     fontSize: 13,
     color: GAME.ink,
-  },
-  turnBtn: {
-    position: "absolute",
-    left: 8,
-    bottom: 8,
   },
 });
