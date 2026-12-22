@@ -11,36 +11,27 @@ import type { Customer, GameAction, GameState } from "../engine/types";
 import { CustomerBand3D } from "../three/customer/CustomerBand3D";
 import { placeBubbles, type Bubbles } from "./feed";
 import { ACTION, GAME, GAME_FONT } from "./gameTheme";
+import { BAR_H, bandH, customerSlot } from "./layout";
 import { orderAlerts } from "./tools";
-
-const BAR_H = 6;
-const LANE_H = 56; // làn bong bóng phía trên (nhiều ô: 2 làn theo ô chẵn/lẻ) để không che mặt khách, không mất câu
-
-const sceneH = (w: number) => Math.round(w * 0.9); // cao dải khách 3D
-
-/** Kích thước một ô theo bề ngang hàng và số khách tối đa của độ khó; h gồm cả dải bong bóng. */
-export function customerSlot(width: number, slots: number) {
-  const w = Math.floor(Math.min(130, (width - 8) / Math.max(1, slots)));
-  const band = LANE_H * (slots > 1 ? 2 : 1);
-  return { w, band, h: band + sceneH(w) + BAR_H + 6 };
-}
 
 export const CustomerRow = memo(function CustomerRow({
   state,
   dispatch,
   bubbles,
   width,
+  slotMax,
 }: {
   state: GameState;
   dispatch: (a: GameAction) => void;
   bubbles: Bubbles;
   width: number;
+  slotMax: number; // màn thấp thì thu nhỏ khách (layout.ts)
 }) {
   const reduceMotion = useReduceMotion();
   const { palette } = useTheme();
   const alerts = orderAlerts(state);
   const slots = state.config.maxCustomers;
-  const { w, band, h } = customerSlot(width, slots);
+  const { w, band, h } = customerSlot(width, slots, slotMax);
   const rowW = w * slots;
   const bubbleW = Math.min(width - 8, Math.max(w * 1.6, 200));
   const shown = state.customers.slice(0, slots);
@@ -73,7 +64,7 @@ export const CustomerRow = memo(function CustomerRow({
           slots={slots}
           slotW={w}
           width={width}
-          height={sceneH(w)}
+          height={bandH(w)}
           alerts={alerts}
           capColor={palette.accentDeep}
           reduceMotion={reduceMotion}
@@ -212,7 +203,7 @@ function Slot({
       accessibilityLabel={label}
       style={{ width: w, opacity: done ? 0.55 : 1 }}
     >
-      <View style={{ height: sceneH(w) }} />
+      <View style={{ height: bandH(w) }} />
       {alert ? (
         <Animated.View
           pointerEvents="none"

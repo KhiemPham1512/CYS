@@ -7,30 +7,53 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from "react";
-import { PanResponder, StyleSheet, View } from "react-native";
+import {
+  PanResponder,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
 import * as THREE from "three";
 import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
 import { useReduceMotion } from "../../ui/motion";
 import { Text } from "../../ui/Text";
 import type { GameAction, GameState } from "../engine/types";
+import { INGREDIENT_COLOR } from "../art/palette";
+import { ActionBubble, BUBBLE_H, BUBBLE_W } from "../play/ActionBubble";
 import { idleHint } from "../play/feed";
 import { GAME, GAME_FONT } from "../play/gameTheme";
+import { HandPitcher, type HandHandle } from "../play/HandPitcher";
+import {
+  dropTea,
+  FILL_RATE,
+  pendingAction,
+  shownTarget,
+  teaPlan,
+} from "../play/pour";
 import { PearlTable } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
-import { PitcherSheet } from "../play/zones/PitcherSheet";
+import { pitcherText } from "../play/zones/logic";
 import { Cold3D } from "./Cold3D";
 import { COLD_CUP_OFFSET_X } from "./cold";
+import {
+  benchLayout,
+  COUNTER_Y,
+  CUP_STAND_Z,
+  cupHeight,
+  type BenchLayout,
+} from "./bench";
 import { Cup3D } from "./Cup3D";
 import { IceBench3D, PlaceholderZones } from "./IceBench3D";
 import {
   isTargetOpen,
   pickAction,
   pickFromHits,
+  targetItem,
   type PickTarget,
-  PITCHER_PANEL_KEY,
 } from "./pick";
 import {
   BENCH_ZONE,
@@ -41,10 +64,11 @@ import {
   isSwipeUp,
   isTap,
   nextZone,
+  projectToScreen,
   TEA_ZONE,
   ZONE_X,
 } from "./rig";
-import { TEA_CUP_OFFSET_X, TEA_CUP_Z } from "./tea";
+import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
 import { Tea3D } from "./Tea3D";
 
 // Ly đứng trước tủ đá (bên phải), không che lưới khay topping ở giữa.
@@ -60,6 +84,7 @@ export type Counter3DProps = {
   back: boolean;
   onZone: (i: number) => void;
   onBack: (b: boolean) => void;
+  onLine: (item: IngredientId) => void; // trà đong theo Vạch ly: mở màn rót
   temOrderId?: string;
   glowSize?: Size;
   showFps?: boolean;
@@ -69,9 +94,26 @@ export type Counter3DProps = {
 type PickFn = (x: number, y: number) => PickTarget | undefined;
 type OpenPanel = Panel & { key: string };
 type LiftedItem = { item: IngredientId; x: number; y: number };
+/** Một lần chạm: chạm/giữ/múc/kéo. `dx, dy` đổi tọa độ trang sang tọa độ trong cảnh. */
+type Press = {
+  phase: "press" | "name" | "fill" | "drag" | "mixPress" | "mixDrag";
+  target?: PickTarget;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+};
 
+const PITCHER_AT: Partial<Record<number, BenchLayout["pitcher"]>> = {
+  [BENCH_ZONE]: benchLayout().pitcher,
+  [TEA_ZONE]: teaLayout().pitcher,
+};
 const CAM_LAMBDA = 6;
-const NEED_TEM_MS = 1_500;
+const TOAST_MS = 1_800;
+const HOLD_NAME_MS = 250; // giữ lâu hơn chạm: hiện tên, hoặc múc khi đang cầm ca
+const SLIDE_OFF_PX = 30; // trượt ngón khỏi thùng chừng này là chốt lượng
+const EDGE_PX = 28;
+const EDGE_MS = 350; // giữ ca ở mép màn chừng này thì sang khu bên cạnh
 const LIFT_MS = 1_000;
 const LIFT_PILL_W = 168; // bề rộng ước chừng của tên dài nhất, để không tràn mép phải
 
@@ -204,6 +246,7 @@ export function Counter3D({
   back,
   onZone,
   onBack,
+  onLine,
   temOrderId,
   glowSize,
   showFps = false,
@@ -214,16 +257,29 @@ export function Counter3D({
   // Cửa mở cục bộ ở Dễ/Vừa (tủ lạnh, tủ đông, cánh kéo tủ trà); Khó theo openDoors của lõi.
   const [coldOpen, setColdOpen] = useState<Set<string>>(() => new Set());
   const [lifted, setLifted] = useState<LiftedItem | null>(null);
-  const [needTem, setNeedTem] = useState(false);
+  const [toast, setToast] = useState<string>();
+  const [hand, setHand] = useState<IngredientId>(); // ca riêng của loại trà đang cầm
+  const [dragging, setDragging] = useState<"tea" | "mix">();
   const [fps, setFps] = useState(0);
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const sceneAt = useRef({ x: 0, y: 0 }); // góc trái trên của cảnh trên màn
 
   const pickRef = useRef<PickFn | undefined>(undefined);
   const setPickFn = useCallback((fn: PickFn | undefined) => {
     pickRef.current = fn;
   }, []);
 
-  const tapOrigin = useRef<{ x: number; y: number } | null>(null);
-  const needTemTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+  const press = useRef<Press | null>(null);
+  const handRef = useRef<HandHandle>(null);
+  const mixRef = useRef<HandHandle>(null); // ca chung đang kéo (ca riêng có thể vẫn nằm chờ)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const edgeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const edgeUsed = useRef(false); // đã sang khu ở lần áp mép này, phải rời mép mới sang tiếp
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   );
   const liftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -241,15 +297,11 @@ export function Counter3D({
     setLifted(null);
   }, [zone, back]);
 
-  useEffect(() => {
-    if (temOrderId) setNeedTem(false);
-  }, [temOrderId]);
-
   useEffect(
     () => () => {
-      if (needTemTimer.current !== undefined) {
-        clearTimeout(needTemTimer.current);
-      }
+      clearTimeout(toastTimer.current);
+      clearTimeout(holdTimer.current);
+      clearTimeout(edgeTimer.current);
       if (liftTimer.current !== undefined) {
         clearTimeout(liftTimer.current);
       }
@@ -257,15 +309,10 @@ export function Counter3D({
     []
   );
 
-  const showNeedTem = useCallback(() => {
-    setNeedTem(true);
-    if (needTemTimer.current !== undefined) {
-      clearTimeout(needTemTimer.current);
-    }
-    needTemTimer.current = setTimeout(() => {
-      needTemTimer.current = undefined;
-      setNeedTem(false);
-    }, NEED_TEM_MS);
+  const showToast = useCallback((text: string) => {
+    setToast(text);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(undefined), TOAST_MS);
   }, []);
 
   const showLift = useCallback((item: IngredientId, x: number, y: number) => {
@@ -297,11 +344,27 @@ export function Counter3D({
     }
     if (res.lift) showLift(res.lift, x, y);
     if (res.panel) setPanel(res.panel);
-    if (res.needTem) showNeedTem();
+    if (res.needTem) showToast("Chọn tem trước");
+    if (res.pitcher) showToast(pitcherText(state));
+    if (res.tea) takeTea(res.tea);
+  };
+
+  const takeTea = (item: IngredientId) => {
+    const plan = teaPlan(state, item);
+    if (!plan) return showToast("Chưa có ly để pha");
+    if (plan.mode === "line") {
+      setHand(undefined);
+      return onLine(item);
+    }
+    if (hand === item) return showToast("Nhấn giữ thùng để múc");
+    setHand(item);
+    showToast(`${INGREDIENTS[item].name}: nhấn giữ thùng để múc`);
   };
 
   // Giữ tham chiếu mới nhất vì PanResponder chỉ tạo một lần khi gắn.
   const swipeRef = useRef({ zone, back, hasPanel: false, onZone, onBack });
+  // Đang giữ, múc hoặc kéo ca thì ngón tay không được tính là vuốt đổi khu.
+  const busy = () => press.current !== null && press.current.phase !== "press";
   swipeRef.current = { zone, back, hasPanel: panel !== null, onZone, onBack };
   // Kéo lên chỉ bắt ở mặt trước Bàn đá: khu khác còn bảng 2D cuộn dọc.
   const canTurnUp = (dx: number, dy: number) =>
@@ -314,11 +377,12 @@ export function Counter3D({
   const panResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) =>
+        !busy() &&
         !swipeRef.current.hasPanel &&
         (isSwipe(g.dx, g.dy) || canTurnUp(g.dx, g.dy)),
       // Kéo xuống ở bàn trân châu bắt pha bubble: bảng 2D đang cuộn được ưu tiên.
       onMoveShouldSetPanResponder: (_, g) =>
-        !swipeRef.current.hasPanel && canTurnDown(g.dx, g.dy),
+        !busy() && !swipeRef.current.hasPanel && canTurnDown(g.dx, g.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
         if (canTurnUp(g.dx, g.dy)) swipeRef.current.onBack(true);
@@ -331,6 +395,227 @@ export function Counter3D({
 
   const canTap = !back && panel === null;
   const selectedCup = state.cups.find((c) => c.id === state.selectedCupId);
+  // Ly và ca đi theo ly đang chọn.
+  const cupX =
+    (ZONE_X[zone] ?? 0) +
+    (zone === COLD_ZONE
+      ? COLD_CUP_OFFSET_X
+      : zone === TEA_ZONE
+        ? TEA_CUP_OFFSET_X
+        : CUP_OFFSET_X);
+  const cupZ = zone === TEA_ZONE ? TEA_CUP_Z : CUP_STAND_Z;
+  const hasCup = selectedCup !== undefined && !selectedCup.sealed;
+  const mix = pitcherFill(selectedCup?.pitcher ?? []);
+
+  /** Miệng và đáy ly trên màn (camera đã đứng yên ở khu hiện tại). */
+  const cupOnScreen = () => {
+    const pose = cameraFor(width / Math.max(1, height), zone, back);
+    const h = cupHeight(selectedCup?.size ?? "M");
+    const at = (y: number) =>
+      projectToScreen([cupX, y, cupZ], pose, width, height);
+    return { top: at(COUNTER_Y + h), bottom: at(COUNTER_Y) };
+  };
+  const near = (
+    x: number,
+    y: number,
+    { top, bottom }: ReturnType<typeof cupOnScreen>,
+    pad: number
+  ) =>
+    x > Math.min(top.x, bottom.x) - pad &&
+    x < Math.max(top.x, bottom.x) + pad &&
+    y > Math.min(top.y, bottom.y) - pad &&
+    y < Math.max(top.y, bottom.y) + pad;
+  const overCup = (x: number, y: number) =>
+    hasCup && !back && near(x, y, cupOnScreen(), 44);
+  /** Trên ca chung (Tủ trà: trước mặt ly; Bàn đá: ngăn trên). */
+  const overPitcher = (x: number, y: number) => {
+    const p = PITCHER_AT[zone];
+    if (!p || !hasCup || back) return false;
+    const pose = cameraFor(width / Math.max(1, height), zone, back);
+    const at = (py: number) =>
+      projectToScreen([p.x, py, p.z], pose, width, height);
+    return near(x, y, { top: at(p.y + p.h), bottom: at(p.y) }, 30);
+  };
+
+  const clearEdge = () => {
+    clearTimeout(edgeTimer.current);
+    edgeTimer.current = undefined;
+  };
+  const dragTo = (x: number, y: number) => {
+    const jug = press.current?.phase === "mixDrag" ? mixRef : handRef;
+    jug.current?.move(x, y);
+    const side = x < EDGE_PX ? 1 : x > width - EDGE_PX ? -1 : 0;
+    if (side === 0) {
+      clearEdge();
+      edgeUsed.current = false;
+    } else if (!edgeUsed.current && edgeTimer.current === undefined) {
+      edgeTimer.current = setTimeout(() => {
+        edgeTimer.current = undefined;
+        edgeUsed.current = true;
+        const now = swipeRef.current;
+        const next = nextZone(now.zone, side);
+        if (next !== now.zone) now.onZone(next);
+      }, EDGE_MS);
+    }
+  };
+
+  /** Thả ca riêng: lên ly hoặc ca chung thì đổ (pour.ts quyết), còn lại ca nằm chờ ở góc. */
+  const pourHand = (x: number, y: number) => {
+    const over = overCup(x, y)
+      ? "cup"
+      : overPitcher(x, y)
+        ? "pitcher"
+        : undefined;
+    const actions = hand
+      ? dropTea(state, hand, handRef.current?.ml() ?? 0, over)
+      : [];
+    if (!actions.length) return handRef.current?.dock();
+    actions.forEach(dispatch);
+    setHand(undefined);
+    if (teaPlan(state, hand!)?.mix && actions.length === 1)
+      showToast("Đã đổ vào ca chung");
+  };
+
+  const onHold = () => {
+    const p = press.current;
+    if (!p || p.phase !== "press" || !p.target) return;
+    const item = targetItem(p.target, toppingLayout);
+    if (!item) return;
+    if (p.target.kind === "item" && hand === item) {
+      p.phase = "fill";
+      handRef.current?.move(p.x, p.y);
+      handRef.current?.fill();
+      return;
+    }
+    p.phase = "name";
+    clearTimeout(liftTimer.current);
+    setLifted({ item, x: p.x, y: p.y });
+  };
+
+  const startPress = (e: GestureResponderEvent) => {
+    const { pageX, pageY, locationX: x, locationY: y } = e.nativeEvent;
+    const target = pickRef.current?.(x, y);
+    press.current = {
+      phase: target?.kind === "pitcher" ? "mixPress" : "press",
+      target,
+      x,
+      y,
+      dx: x - pageX,
+      dy: y - pageY,
+    };
+    clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(onHoldRef.current, HOLD_NAME_MS);
+  };
+
+  const movePress = (e: GestureResponderEvent) => {
+    const p = press.current;
+    if (!p) return;
+    const x = e.nativeEvent.pageX + p.dx;
+    const y = e.nativeEvent.pageY + p.dy;
+    if (p.phase === "drag" || p.phase === "mixDrag") return dragTo(x, y);
+    const far = Math.hypot(x - p.x, y - p.y);
+    if (p.phase === "press" && !isTap(x - p.x, y - p.y))
+      clearTimeout(holdTimer.current);
+    if (p.phase === "fill" && far > SLIDE_OFF_PX) {
+      handRef.current?.stop();
+      p.phase = "drag";
+      setDragging("tea");
+      dragTo(x, y);
+    }
+    if (p.phase === "mixPress" && !isTap(x - p.x, y - p.y)) {
+      p.phase = "mixDrag";
+      setDragging("mix");
+    }
+  };
+
+  const endPress = (e?: GestureResponderEvent) => {
+    const p = press.current;
+    press.current = null;
+    clearTimeout(holdTimer.current);
+    clearEdge();
+    edgeUsed.current = false;
+    setDragging(undefined);
+    if (!p) return;
+    const x = e ? e.nativeEvent.pageX + p.dx : -1;
+    const y = e ? e.nativeEvent.pageY + p.dy : -1;
+    switch (p.phase) {
+      case "press":
+      case "mixPress":
+        if (e && p.target && isTap(x - p.x, y - p.y))
+          handlePick(p.target, p.x, p.y);
+        return;
+      case "name":
+        setLifted(null);
+        return;
+      case "fill": {
+        const had = (handRef.current?.ml() ?? 0) >= 10;
+        handRef.current?.empty();
+        handRef.current?.dock();
+        if (had) showToast("Đã đổ trà lại vào thùng");
+        return;
+      }
+      case "drag":
+        if (e && !isTap(x - p.x, y - p.y)) pourHand(x, y);
+        else handRef.current?.dock();
+        return;
+      case "mixDrag":
+        if (e && mix.item && overCup(x, y)) dispatch({ type: "transfer" });
+        return;
+    }
+  };
+
+  // Đổi ly, hết ly hoặc quay lưng: cất ca trên tay (mỗi ly đong một kiểu) và bỏ cử chỉ đang dở.
+  const endLive = useRef(endPress);
+  endLive.current = endPress;
+  useEffect(() => {
+    endLive.current();
+    setHand(undefined);
+  }, [state.selectedCupId, hasCup, back]);
+
+  // Hẹn giờ giữ chạy sau lần vẽ đã đặt nó: đọc hàm mới nhất.
+  const onHoldLive = useRef(onHold);
+  onHoldLive.current = onHold;
+  const onHoldRef = useRef(() => onHoldLive.current());
+
+  // Ca đang nằm chờ ở góc: chạm khi còn rỗng là cất, kéo là cầm đi tiếp.
+  const grab = {
+    onGrant: (e: GestureResponderEvent) => {
+      const { pageX, pageY } = e.nativeEvent;
+      const o = sceneAt.current;
+      press.current = {
+        phase: "drag",
+        x: pageX - o.x,
+        y: pageY - o.y,
+        dx: -o.x,
+        dy: -o.y,
+      };
+      setDragging("tea");
+    },
+    onMove: movePress,
+    onRelease: (e: GestureResponderEvent) => {
+      const p = press.current;
+      const tapped =
+        p &&
+        isTap(
+          e.nativeEvent.pageX + p.dx - p.x,
+          e.nativeEvent.pageY + p.dy - p.y
+        );
+      if (tapped && (handRef.current?.ml() ?? 0) < 10) setHand(undefined);
+      endPress(e);
+    },
+    onTerminate: () => endPress(),
+  };
+
+  const pending = pendingAction(state);
+  const bubbleAt = () => {
+    if (back) return { left: width - BUBBLE_W - 8, top: 8 };
+    const { top } = cupOnScreen();
+    return {
+      left: clamp(top.x - BUBBLE_W / 2, 4, width - BUBBLE_W - 4),
+      top: clamp(top.y - BUBBLE_H - 8, 4, height - BUBBLE_H - 4),
+    };
+  };
+
   const mutableLayout = useMemo(() => [...toppingLayout], [toppingLayout]);
   const zp = {
     state,
@@ -342,6 +627,12 @@ export function Counter3D({
 
   return (
     <View
+      ref={rootRef}
+      onLayout={() =>
+        rootRef.current?.measureInWindow((x, y) => {
+          sceneAt.current = { x, y };
+        })
+      }
       style={[s.root, { width, height }]}
       // Không còn nút Quay: trình đọc màn hình dùng thao tác tùy chỉnh trên vùng quầy.
       // shortcut: iOS cần accessible trên View này (sẽ gộp các nút con), thêm nút ẩn riêng khi phát hành iOS.
@@ -377,6 +668,7 @@ export function Counter3D({
             toppingLayout={toppingLayout}
             isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
             glowSize={glowSize}
+            pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
           />
           <Cold3D
@@ -394,15 +686,9 @@ export function Counter3D({
           {selectedCup ? (
             <Cup3D
               cup={selectedCup}
-              x={
-                (ZONE_X[zone] ?? 0) +
-                (zone === COLD_ZONE
-                  ? COLD_CUP_OFFSET_X
-                  : zone === TEA_ZONE
-                    ? TEA_CUP_OFFSET_X
-                    : CUP_OFFSET_X)
-              }
-              z={zone === TEA_ZONE ? TEA_CUP_Z : undefined}
+              x={cupX}
+              z={cupZ}
+              glow={(dragging !== undefined || hand !== undefined) && hasCup}
             />
           ) : null}
           <PickBridge onReady={setPickFn} />
@@ -415,26 +701,11 @@ export function Counter3D({
       <View
         style={StyleSheet.absoluteFill}
         onStartShouldSetResponder={() => canTap}
-        onResponderGrant={(e) => {
-          tapOrigin.current = {
-            x: e.nativeEvent.pageX,
-            y: e.nativeEvent.pageY,
-          };
-        }}
-        onResponderTerminate={() => {
-          tapOrigin.current = null;
-        }}
-        onResponderRelease={(e) => {
-          const start = tapOrigin.current;
-          tapOrigin.current = null;
-          if (!start) return;
-          const dx = e.nativeEvent.pageX - start.x;
-          const dy = e.nativeEvent.pageY - start.y;
-          if (!isTap(dx, dy)) return;
-          const { locationX, locationY } = e.nativeEvent;
-          const target = pickRef.current?.(locationX, locationY);
-          if (target) handlePick(target, locationX, locationY);
-        }}
+        onResponderTerminationRequest={() => !busy()}
+        onResponderGrant={startPress}
+        onResponderMove={movePress}
+        onResponderTerminate={() => endPress()}
+        onResponderRelease={endPress}
       />
 
       {/* Phủ giao diện 2D cũ khi quay ra bàn trân châu (chưa dựng 3D). */}
@@ -448,6 +719,46 @@ export function Counter3D({
         <View style={s.overlay} pointerEvents="box-none">
           {overlay}
         </View>
+      ) : null}
+
+      {pending && !panel ? (
+        <ActionBubble
+          key={`${selectedCup?.id}-${pending.kind}-${pending.into ?? ""}`}
+          action={pending}
+          {...bubbleAt()}
+          dispatch={dispatch}
+        />
+      ) : null}
+
+      {hand && !back ? (
+        <HandPitcher
+          key={hand}
+          ref={handRef}
+          color={INGREDIENT_COLOR[hand]}
+          rate={FILL_RATE[state.config.difficulty]}
+          target={shownTarget(
+            state,
+            teaPlan(state, hand)?.target,
+            selectedCup?.size ?? "M"
+          )}
+          showNumber={state.config.inputMode === "buttons"}
+          label={INGREDIENTS[hand].name}
+          width={width}
+          height={height}
+          grab={grab}
+        />
+      ) : null}
+      {dragging === "mix" ? (
+        <HandPitcher
+          ref={mixRef}
+          color={mix.item ? INGREDIENT_COLOR[mix.item] : GAME.surface}
+          rate={0}
+          fixedMl={mix.fill * 1000}
+          showNumber={false}
+          label="trà chung"
+          width={width}
+          height={height}
+        />
       ) : null}
 
       {!selectedCup && !panel ? (
@@ -464,10 +775,10 @@ export function Counter3D({
         </View>
       ) : null}
 
-      {needTem ? (
+      {toast ? (
         <View style={s.toastWrap} pointerEvents="none">
           <View style={s.toastPill} accessibilityLiveRegion="polite">
-            <Text style={s.toastText}>Chọn tem trước</Text>
+            <Text style={s.toastText}>{toast}</Text>
           </View>
         </View>
       ) : null}
@@ -480,13 +791,7 @@ export function Counter3D({
         </View>
       ) : null}
 
-      {panel?.key === PITCHER_PANEL_KEY ? (
-        <PitcherSheet
-          state={state}
-          dispatch={dispatch}
-          onClose={() => setPanel(null)}
-        />
-      ) : panel ? (
+      {panel ? (
         <ItemSheet
           key={panel.key}
           state={state}

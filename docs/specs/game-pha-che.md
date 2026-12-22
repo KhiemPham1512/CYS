@@ -2,6 +2,8 @@
 
 Chốt với user 21/12/2026 (grilling 4 vòng). Thuật ngữ: `GLOSSARY.md` (Công thức, Mini game). Quyết định lưu trữ: ADR 0004. Vẽ bằng 3D thật: ADR 0005. Công nghệ: `docs/research/2026-12-21-cong-nghe-game.md`. Repo công khai: file này và code không chứa tên thương hiệu hay số liệu Công thức thật; số liệu thật chỉ ở DB và `.local-artifacts/`.
 
+> Cách nhập lượng, nút Khuấy/Lắc/Dầm (§5.2b, §5.3) đang được thay bằng thao tác tay: `docs/specs/game-thao-tac-tay.md`.
+
 ## 1. Mục tiêu
 
 Nhân viên học thuộc Công thức pha chế của chuỗi: tra trong **Sổ công thức** và luyện trong game **Pha Lẹ Kẻo Trễ** (thay trò đánh boss ở mục Mini game). Một người chơi làm hết việc của cả ca (order, pha chế, múc trà, ép, giao); lõi game viết sao cho sau này chia vai cho nhiều người chơi.
@@ -40,7 +42,7 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 ### 5.2 Màn chơi (màn dọc)
 
 - Trên: hàng khách (khách 3D + bong bóng đơn + thanh kiên nhẫn). Giữa: quầy vuốt ngang 3 khu: **Tủ lạnh đứng + tủ đông** | **Bàn đá** (ngăn sốt cửa kéo, cúp đong trên cửa tủ, 9 khay topping có nắp, ngăn đá) | **Tủ trà + máy ép** (tủ trà là tủ mát nằm, 2 cánh kính kéo trên mặt, 9 thùng inox đựng trà; nước lọc, ca trà, máy ép trên quầy nhỏ bên phải). Vuốt lên ở Bàn đá để quay lưng sang **bàn trân châu**, vuốt xuống để quay lại. Dưới cố định: chồng ly M/L (chai sốt socola để ngay trên), máy in tem, các ly đang làm (chọn một ly), nút thẻ công thức, nút Đổ bỏ, đồng hồ ca, điểm.
-- Một người làm: (1) chạm khách hoặc bong bóng → bill tự xác nhận, tem in ra; (2) chạm tem → lấy ly đúng size, dán tem (sai size bị trừ); (3) làm từng bước ở các khu theo thứ tự Công thức, ly đang chọn nhận nguyên liệu; có ca trà làm vật chứa trung gian; (4) khuấy, lắc, dầm: giữ nút; nắp, kem, tấm lót, băng keo: chạm; (5) chạm máy ép, rồi chạm khách để giao (đóng bịch tự động).
+- Một người làm: (1) chạm khách hoặc bong bóng → bill tự xác nhận, tem in ra; (2) chạm tem → lấy ly đúng size, dán tem (sai size bị trừ); (3) làm từng bước ở các khu theo thứ tự Công thức, ly đang chọn nhận nguyên liệu; có ca trà làm vật chứa trung gian; (4) khuấy, lắc, dầm: bấm bong bóng khi tới bước; nắp, kem, tấm lót, băng keo: chạm; (5) chạm máy ép, rồi chạm khách để giao (đóng bịch tự động).
 
 ### 5.2b Giao diện 3D (làm lại, chốt với user 21/12/2026; thay phần vẽ của 5.2, luồng thao tác giữ nguyên)
 
@@ -50,7 +52,7 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 - Nhắc nhận đơn: chấm "!" nhỏ nhấp nháy trên đầu khách + khách nhún, không chữ (ca đầu ở Dễ có chữ nhỏ một lần).
 - **Tủ lạnh/tủ đông:** cửa mở thật theo bản lề, chạm thẳng vào đồ 3D trên kệ; chạm thì món nhấc lên và tên hiện cạnh ~1 giây. Đồ đựng vẽ theo quán thật: khay (hạt sen, mứt nho, pudding phô mai, tép cam); hộp (khoai môn nghiền; pudding sương sáo, lát chanh: hộp nhỏ); ca lớn 3,5 L (cà phê); bình nhựa có tay cầm (sữa tươi); hộp sữa đặc; chai (cốt nho); bình nhựa (nước cốt chanh dây, nước ép cam); bình inox rót được (kem cheese).
 - **Bàn đá:** 9 khay topping to, ở giữa, chìm trong lòng bàn, có nắp. Trái: ngăn sốt cửa kéo (chạm → mở, chai nổi lên). Phải: cửa tủ đá, mở ra múc đá ngay trong thùng. Ngăn trên: chồng ly M/L + chai socola cạnh đó. Chạm tem khi đang ở khu khác → camera tự về bàn đá, chồng ly đúng size sáng lên.
-- **Nút Dụng cụ** cố định góc dưới phải, bung vòng nút to: Khuấy, Lắc, Dầm, Nắp bằng, Nắp cheese, Tấm lót, Hộp riêng; chưa làm được thì mờ. Chạm trực tiếp vật 3D: máy ép, ca trà (→ Khuấy ca / Đổ vào ly).
+- **Nút Dụng cụ** cố định góc dưới phải, bung vòng nút to: Nắp bằng, Nắp cheese, Tấm lót, Hộp riêng; chưa làm được thì mờ. Chạm trực tiếp vật 3D: máy ép, ca trà (kéo vào ly để đổ).
 - **Ly đang chọn** đứng 3D trên mặt quầy trước camera, đi theo camera, thấy từng lớp dâng lên; dải dưới có hình nhỏ các ly để đổi.
 - **Dải dưới 2D:** máy in tem (chỗ cũ, vẽ có khối 3D) + tem, các ly đang làm, Đổ bỏ, thẻ công thức, giờ, điểm, tạm dừng; cùng một kiểu nút tròn to (biểu tượng + 1–2 chữ), màu theo loại (lấy xanh lá, bỏ đỏ, xem xám, dụng cụ vàng).
 - **Nhập lượng:** giữ cách theo độ khó, tấm nhỏ ở đáy màn, nút to. Đồ rót (ca trà, ly, ca cà phê, bình kem cheese, bình sữa) có **vạch ml ghi số** (~100 ml một vạch); Dễ/Vừa thêm vạch đích màu, Khó chỉ vạch số. Bình nghiêng 3D khi rót.
@@ -72,6 +74,8 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 | Cửa tủ, nắp khay                              | tự đóng                     | tự đóng                                | phải tự đóng, mở lâu bị trừ      |
 | Ca đặc biệt (vd. không đá → kem để hộp riêng) | không                       | không                                  | có                               |
 | Độ dài ca                                     | 3 phút                      | 4 phút                                 | 5 phút                           |
+
+Dễ/Vừa không ra mức đá phải dùng hộp riêng; các bước khác đổi theo đá/đường (vd. trà theo vạch hay theo ml) có ở mọi độ khó.
 
 Con số cụ thể (sai số, kiên nhẫn, điểm) đặt ở `src/brew/engine/config.ts`, chỉnh sau khi chơi thử.
 

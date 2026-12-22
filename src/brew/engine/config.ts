@@ -61,6 +61,7 @@ export const POINTS = {
   specialTip: 2,
   penalty: {
     wrong_order: 10,
+    missed_action: 10,
     wrong_item: 10,
     amount_off: 10,
     wrong_size: 15,

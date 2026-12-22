@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_DOSES, FIXTURE_RECIPES } from "../../recipes/fixtures";
-import type { Recipe, ResolvedStep, ToppingDose } from "../../recipes/types";
+import type { IngredientId } from "../../recipes/ingredients";
+import type {
+  Amount,
+  Recipe,
+  ResolvedStep,
+  ToppingDose,
+} from "../../recipes/types";
 import { DIFFICULTY, LEAVE_ANIM_MS, POINTS } from "./config";
 import { createGame, doorFor, nextStep, reduce, shiftResult } from "./game";
-import { makeOptions, orderSteps } from "./orders";
+import { makeOptions } from "./orders";
 import { makeRng } from "./rng";
 import type {
   DifficultyConfig,
@@ -454,6 +460,255 @@ describe("chặn thao tác không hợp lệ", () => {
   });
 });
 
+function directPour(item: IngredientId, amount: Amount) {
+  return {
+    type: "pour" as const,
+    item,
+    amount,
+    into: "pitcher" as const,
+    direct: true as const,
+  };
+}
+
+describe("bỏ qua thao tác (missed_action)", () => {
+  it("bỏ qua stir bằng bước kế chỉ phạt một missed_action, vẫn giao được", () => {
+    const { s: s0, x, cupId } = withCup();
+    let s = run(s0, ...GOOD.slice(0, 4), GOOD[5]);
+    expect(penalties(s)).toEqual(["missed_action"]);
+    expect(s.events).toContainEqual({
+      type: "penalty",
+      points: 10,
+      reason: "missed_action",
+      cupId,
+    });
+    expect(s.mistakes).toBe(1);
+    expect(nextStep(s, cupId)).toMatchObject({ kind: "seal" });
+    s = run(s, GOOD[6], GOOD[7], { type: "serve", cupId, customerId: x.id });
+    expect(penalties(s)).toEqual([]);
+    expect(s.served).toBe(1);
+    expect(s.customers[0]).toMatchObject({ state: "served", mood: "happy" });
+  });
+
+  it("bỏ qua cả thao tác lẫn bước thường bị phạt cả hai lý do", () => {
+    const { s: s0, cupId } = withCup();
+    const s = run(s0, ...GOOD.slice(0, 4), GOOD[6]);
+    expect(penalties(s)).toHaveLength(2);
+    expect(penalties(s)).toEqual(
+      expect.arrayContaining(["missed_action", "wrong_order"])
+    );
+    // stir đã chốt vào matched để không bị đòi lại; chỉ còn transfer mở.
+    expect(nextStep(s, cupId)).toMatchObject({ kind: "transfer" });
+  });
+
+  it("nhảy cóc khi còn bước thường trước thao tác: thao tác chưa tới lượt nên không tính bỏ lỡ", () => {
+    const { s: s0, cupId } = withCup();
+    const s = run(s0, ...GOOD.slice(0, 3), GOOD[6]); // chưa rót trà vào ca đã ép
+    expect(penalties(s)).toEqual(["wrong_order"]);
+    expect(nextStep(s, cupId)).toMatchObject({ kind: "pour" });
+  });
+
+  it("giao ly còn shake chưa làm phạt một missed_action và vẫn tính giao đúng", () => {
+    const { s: s0, x, cupId } = withCup();
+    const s = run(s0, ...GOOD.slice(0, 7), {
+      type: "serve",
+      cupId,
+      customerId: x.id,
+    });
+    expect(penalties(s)).toEqual(["missed_action"]);
+    expect(s.served).toBe(1);
+    expect(s.mistakes).toBe(1);
+    expect(s.customers[0]).toMatchObject({ state: "served", mood: "happy" });
+    const expected = POINTS.serve + 8 * POINTS.stepOk + POINTS.speedMax - 10;
+    expect(s.score).toBe(expected);
+  });
+
+  it("bấm các thao tác đúng lúc không bị phạt", () => {
+    const R_ACT: Recipe = {
+      ...R,
+      id: "t-act",
+      steps: [
+        { kind: "cup" },
+        { kind: "add", item: "lat_chanh", amount: { n: 2, unit: "lat" } },
+        { kind: "muddle" },
+        { kind: "pour", item: "cot_chanh", amount: { n: 20, unit: "cc" } },
+        { kind: "stir" },
+        { kind: "seal" },
+        { kind: "shake" },
+      ],
+    };
+    const { s: s0, x, cupId } = withCup({}, { recipes: [R_ACT] });
+    const s = run(
+      s0,
+      { type: "add", item: "lat_chanh", amount: { n: 2, unit: "lat" } },
+      { type: "muddle" },
+      {
+        type: "pour",
+        item: "cot_chanh",
+        amount: { n: 20, unit: "cc" },
+        into: "cup",
+      },
+      { type: "stir", into: "cup" },
+      { type: "seal" },
+      { type: "shake" },
+      { type: "serve", cupId, customerId: x.id }
+    );
+    expect(penalties(s)).toEqual([]);
+    expect(s.mistakes).toBe(0);
+    expect(s.served).toBe(1);
+  });
+});
+
+describe("rót trà thẳng từ ca đong (direct)", () => {
+  const R_DIRECT: Recipe = {
+    ...R,
+    id: "t-direct",
+    sizes: ["M"],
+    sugars: [100],
+    ices: ["binhthuong"],
+    steps: [
+      { kind: "cup" },
+      {
+        kind: "pour",
+        item: "hong_tra_co",
+        amount: { n: 200, unit: "ml" },
+        into: "pitcher",
+      },
+      {
+        kind: "pour",
+        item: "tra_xanh_co",
+        amount: { n: 150, unit: "ml" },
+        into: "pitcher",
+      },
+      { kind: "transfer" },
+      { kind: "seal" },
+    ],
+  };
+
+  it("hai lần rót thẳng tự hoàn thành transfer và cho điểm bằng lộ trình thường", () => {
+    const a = withCup({}, { recipes: [R_DIRECT] });
+    const s1 = run(
+      a.s,
+      directPour("hong_tra_co", { n: 200, unit: "ml" }),
+      directPour("tra_xanh_co", { n: 150, unit: "ml" })
+    );
+    expect(penalties(s1)).toEqual([]);
+    expect(s1.cups[0].pitcher).toEqual([]);
+    expect(s1.cups[0].done[1]).toMatchObject({ kind: "pour", direct: true });
+    expect(nextStep(s1, a.cupId)).toMatchObject({ kind: "seal" });
+    const sDirect = run(
+      s1,
+      { type: "seal" },
+      { type: "serve", cupId: a.cupId, customerId: a.x.id }
+    );
+    expect(penalties(sDirect)).toEqual([]);
+    expect(sDirect.served).toBe(1);
+
+    const b = withCup({}, { recipes: [R_DIRECT] });
+    const sNormPre = run(
+      b.s,
+      {
+        type: "pour",
+        item: "hong_tra_co",
+        amount: { n: 200, unit: "ml" },
+        into: "pitcher",
+      },
+      {
+        type: "pour",
+        item: "tra_xanh_co",
+        amount: { n: 150, unit: "ml" },
+        into: "pitcher",
+      }
+    );
+    expect("direct" in sNormPre.cups[0].done[1]).toBe(false);
+    const sNormal = run(
+      sNormPre,
+      { type: "transfer" },
+      { type: "seal" },
+      { type: "serve", cupId: b.cupId, customerId: b.x.id }
+    );
+    expect(penalties(sNormal)).toEqual([]);
+    expect(sDirect.score).toBe(sNormal.score);
+  });
+
+  it("rót thẳng khi ca trà chưa trống không tự hoàn thành transfer", () => {
+    const { s: s0, cupId } = withCup({}, { recipes: [R_DIRECT] });
+    const s = run(
+      s0,
+      {
+        type: "pour",
+        item: "hong_tra_co",
+        amount: { n: 200, unit: "ml" },
+        into: "pitcher",
+      },
+      directPour("tra_xanh_co", { n: 150, unit: "ml" })
+    );
+    expect(penalties(s)).toEqual([]);
+    expect(s.cups[0].pitcher).toHaveLength(1);
+    expect(nextStep(s, cupId)).toMatchObject({ kind: "transfer" });
+  });
+
+  it("chế độ Khó đóng hết cửa: rót trà thẳng được nhận, rót sốt vẫn bị chặn", () => {
+    const R_DOOR: Recipe = {
+      ...R_DIRECT,
+      steps: [
+        { kind: "cup" },
+        {
+          kind: "pour",
+          item: "hong_tra_co",
+          amount: { n: 200, unit: "ml" },
+          into: "pitcher",
+        },
+        { kind: "pour", item: "kem_beo", amount: { n: 30, unit: "cc" } },
+        { kind: "seal" },
+      ],
+    };
+    const { s: s0 } = withCup(
+      { ...DIFFICULTY.kho, addonRate: 0, specialEvery: 1000 },
+      { recipes: [R_DOOR] }
+    );
+    const sTea = run(s0, directPour("hong_tra_co", { n: 200, unit: "ml" }));
+    expect(sTea.cups[0].done).toHaveLength(2);
+    expect(penalties(sTea)).toEqual([]);
+
+    const sSauce = run(sTea, {
+      type: "pour",
+      item: "kem_beo",
+      amount: { n: 30, unit: "cc" },
+      into: "cup",
+    });
+    expect(sSauce.cups[0].done).toHaveLength(2);
+    expect(sSauce.events).toContainEqual({ type: "sfx", name: "door" });
+  });
+});
+
+describe("trà đã múc xong thì không cần mở cửa tủ lại (Khó)", () => {
+  it.each(["cup", "pitcher"] as const)("rót vào %s", (into) => {
+    const recipe: Recipe = {
+      ...R,
+      id: "t-door",
+      steps: [
+        { kind: "cup" },
+        {
+          kind: "pour",
+          item: "olong_co",
+          amount: { n: 300, unit: "ml" },
+          into,
+        },
+        { kind: "seal" },
+      ],
+    };
+    const { s: s0 } = withCup({ manualDoors: true }, { recipes: [recipe] });
+    const s = run(s0, {
+      type: "pour",
+      item: "olong_co",
+      amount: { n: 300, unit: "ml" },
+      into,
+    });
+    expect(s.cups[0].done.at(-1)).toMatchObject({ item: "olong_co", into });
+    expect(penalties(s)).toEqual([]);
+  });
+});
+
 describe("hết ca", () => {
   it("hết shiftMs → over + shiftOver; sau đó bỏ qua mọi action", () => {
     let s = run(createGame(setup()), { type: "tick", ms: 1000 });
@@ -508,25 +763,39 @@ describe("đơn", () => {
 
   it("topping gọi thêm: 0–2 cái khác nhau theo addonRate", () => {
     const r = { ...R, addons: true };
-    const two = makeOptions(makeRng(3), r, doses, 1).addons;
+    const two = makeOptions(makeRng(3), r, doses, 1, true).addons;
     expect(two).toHaveLength(2);
     expect(new Set(two).size).toBe(2);
-    expect(makeOptions(makeRng(3), r, doses, 0).addons).toEqual([]);
+    expect(makeOptions(makeRng(3), r, doses, 0, true).addons).toEqual([]);
   });
 
-  it("Dễ/Vừa bỏ bước có điều kiện (ca đặc biệt), Khó giữ", () => {
-    const r: Recipe = {
-      ...R,
-      steps: [
-        { kind: "cup" },
-        { kind: "add", item: "hop_topping", when: { ice: ["khong"] } },
-      ],
-    };
-    const opt = { size: "M", sugar: 100, ice: "khong", addons: [] } as const;
-    const items = (sp: boolean) =>
-      orderSteps(r, { ...opt, addons: [] }, [], sp).map((st) => st.item);
-    expect(items(false)).not.toContain("hop_topping");
-    expect(items(true)).toContain("hop_topping");
+  it("Dễ/Vừa không ra đơn phải để hộp riêng, nhưng giữ nguyên bước đổi theo mức đá", () => {
+    const r = FIXTURE_RECIPES.find((x) => x.id === "fx-kem-may")!;
+    const ices = (specials: boolean) =>
+      new Set(
+        Array.from(
+          { length: 40 },
+          (_, i) => makeOptions(makeRng(i + 1), r, [], 0, specials).ice
+        )
+      );
+    expect([...ices(false)]).toEqual(["binhthuong"]);
+    expect([...ices(true)].sort()).toEqual(["binhthuong", "khong"]);
+
+    // Trà nằm ở bước có điều kiện theo mức đá: mọi độ khó, mọi mức đá đều phải có trà.
+    const tea = FIXTURE_RECIPES.find((x) => x.id === "fx-chanh-gio")!;
+    for (const level of ["de", "vua", "kho"] as const)
+      for (let seed = 1; seed <= 20; seed++) {
+        let g = createGame({
+          ...setup(),
+          config: DIFFICULTY[level],
+          recipes: [tea],
+          seed,
+        });
+        while (!g.orders.length) g = reduce(g, { type: "tick", ms: 500 });
+        expect(g.orders[0].steps.map((st) => st.item)).toContain(
+          "tra_xanh_khong"
+        );
+      }
   });
 });
 

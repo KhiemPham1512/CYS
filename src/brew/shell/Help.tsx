@@ -55,7 +55,7 @@ const PAGES: Page[] = [
   {
     title: "Pha chế",
     caption:
-      "Làm từng bước theo thứ tự Công thức vào ly đang chọn. Vuốt ngang qua tủ lạnh, bàn đá, tủ trà; vuốt lên ở bàn đá để quay sang bàn trân châu, vuốt xuống để quay lại. Khuấy, lắc, dầm: giữ nút. Ép nắp xong thì chạm khách để giao.",
+      "Làm từng bước theo thứ tự Công thức vào ly đang chọn. Vuốt ngang qua tủ lạnh, bàn đá, tủ trà; vuốt lên ở bàn đá để quay sang bàn trân châu, vuốt xuống để quay lại. Tới bước khuấy, lắc, dầm thì bấm bong bóng hiện cạnh ly. Ép nắp xong thì chạm khách để giao.",
     art: (w) => (
       <View
         style={{

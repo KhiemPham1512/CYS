@@ -133,3 +133,49 @@ export function cameraFor(
     fov: clamp(vfovDeg, v.minFov, MAX_FOV),
   };
 }
+
+/** Chiếu điểm 3D ra tọa độ pixel (gốc trên-trái) khớp góc nhìn PerspectiveCamera. */
+export function projectToScreen(
+  p: readonly [number, number, number],
+  pose: CameraPose,
+  width: number,
+  height: number
+): { x: number; y: number } {
+  // Hệ trục camera theo lookAt: +Z hướng từ target về mắt, +X phải, +Y lên.
+  const dx = pose.position[0] - pose.lookAt[0];
+  const dy = pose.position[1] - pose.lookAt[1];
+  const dz = pose.position[2] - pose.lookAt[2];
+  const zLen = Math.hypot(dx, dy, dz) || 1;
+  const zx = dx / zLen;
+  const zy = dy / zLen;
+  const zz = dz / zLen;
+
+  // x = normalize(up × z) với up = (0, 1, 0) -> (zz, 0, -zx)
+  const xLen = Math.hypot(zz, -zx) || 1;
+  const xx = zz / xLen;
+  const xy = 0;
+  const xz = -zx / xLen;
+
+  // y = z × x
+  const yx = zy * xz - zz * xy;
+  const yy = zz * xx - zx * xz;
+  const yz = zx * xy - zy * xx;
+
+  const px = p[0] - pose.position[0];
+  const py = p[1] - pose.position[1];
+  const pz = p[2] - pose.position[2];
+
+  const vx = px * xx + py * xy + pz * xz;
+  const vy = px * yx + py * yy + pz * yz;
+  const depth = -(px * zx + py * zy + pz * zz);
+
+  const tanHalfFov = Math.tan((pose.fov * Math.PI) / 360);
+  const aspect = height > 0 ? width / height : 1;
+  const ndcX = vx / (depth * tanHalfFov * aspect);
+  const ndcY = vy / (depth * tanHalfFov);
+
+  return {
+    x: ((ndcX + 1) / 2) * width,
+    y: ((1 - ndcY) / 2) * height,
+  };
+}

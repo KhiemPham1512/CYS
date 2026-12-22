@@ -53,17 +53,12 @@ function gameWithCup(): GameState {
 }
 
 describe("TOOLS", () => {
-  it("đủ 7 dụng cụ với nhãn ngắn, cờ giữ và a11y", () => {
-    expect(
-      TOOLS.map((t) => ({ id: t.id, label: t.label, hold: t.hold }))
-    ).toEqual([
-      { id: "stir", label: "Khuấy", hold: true },
-      { id: "shake", label: "Lắc", hold: true },
-      { id: "muddle", label: "Dầm", hold: true },
-      { id: "lidFlat", label: "Nắp bằng", hold: false },
-      { id: "lidCheese", label: "Nắp cheese", hold: false },
-      { id: "pad", label: "Tấm lót", hold: false },
-      { id: "box", label: "Hộp riêng", hold: false },
+  it("4 dụng cụ có nhãn ngắn và a11y; khuấy, dầm, lắc là bong bóng riêng", () => {
+    expect(TOOLS.map((t) => ({ id: t.id, label: t.label }))).toEqual([
+      { id: "lidFlat", label: "Nắp bằng" },
+      { id: "lidCheese", label: "Nắp cheese" },
+      { id: "pad", label: "Tấm lót" },
+      { id: "box", label: "Hộp riêng" },
     ]);
     for (const t of TOOLS) {
       expect(t.a11y.trim().length).toBeGreaterThan(0);
@@ -80,39 +75,23 @@ describe("toolEnabled", () => {
     }
   });
 
-  it("có ly chưa ép thì Khuấy, Lắc, Dầm, Nắp và đồ phụ đều bật", () => {
+  it("có ly chưa ép thì nắp và đồ phụ đều bật", () => {
     const s = gameWithCup();
-    const expected: ToolId[] = [
-      "stir",
-      "shake",
-      "muddle",
-      "lidFlat",
-      "lidCheese",
-      "pad",
-      "box",
-    ];
+    const expected: ToolId[] = ["lidFlat", "lidCheese", "pad", "box"];
     for (const id of expected) {
       expect(toolEnabled(s, id), id).toBe(true);
     }
   });
 
-  it("ly đã ép thì chỉ còn Lắc bật", () => {
+  it("ly đã ép thì mọi dụng cụ tắt", () => {
     const s = run(gameWithCup(), { type: "seal" });
-    expect(toolEnabled(s, "shake")).toBe(true);
-    for (const t of TOOLS) {
-      if (t.id !== "shake") {
-        expect(toolEnabled(s, t.id), t.id).toBe(false);
-      }
-    }
+    for (const t of TOOLS) expect(toolEnabled(s, t.id), t.id).toBe(false);
   });
 });
 
 describe("toolAction", () => {
   it("trả đúng GameAction cho từng dụng cụ, gồm tấm lót và hộp riêng qua quickAdd", () => {
     const s = gameWithCup();
-    expect(toolAction(s, "stir")).toEqual({ type: "stir", into: "cup" });
-    expect(toolAction(s, "shake")).toEqual({ type: "shake" });
-    expect(toolAction(s, "muddle")).toEqual({ type: "muddle" });
     expect(toolAction(s, "lidFlat")).toEqual({ type: "lid", lid: "bang" });
     expect(toolAction(s, "lidCheese")).toEqual({ type: "lid", lid: "cheese" });
     expect(toolAction(s, "pad")).toMatchObject({

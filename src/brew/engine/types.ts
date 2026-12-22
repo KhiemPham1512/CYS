@@ -79,6 +79,7 @@ export type PerformedStep = {
   item?: IngredientId;
   amount?: Amount;
   into?: "cup" | "pitcher";
+  direct?: true;
   lid?: LidKind;
   at: number;
 };
@@ -104,6 +105,7 @@ export type GameEvent =
 
 export type PenaltyReason =
   | "wrong_order" // sai thứ tự bước
+  | "missed_action" // bỏ qua thao tác (khuấy/dầm/lắc)
   | "wrong_item" // sai nguyên liệu
   | "amount_off" // lệch lượng quá sai số
   | "wrong_size"
@@ -196,6 +198,7 @@ export type GameAction =
       item: IngredientId;
       amount: Amount;
       into: "cup" | "pitcher";
+      direct?: true;
     }
   | { type: "ice"; amount: Amount }
   | { type: "muddle" }

@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
+import type { IngredientId } from "../../recipes/ingredients";
+import type { Amount } from "../../recipes/types";
 import type { Cup, PerformedStep } from "../engine/types";
 import { amountMl, cupLayers, mixColors } from "./cupLayers";
 import { INGREDIENT_COLOR } from "./palette";
+
+function directPourStep(item: IngredientId, amount: Amount) {
+  return {
+    kind: "pour" as const,
+    item,
+    amount,
+    into: "pitcher" as const,
+    direct: true as const,
+  };
+}
 
 const cup = (done: Omit<PerformedStep, "at">[], extra?: Partial<Cup>): Cup => ({
   id: "c1",
@@ -44,7 +56,7 @@ describe("cupLayers", () => {
     expect(l.toppings.map((t) => t.item)).toEqual(["tc_3q"]);
     expect(l.iceMl).toBe(500);
     expect(l.liquids).toEqual([
-      { color: INGREDIENT_COLOR.hong_tra_co, ml: 300 },
+      { color: INGREDIENT_COLOR.hong_tra_co, ml: 260 },
       { color: INGREDIENT_COLOR.sua_tuoi, ml: 100 },
     ]);
   });
@@ -104,6 +116,92 @@ describe("cupLayers", () => {
     expect(l.extras).toEqual(["kem_cheese"]);
     expect(l.lid).toBe("cheese");
     expect(l.sealed).toBe(true);
+  });
+
+  it("rót thẳng (direct) vào ly ngay, không qua danh sách ca trà", () => {
+    const directOnly = cupLayers(
+      cup([
+        { kind: "pour", item: "sua_tuoi", amount: { n: 100, unit: "ml" } },
+        directPourStep("hong_tra_co", { n: 200, unit: "ml" }),
+      ])
+    );
+    expect(directOnly.liquids).toEqual([
+      { color: INGREDIENT_COLOR.sua_tuoi, ml: 100 },
+      { color: INGREDIENT_COLOR.hong_tra_co, ml: 200 },
+    ]);
+
+    const mixedSteps = [
+      {
+        kind: "pour" as const,
+        item: "sua_tuoi" as const,
+        amount: { n: 100, unit: "ml" as const },
+      },
+      {
+        kind: "pour" as const,
+        item: "olong_co" as const,
+        amount: { n: 150, unit: "ml" as const },
+        into: "pitcher" as const,
+      },
+      directPourStep("hong_tra_co", { n: 200, unit: "ml" }),
+    ];
+    expect(cupLayers(cup(mixedSteps)).liquids).toEqual([
+      { color: INGREDIENT_COLOR.sua_tuoi, ml: 100 },
+      { color: INGREDIENT_COLOR.hong_tra_co, ml: 200 },
+    ]);
+    expect(
+      cupLayers(cup([...mixedSteps, { kind: "transfer" }])).liquids
+    ).toEqual([
+      { color: INGREDIENT_COLOR.sua_tuoi, ml: 100 },
+      { color: INGREDIENT_COLOR.hong_tra_co, ml: 200 },
+      { color: INGREDIENT_COLOR.olong_co, ml: 150 },
+    ]);
+  });
+
+  it("rót tới vạch {mark} hoặc {full} chỉ đổ phần thiếu tới vạch, bỏ lớp 0 ml", () => {
+    const toMark = cupLayers(
+      cup([
+        { kind: "pour", item: "sua_tuoi", amount: { n: 200, unit: "ml" } },
+        { kind: "pour", item: "hong_tra_co", amount: { mark: 500 } },
+      ])
+    );
+    expect(toMark.liquids).toEqual([
+      { color: INGREDIENT_COLOR.sua_tuoi, ml: 200 },
+      { color: INGREDIENT_COLOR.hong_tra_co, ml: 300 },
+    ]);
+
+    const toFull = cupLayers(
+      cup([
+        { kind: "pour", item: "sua_tuoi", amount: { n: 250, unit: "ml" } },
+        { kind: "pour", item: "hong_tra_co", amount: { full: true } },
+      ])
+    );
+    expect(toFull.liquids).toEqual([
+      { color: INGREDIENT_COLOR.sua_tuoi, ml: 250 },
+      { color: INGREDIENT_COLOR.hong_tra_co, ml: 450 },
+    ]);
+
+    const skipZero = cupLayers(
+      cup([
+        { kind: "pour", item: "sua_tuoi", amount: { n: 300, unit: "ml" } },
+        { kind: "pour", item: "hong_tra_co", amount: { mark: 200 } },
+        { kind: "pour", item: "nuoc_duong", amount: { n: 0, unit: "cc" } },
+      ])
+    );
+    expect(skipZero.liquids).toEqual([
+      { color: INGREDIENT_COLOR.sua_tuoi, ml: 300 },
+    ]);
+  });
+});
+
+describe("rót tới vạch khi ly đã có topping", () => {
+  it("mặt nước dừng đúng vạch, tính cả phần topping dưới đáy", () => {
+    const l = cupLayers(
+      cup([
+        { kind: "topping", item: "hat_e", amount: { n: 1, unit: "va" } },
+        { kind: "pour", item: "hong_tra_co", amount: { mark: 500 } },
+      ])
+    );
+    expect(l.toppings[0].ml + l.liquids[0].ml).toBe(500);
   });
 });
 

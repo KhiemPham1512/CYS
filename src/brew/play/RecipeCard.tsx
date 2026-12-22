@@ -1,7 +1,6 @@
 // Thẻ công thức của ly đang chọn. Dễ: luôn hiện vài bước quanh bước kế (bước kế sáng lên).
 // Vừa/Khó: chạm nút Thẻ ở Hud mới mở cả danh sách (bị trừ điểm), đóng bằng X.
-// Dùng order.steps (lõi đã lọc bước theo độ khó) thay cho RecipeSteps (tính lại từ Công thức gốc,
-// sẽ hiện cả bước ca đặc biệt mà Dễ/Vừa không có).
+// Dùng order.steps (đúng những bước lõi chấm) thay cho RecipeSteps (tính lại từ Công thức gốc).
 import { memo } from "react";
 import { ScrollView, View } from "react-native";
 import { describeOptions, describeStep } from "../../recipes/resolve";
@@ -13,6 +12,7 @@ import { Text } from "../../ui/Text";
 import { IngredientIcon } from "../art";
 import type { GameState } from "../engine/types";
 
+const SHORT_H = 120; // thẻ thấp hơn thì bỏ dòng vừa xong, nhường chỗ cho bước đang làm
 const AROUND = 2; // Dễ: số bước hiện từ bước kế trở đi (kèm một bước vừa xong phía trên)
 
 export const RecipeCard = memo(function RecipeCard({
@@ -38,7 +38,10 @@ export const RecipeCard = memo(function RecipeCard({
   const next = order.steps.findIndex((_, i) => !matched.includes(i));
   const from =
     mode === "always"
-      ? Math.max(0, (next < 0 ? order.steps.length : next) - 1)
+      ? Math.max(
+          0,
+          (next < 0 ? order.steps.length : next) - (maxHeight < SHORT_H ? 0 : 1)
+        )
       : 0;
   const to = mode === "always" ? from + AROUND + 1 : order.steps.length;
   const rows = order.steps.slice(from, to);

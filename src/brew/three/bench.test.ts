@@ -46,6 +46,33 @@ describe("benchLayout", () => {
     expect(layout.cupStacks.L.x).toBe(-0.15);
     expect(layout.socola.x).toBe(0.2);
   });
+
+  it("đặt ca trà trên kệ trên, lọt bề ngang kệ và cách chồng ly, socola tối thiểu 0.2 m", () => {
+    const layout = benchLayout();
+    const { pitcher, shelf, cupStacks, socola } = layout;
+
+    expect(pitcher).toEqual({
+      x: 0.55,
+      y: 1.35,
+      z: -0.55,
+      r: 0.065,
+      h: 0.2,
+    });
+    expect(pitcher.y).toBe(shelf.y);
+    expect(pitcher.z).toBe(shelf.z);
+    expect(pitcher.x - pitcher.r).toBeGreaterThanOrEqual(
+      shelf.x - shelf.width / 2
+    );
+    expect(pitcher.x + pitcher.r).toBeLessThanOrEqual(
+      shelf.x + shelf.width / 2
+    );
+
+    const dist = (a: { x: number; y: number; z: number }) =>
+      Math.hypot(pitcher.x - a.x, pitcher.y - a.y, pitcher.z - a.z);
+    expect(dist(cupStacks.M)).toBeGreaterThanOrEqual(0.2);
+    expect(dist(cupStacks.L)).toBeGreaterThanOrEqual(0.2);
+    expect(dist(socola)).toBeGreaterThanOrEqual(0.2);
+  });
 });
 
 describe("cupHeight & cupMeshLayers", () => {

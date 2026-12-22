@@ -78,12 +78,23 @@ export function cupLayers(cup: Cup): CupLayers {
       case "topping":
         if (s.item) out.toppings.push({ item: s.item, ml });
         break;
-      case "pour":
+      case "pour": {
         if (!s.item) break;
-        if (s.into === "pitcher")
-          pitcher.push({ color: INGREDIENT_COLOR[s.item], ml });
-        else out.liquids.push({ color: INGREDIENT_COLOR[s.item], ml });
+        if (s.into === "pitcher" && !s.direct) {
+          if (ml > 0) pitcher.push({ color: INGREDIENT_COLOR[s.item], ml });
+          break;
+        }
+        const isLine =
+          s.amount !== undefined && ("mark" in s.amount || "full" in s.amount);
+        const used = [...out.toppings, ...out.liquids].reduce(
+          (sum, l) => sum + l.ml,
+          0
+        );
+        const addMl = isLine ? Math.max(0, ml - used) : ml;
+        if (addMl > 0)
+          out.liquids.push({ color: INGREDIENT_COLOR[s.item], ml: addMl });
         break;
+      }
       case "ice":
         out.iceMl = Math.max(out.iceMl, ml);
         break;
