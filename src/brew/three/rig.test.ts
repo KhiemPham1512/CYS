@@ -75,7 +75,7 @@ describe("cameraFor", () => {
     expect(lanh.position[0]).toBe(-3.6);
     expect(lanh.lookAt[0]).toBe(-3.6);
 
-    const da = cameraFor(1.6, 1, false);
+    const da = cameraFor(0.6, 1, false);
     expect(da.position).toEqual([0, 2.2, 1.5]);
     expect(da.lookAt).toEqual([0, 0.95, 0]);
 
@@ -103,6 +103,17 @@ describe("cameraFor", () => {
       cameraFor(1.1, 1, true).position.map((v, i) => (i === 0 ? ZONE_X[0] : v))
     );
   });
+
+  it.each([360 / 165, 390 / 209, 360 / 260, 0.8])(
+    "Bàn đá tỉ lệ %f: thấy trọn chồng ly ở kệ trên lẫn ly đang làm",
+    (aspect) => {
+      const pose = cameraFor(aspect, 1, false);
+      const at = (p: [number, number, number]) =>
+        projectToScreen(p, pose, aspect * 100, 100).y;
+      expect(at([-0.15, 1.85, -0.55])).toBeGreaterThanOrEqual(-0.5);
+      expect(at([0.65, 0.9, 0.35])).toBeLessThan(100);
+    }
+  );
 
   it("khi back = true nhìn về z = 3.2", () => {
     const backCam = cameraFor(1.6, 1, true);

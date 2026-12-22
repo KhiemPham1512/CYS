@@ -10,7 +10,7 @@ describe("playHeights", () => {
     const h = playHeights(390, 844, 1, true, FIXED);
     expect(h).toMatchObject({ slotMax: 130, cardH: 132 });
     expect(total(h)).toBe(844);
-    expect(h.sceneH).toBeGreaterThan(160);
+    expect(h.sceneH).toBeGreaterThan(200);
   });
 
   it.each([
@@ -26,7 +26,7 @@ describe("playHeights", () => {
   });
 
   it("thu thẻ công thức trước, còn thiếu mới thu khách", () => {
-    expect(playHeights(360, 720, 1, true, FIXED)).toMatchObject({
+    expect(playHeights(360, 760, 1, true, FIXED)).toMatchObject({
       slotMax: 130,
       cardH: 113,
     });

@@ -101,6 +101,11 @@ const TEA_VIEW: View = {
   dx: -0.1,
 };
 
+// Bàn đá trong khung thấp: ngẩng camera vừa đủ để chồng ly ở kệ trên (y 1.85, z -0.55) không bị cắt đỉnh,
+// mà đáy khung vẫn thấy ly đang làm.
+const BENCH_TOP: readonly [y: number, z: number] = [1.85, -0.55];
+const BENCH_MIN_VFOV = (41.4 * Math.PI) / 180;
+
 export function cameraFor(
   aspect: number,
   zone: number,
@@ -121,15 +126,24 @@ export function cameraFor(
   const dist = Math.hypot(v.camY - v.lookY, v.camZ - lookZ);
   const hfov = 2 * Math.atan(v.halfWidth / dist);
   const safeAspect = aspect > 0 ? aspect : 1;
+  const bench = !back && zoneIndex === BENCH_ZONE;
   const vfov = Math.max(
     2 * Math.atan(Math.tan(hfov / 2) / safeAspect),
-    2 * Math.atan(v.halfHeight / dist)
+    2 * Math.atan(v.halfHeight / dist),
+    bench ? BENCH_MIN_VFOV : 0
   );
+  const topPitch = Math.atan2(v.camY - BENCH_TOP[0], v.camZ - BENCH_TOP[1]);
+  const lookY = bench
+    ? Math.max(
+        v.lookY,
+        v.camY - (v.camZ - lookZ) * Math.tan(topPitch + vfov / 2)
+      )
+    : v.lookY;
   const vfovDeg = (vfov * 180) / Math.PI;
 
   return {
     position: [x, v.camY, v.camZ],
-    lookAt: [x, v.lookY, lookZ],
+    lookAt: [x, lookY, lookZ],
     fov: clamp(vfovDeg, v.minFov, MAX_FOV),
   };
 }

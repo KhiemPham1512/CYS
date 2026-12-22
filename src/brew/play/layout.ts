@@ -5,7 +5,7 @@ const SLOT_MAX = 130;
 const SLOT_MIN = 72;
 const CARD_H = 132;
 const CARD_MIN = 100; // bước đang làm + bước kế, bỏ dòng vừa xong
-const SCENE_WANT = 160;
+const SCENE_WANT = 200;
 const SCENE_MIN = 120; // shortcut: vùng chơi thấp dưới ~615 dp vẫn tràn, thu khay ly khi có máy như vậy
 
 export const bandH = (w: number) => Math.round(w * 0.9); // cao dải khách 3D
