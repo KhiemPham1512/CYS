@@ -1197,6 +1197,35 @@ describe("lượng góp dần (part)", () => {
     expect(sc.events).toEqual([{ type: "sfx", name: "scoop" }]);
   });
 
+  it("takeCup sai cỡ, hết chỗ và giao nhầm khách không chốt part, múc tiếp vẫn đúng", () => {
+    const scoop1: GameAction = {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    };
+    const { s: s0, cupId } = withCup({ maxCustomers: 2, maxCups: 2 });
+    let s = run(s0, { type: "tick", ms: 9000 });
+    const x2 = s.customers.find((k) => k.state === "ordering")!;
+    const o2 = s.orders.find((k) => k.customerId === x2.id)!;
+    const wrongSize = o2.options.size === "M" ? "L" : "M";
+    s = run(s, { type: "takeOrder", customerId: x2.id }, scoop1);
+    const full: GameState = { ...s, config: { ...s.config, maxCups: 1 } };
+
+    for (const [from, bad, reasons] of [
+      [s, { type: "takeCup", size: wrongSize, orderId: o2.id }, ["wrong_size"]],
+      [full, { type: "takeCup", size: o2.options.size, orderId: o2.id }, []],
+      [s, { type: "serve", cupId, customerId: x2.id }, ["wrong_customer"]],
+    ] as [GameState, GameAction, PenaltyReason[]][]) {
+      const after = run(from, bad);
+      expect(penalties(after)).toEqual(reasons);
+      expect(after.cups[0].part?.amount).toEqual({ n: 1, unit: "va" });
+      const more = run(after, scoop1);
+      expect(penalties(more)).toEqual([]);
+      expect(more.cups[0].part?.amount).toEqual({ n: 2, unit: "va" });
+    }
+  });
+
   it("tick, door và selectCup chính ly đó không chốt part", () => {
     const {
       s: s0,

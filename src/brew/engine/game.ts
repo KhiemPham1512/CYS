@@ -108,13 +108,13 @@ function apply(c: Ctx, a: GameAction) {
       return;
     }
     case "takeCup": {
-      settleSelected(c);
       const oi = s.orders.findIndex((o) => o.id === a.orderId);
       const o = s.orders[oi];
       if (!o || !o.labelPrinted || o.cupId) return;
       if (s.cups.length >= s.config.maxCups)
         return emit(c, { type: "sfx", name: "wrong" });
       if (a.size !== o.options.size) return penalize(c, "wrong_size");
+      settleSelected(c);
       const id = newId(c, "k");
       const hasCupStep = o.steps[0]?.kind === "cup";
       s.cups.push({
@@ -138,7 +138,6 @@ function apply(c: Ctx, a: GameAction) {
       s.selectedCupId = a.cupId;
       return;
     case "serve":
-      settleSelected(c);
       return serve(c, a.cupId, a.customerId);
     case "discard": {
       const cup = s.cups.find((k) => k.id === a.cupId);
@@ -434,19 +433,21 @@ function doStep(c: Ctx, p: PerformedStep, skipDoorCheck = false) {
 
 function serve(c: Ctx, cupId: string, customerId: string) {
   const s = c.s;
-  const cup = s.cups.find((k) => k.id === cupId);
+  const taken = s.cups.find((k) => k.id === cupId);
   const ci = s.customers.findIndex(
     (x) => x.id === customerId && x.state === "waiting"
   );
   const x = s.customers[ci];
-  const order = cup && s.orders.find((o) => o.id === cup.orderId);
-  if (!cup || !x || !order) return;
+  const order = taken && s.orders.find((o) => o.id === taken.orderId);
+  if (!taken || !x || !order) return;
   if (order.customerId !== x.id) {
-    penalize(c, "wrong_customer", cup.id);
+    penalize(c, "wrong_customer", taken.id);
     s.customers[ci] = { ...x, mood: "huh" };
     emit(c, { type: "say", customerId: x.id, situation: "wrong" });
     return;
   }
+  if (cupId === s.selectedCupId) settleSelected(c);
+  const cup = s.cups.find((k) => k.id === cupId) ?? taken;
   const matched = cup.matched ?? [];
   let missing = !cup.sealed && !order.steps.some((st) => st.kind === "lid");
   let missed = 0;

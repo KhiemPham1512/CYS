@@ -12,6 +12,7 @@ import type {
 } from "../engine/types";
 import {
   dropTea,
+  iceAdded,
   iceAmount,
   icePlan,
   iceStart,
@@ -434,6 +435,27 @@ describe("iceStart / icePlan / iceAmount", () => {
         })
       )
     ).toBe(CUP_FULL_MARK.L);
+  });
+
+  it("iceStart: đá đã chốt rồi múc topping thì giữ tiếp từ mức đá cũ", () => {
+    const ice = { kind: "ice", item: "da", amount: { mark: 300 } } as const;
+    const top = {
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+    } as const;
+    expect(iceStart(cup([ice, top]))).toBe(300);
+    expect(iceStart(cup([ice], { part: { ...top, at: 1 } }))).toBe(300);
+    expect(iceStart(cup([{ ...ice, amount: { full: true } }]))).toBe(
+      CUP_FULL_MARK.M
+    );
+  });
+
+  it("iceAdded: giữ rồi thả ngay chưa rơi viên đá nào thì không ghi bước", () => {
+    expect(iceAdded(0, 0)).toBe(false);
+    expect(iceAdded(46, 50)).toBe(false);
+    expect(iceAdded(0, 10)).toBe(true);
+    expect(iceAdded(700, 700)).toBe(false);
   });
 });
 

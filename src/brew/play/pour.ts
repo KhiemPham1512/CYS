@@ -9,6 +9,7 @@ import {
   type Difficulty,
   type GameAction,
   type GameState,
+  type PerformedStep,
 } from "../engine/types";
 import { reduce, settle } from "../engine/game";
 import { stepMatches } from "../engine/scoring";
@@ -168,14 +169,21 @@ export function lineStart(cup: Cup, target?: Amount): number {
   return Math.max(0, Math.min(level, cap));
 }
 
-/** Mức đá lúc bắt đầu giữ: đá đang góp thì dâng tiếp, chưa có thì từ mặt những gì đã nằm trong ly. */
+/** Mức đá lúc bắt đầu giữ: ly có đá rồi (kể cả đã chốt) thì dâng tiếp, chưa có thì từ mặt những gì đã nằm trong ly. */
 export function iceStart(cup: Cup, target?: Amount): number {
-  if (cup.part?.kind === "ice" && cup.part.amount && !("n" in cup.part.amount))
-    return "full" in cup.part.amount
-      ? CUP_FULL_MARK[cup.size]
-      : cup.part.amount.mark;
-  return lineStart(cup, target);
+  const mark = (p?: PerformedStep) =>
+    p?.kind === "ice" && p.amount && !("n" in p.amount)
+      ? targetValue(p.amount, cup.size)
+      : undefined;
+  return (
+    mark(cup.part) ??
+    Math.max(lineStart(cup, target), ...cup.done.map((p) => mark(p) ?? 0))
+  );
 }
+
+/** Đã rơi thêm đủ một nấc 10 ml chưa: nhấn giữ rồi thả ngay thì không tính là cho đá. */
+export const iceAdded = (start: number, level: number): boolean =>
+  level - start >= 10;
 
 /** Vạch đá Công thức đòi; undefined = chưa có ly nhận đá. */
 export function icePlan(s: GameState): { target?: Amount } | undefined {

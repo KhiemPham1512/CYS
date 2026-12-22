@@ -50,6 +50,9 @@ export const isScoop = (item: IngredientId): boolean =>
   (INGREDIENTS[item].kind === "topping" && item !== "khoai_mon") ||
   item === "lat_chanh";
 
+const scoopUnit = (plan: Plan): Unit =>
+  DISCRETE.includes(plan.unit) ? (plan.unit as Unit) : "va";
+
 export function scoopAction(
   s: GameState,
   item: IngredientId,
@@ -57,14 +60,14 @@ export function scoopAction(
 ): GameAction {
   const plan = planFor(s, item);
   const type = plan.kind === "add" ? "add" : "topping";
-  const unit: Unit = DISCRETE.includes(plan.unit) ? (plan.unit as Unit) : "va";
+  const unit = scoopUnit(plan);
   const n = half && unit === "va" ? 0.5 : 1;
   return { type, item, amount: { n, unit }, part: true };
 }
 
 export function scoopText(s: GameState, item: IngredientId): string {
   const plan = planFor(s, item);
-  const unit: Unit = DISCRETE.includes(plan.unit) ? (plan.unit as Unit) : "va";
+  const unit = scoopUnit(plan);
   const part = selectedCup(s)?.part;
   const cur =
     part?.item === item && part.amount && "n" in part.amount

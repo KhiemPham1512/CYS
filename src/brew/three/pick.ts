@@ -141,9 +141,7 @@ export function pickAction(
       toppingLayout[t.index] ?? DEFAULT_TOPPING_LAYOUT[t.index] ?? "thach_dua";
     const door: DoorId = `nap_khay_${t.index}`;
     const key = `khay${t.index}` as const;
-    const open = state.config.manualDoors
-      ? isOpen(state, door)
-      : localOpen?.has(key) === true;
+    const open = isTargetOpen(t, state, undefined, localOpen);
     if (open) return { actions: [], scoop: { item, ready: true } };
     return state.config.manualDoors
       ? { actions: doorActions(state, door), scoop: { item, ready: false } }
@@ -151,9 +149,7 @@ export function pickAction(
   }
   if (t.station === "thung_da") {
     const door: DoorId = "cua_tu_da";
-    const open = state.config.manualDoors
-      ? isOpen(state, door)
-      : localOpen?.has("thung_da") === true;
+    const open = isTargetOpen(t, state, undefined, localOpen);
     if (open) return { actions: [], ice: { ready: true } };
     return state.config.manualDoors
       ? { actions: doorActions(state, door), ice: { ready: false } }

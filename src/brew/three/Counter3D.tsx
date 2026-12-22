@@ -36,6 +36,7 @@ import {
   dropTea,
   FILL_RATE,
   ICE_RATE,
+  iceAdded,
   iceAmount,
   icePlan,
   iceStart,
@@ -563,10 +564,12 @@ export function Counter3D({
   const stopIce = (keep: boolean) => {
     iceRise.stop();
     setIcing(false);
-    if (keep && selectedCup)
+    if (!keep || !selectedCup) return;
+    const level = iceRise.now();
+    if (iceAdded(iceStart(selectedCup, ice?.target), level))
       dispatch({
         type: "ice",
-        amount: iceAmount(iceRise.now(), selectedCup.size),
+        amount: iceAmount(level, selectedCup.size),
         part: true,
       });
   };
