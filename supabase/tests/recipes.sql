@@ -60,6 +60,11 @@ do $$ begin
   exception when check_violation then null;
   end;
   begin
+    update public.recipe_toppings set grams = 0 where item = 'topping_thu';
+    assert false, 'gram không dương phải bị chặn';
+  exception when check_violation then null;
+  end;
+  begin
     update public.branch_settings set topping_layout = '{a,b,c}'
       where branch_id = '00000000-0000-0000-0000-0000000000ca';
     assert false, 'CHECK phải chặn layout thiếu khay';
