@@ -15,6 +15,10 @@ export function doorLabel(door: DoorId): string {
       return "cửa tủ lạnh";
     case "cua_tu_dong":
       return "cửa tủ đông";
+    case "cua_tu_tra_trai":
+      return "cửa kéo trái tủ trà";
+    case "cua_tu_tra_phai":
+      return "cửa kéo phải tủ trà";
     default:
       return `nắp khay ${Number(door.slice("nap_khay_".length)) + 1}`;
   }

@@ -7,6 +7,7 @@ import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
 export type Cup3DProps = {
   cup: Cup;
   x: number;
+  z?: number;
 };
 
 const CUP_RADII = {
@@ -14,7 +15,7 @@ const CUP_RADII = {
   L: { bottom: 0.13, top: 0.175 },
 } as const;
 
-export function Cup3D({ cup, x }: Cup3DProps) {
+export function Cup3D({ cup, x, z = CUP_STAND_Z }: Cup3DProps) {
   const height = cupHeight(cup.size);
   const { bottom, top } = CUP_RADII[cup.size];
 
@@ -27,7 +28,7 @@ export function Cup3D({ cup, x }: Cup3DProps) {
   }, [cup]);
 
   return (
-    <group position={[x, COUNTER_Y, CUP_STAND_Z]}>
+    <group position={[x, COUNTER_Y, z]}>
       {/* Các lớp nguyên liệu từ đáy lên theo tỉ lệ ml/fullMl */}
       {segments.map((seg, idx) => {
         const segH = seg.y1 - seg.y0;

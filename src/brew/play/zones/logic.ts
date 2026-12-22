@@ -161,6 +161,19 @@ export function amountLabel(a: Amount): string {
   return "Đầy ly";
 }
 
+/** Những gì đang trong ca trà của ly đang chọn. */
+export function pitcherText(s: GameState): string {
+  const cup = selectedCup(s);
+  if (!cup || cup.pitcher.length === 0) return "Ca trà trống";
+  return cup.pitcher
+    .filter((x) => x.item)
+    .map(
+      (x) =>
+        `${INGREDIENTS[x.item!].name}${x.amount ? ` ${amountLabel(x.amount)}` : ""}`
+    )
+    .join(", ");
+}
+
 export function itemsAt(station: StationId): IngredientId[] {
   return (Object.keys(INGREDIENTS) as IngredientId[]).filter(
     (id) => INGREDIENTS[id].station === station

@@ -9,7 +9,12 @@ import { DIFFICULTY } from "../engine/config";
 import { createGame, reduce } from "../engine/game";
 import type { Difficulty, GameState } from "../engine/types";
 import { itemsAt } from "../play/zones/logic";
-import { isTargetOpen, pickAction, pickFromHits } from "./pick";
+import {
+  isTargetOpen,
+  pickAction,
+  pickFromHits,
+  PITCHER_PANEL_KEY,
+} from "./pick";
 
 function makeState(difficulty: Difficulty): GameState {
   return createGame({
@@ -344,9 +349,104 @@ describe("pickAction", () => {
       }
     }
   });
+
+  it("thùng tủ trà: bảng một món kèm cánh kéo của nửa tủ; Dễ mở cục bộ nửa đó, khép nửa kia", () => {
+    const r = pickAction(
+      { kind: "item", item: "hong_tra_co" },
+      makeState("de")
+    );
+    expect(r.actions).toEqual([]);
+    expect(r.lift).toBe("hong_tra_co");
+    expect(r.openLocal).toBe("cua_tu_tra_trai");
+    expect(r.shut).toBe("cua_tu_tra_phai");
+    expect(r.panel).toEqual({
+      key: "mon_hong_tra_co",
+      title: INGREDIENTS.hong_tra_co.name,
+      items: ["hong_tra_co"],
+      door: "cua_tu_tra_trai",
+    });
+    // Nước lọc để ngoài tủ: không cửa.
+    const w = pickAction({ kind: "item", item: "nuoc_loc" }, makeState("de"));
+    expect(w.openLocal).toBeUndefined();
+    expect(w.panel?.door).toBeUndefined();
+  });
+
+  it("thùng tủ trà ở Khó: cánh đóng thì khép cánh kia (nếu mở) rồi mở cánh này", () => {
+    let s = makeState("kho");
+    s = reduce(s, { type: "door", door: "cua_tu_tra_trai", open: true });
+    const r = pickAction({ kind: "item", item: "bi_dao" }, s);
+    expect(r.actions).toEqual([
+      { type: "door", door: "cua_tu_tra_trai", open: false },
+      { type: "door", door: "cua_tu_tra_phai", open: true },
+    ]);
+    expect(r.openLocal).toBeUndefined();
+    // Cánh đã mở: không gửi gì thêm.
+    expect(
+      pickAction({ kind: "item", item: "hong_tra_khong" }, s).actions
+    ).toEqual([]);
+  });
+
+  it("chạm cánh kính tủ trà: Dễ đổi cục bộ (khép cánh kia), Khó mở/đóng qua lõi", () => {
+    const de = pickAction(
+      { kind: "teaDoor", door: "cua_tu_tra_phai" },
+      makeState("de")
+    );
+    expect(de).toEqual({
+      actions: [],
+      toggle: "cua_tu_tra_phai",
+      shut: "cua_tu_tra_trai",
+    });
+
+    let s = makeState("kho");
+    expect(
+      pickAction({ kind: "teaDoor", door: "cua_tu_tra_phai" }, s).actions
+    ).toEqual([{ type: "door", door: "cua_tu_tra_phai", open: true }]);
+    s = reduce(s, { type: "door", door: "cua_tu_tra_phai", open: true });
+    expect(
+      pickAction({ kind: "teaDoor", door: "cua_tu_tra_phai" }, s).actions
+    ).toEqual([{ type: "door", door: "cua_tu_tra_phai", open: false }]);
+    expect(
+      pickAction({ kind: "teaDoor", door: "cua_tu_tra_trai" }, s).actions
+    ).toEqual([
+      { type: "door", door: "cua_tu_tra_phai", open: false },
+      { type: "door", door: "cua_tu_tra_trai", open: true },
+    ]);
+  });
+
+  it("ca trà mở bảng ca trà; máy ép gửi action ép ly", () => {
+    const s = makeState("de");
+    expect(pickAction({ kind: "pitcher" }, s)).toEqual({
+      actions: [],
+      panel: { key: PITCHER_PANEL_KEY, title: "Ca trà", items: [] },
+    });
+    expect(pickAction({ kind: "sealer" }, s)).toEqual({
+      actions: [{ type: "seal" }],
+    });
+  });
 });
 
 describe("isTargetOpen", () => {
+  it("cánh kính tủ trà: Dễ theo localOpen, Khó theo openDoors", () => {
+    const t = { kind: "teaDoor", door: "cua_tu_tra_trai" } as const;
+    const de = makeState("de");
+    expect(isTargetOpen(t, de, undefined, new Set(["cua_tu_tra_trai"]))).toBe(
+      true
+    );
+    expect(isTargetOpen(t, de, undefined, new Set())).toBe(false);
+    let kho = makeState("kho");
+    expect(isTargetOpen(t, kho)).toBe(false);
+    kho = reduce(kho, { type: "door", door: "cua_tu_tra_trai", open: true });
+    expect(isTargetOpen(t, kho)).toBe(true);
+  });
+
+  it("ca trà và máy ép không có cửa: luôn false", () => {
+    const kho = makeState("kho");
+    expect(isTargetOpen({ kind: "pitcher" }, kho, PITCHER_PANEL_KEY)).toBe(
+      false
+    );
+    expect(isTargetOpen({ kind: "sealer" }, kho)).toBe(false);
+  });
+
   it("Dễ mở theo panelKey; cupStack và socola luôn false", () => {
     const de = makeState("de");
     expect(isTargetOpen({ kind: "tray", index: 1 }, de, "khay1")).toBe(true);

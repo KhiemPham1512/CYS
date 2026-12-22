@@ -6,6 +6,7 @@ import {
   type IngredientId,
 } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
+import { doorFor } from "../engine/game";
 import type { DoorId, GameAction, GameState } from "../engine/types";
 import type { Panel } from "../play/zones/ItemSheet";
 import { itemsAt, slotItems, STATION_DOORS } from "../play/zones/logic";
@@ -19,17 +20,34 @@ export type PickTarget =
   | { kind: "cupStack"; size: Size }
   | { kind: "socola" }
   | { kind: "door"; station: ColdStation } // cửa tủ lạnh / nắp tủ đông
-  | { kind: "item"; item: IngredientId }; // món trên kệ tủ
+  | { kind: "teaDoor"; door: TeaDoor } // cánh kính kéo của tủ trà
+  | { kind: "item"; item: IngredientId } // món trên kệ tủ, bình trà
+  | { kind: "pitcher" } // ca trà: khuấy ca, đổ vào ly
+  | { kind: "sealer" }; // máy ép miệng ly
 
 export type ColdStation = "tu_lanh" | "tu_dong";
+export type TeaDoor = "cua_tu_tra_trai" | "cua_tu_tra_phai";
+
+// Hai cánh chung ray: mở cánh này là cánh kia phải khép lại.
+const OTHER_TEA_DOOR: Record<TeaDoor, TeaDoor> = {
+  cua_tu_tra_trai: "cua_tu_tra_phai",
+  cua_tu_tra_phai: "cua_tu_tra_trai",
+};
+const isTeaDoor = (d?: DoorId): d is TeaDoor =>
+  d === "cua_tu_tra_trai" || d === "cua_tu_tra_phai";
 
 export type PickResult = {
   actions: GameAction[];
   panel?: Panel & { key: string };
   needTem?: true;
-  toggle?: ColdStation; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
+  toggle?: ColdStation | TeaDoor; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
+  openLocal?: TeaDoor; // Dễ/Vừa: chạm thùng trà thì mở cục bộ cánh của nó
+  shut?: TeaDoor; // Dễ/Vừa: khép cục bộ cánh kia khi toggle/openLocal làm cánh này mở
   lift?: IngredientId; // món nhấc lên + tên hiện ~1 giây
 };
+
+/** Bảng ca trà (Counter3D vẽ PitcherSheet thay cho ItemSheet). */
+export const PITCHER_PANEL_KEY = "ca_tra";
 
 const STATION_TITLE: Record<"ngan_sot" | "thung_da", string> = {
   ngan_sot: "Ngăn sốt",
@@ -50,7 +68,13 @@ function targetDoor(t: PickTarget): { key: string; door?: DoorId } | undefined {
 function doorActions(state: GameState, door?: DoorId): GameAction[] {
   // Chỉ tự gửi action mở khi độ khó bắt quản lý cửa và cửa đang đóng.
   if (!door || !state.config.manualDoors || isOpen(state, door)) return [];
-  return [{ type: "door", door, open: true }];
+  const other = isTeaDoor(door) ? OTHER_TEA_DOOR[door] : undefined;
+  return [
+    ...(other && isOpen(state, other)
+      ? [{ type: "door", door: other, open: false } as const]
+      : []),
+    { type: "door", door, open: true },
+  ];
 }
 
 export function pickAction(
@@ -71,9 +95,22 @@ export function pickAction(
     }
     return { actions: [{ type: "door", door, open: !isOpen(state, door) }] };
   }
+  if (t.kind === "teaDoor") {
+    if (!state.config.manualDoors) {
+      return { actions: [], toggle: t.door, shut: OTHER_TEA_DOOR[t.door] };
+    }
+    return isOpen(state, t.door)
+      ? { actions: [{ type: "door", door: t.door, open: false }] }
+      : { actions: doorActions(state, t.door) };
+  }
   if (t.kind === "item") {
-    const door = STATION_DOORS[INGREDIENTS[t.item].station];
+    const door = doorFor(state, t.item);
+    const local =
+      isTeaDoor(door) && !state.config.manualDoors
+        ? { openLocal: door, shut: OTHER_TEA_DOOR[door] }
+        : {};
     return {
+      ...local,
       actions: doorActions(state, door),
       panel: {
         key: `mon_${t.item}`,
@@ -84,6 +121,13 @@ export function pickAction(
       lift: t.item,
     };
   }
+  if (t.kind === "pitcher") {
+    return {
+      actions: [],
+      panel: { key: PITCHER_PANEL_KEY, title: "Ca trà", items: [] },
+    };
+  }
+  if (t.kind === "sealer") return { actions: [{ type: "seal" }] };
   if (t.kind === "socola") {
     return {
       actions: [],
@@ -128,6 +172,11 @@ export function isTargetOpen(
   localOpen?: ReadonlySet<string>
 ): boolean {
   if (t.kind === "item") return false;
+  if (t.kind === "teaDoor") {
+    return state.config.manualDoors
+      ? isOpen(state, t.door)
+      : localOpen?.has(t.door) === true;
+  }
   if (t.kind === "door") {
     const door = STATION_DOORS[t.station];
     return state.config.manualDoors
