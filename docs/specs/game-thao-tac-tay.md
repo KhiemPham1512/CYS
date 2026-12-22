@@ -1,0 +1,37 @@
+# Thao tác tay trong game: bỏ bảng chọn lượng
+
+Chốt với user 22/12/2026 (grilling 2 vòng). Thay phần nhập lượng và nút Khuấy/Lắc/Dầm của `game-pha-che.md` §5.2b, §5.3. Lõi vẫn chấm theo Công thức; chỉ đổi cách người chơi làm ra lượng.
+
+## Đã chốt
+
+- **Chung:** nhấn giữ một món thì hiện tên, nhấn thì dùng món đó. Không còn bảng chọn lượng cho trà, topping, sốt, đá.
+- **Chỗ đổ:** chính ly đang làm (khu nào cũng thấy). Đang cầm ca, cúp, kem thì quanh ly có vòng sáng; vùng nhận rộng hơn ly.
+- **Múc trà theo ml (ít đá, không đá, và mọi bước Công thức ghi ml):** nhấn thùng để cầm ca; giữ trên thùng thì trà dâng kèm thước vạch; trượt ngón ra khỏi thùng là chốt lượng và kéo ca đi; buông khi còn trên thùng là đổ lại. Mỗi loại trà một ca riêng, đổ lần lượt vào ly.
+- **Rót trà theo vạch ly (đá nhiều, bình thường):** nhấn thùng thì mở màn phóng to có ly đã có đá và vạch ly, ca coi như đã đầy trà; kéo ca lại ly để rót tới vạch. Trà đã vào ly thì không lấy lại được, rót thiếu thì giữ rót tiếp.
+- **Mang ca giữa các khu:** lấy được ca rỗng; kéo ca sát mép trái/phải thì sang khu bên cạnh. Ở Bàn đá, ca đặt ở ngăn trên cạnh chồng ly để đổ sốt và khuấy. Giữ thứ tự Công thức (món trộn sốt với trà: sốt vào ca trước, trà sau).
+- **Topping:** nhấn mở nắp, nắp giữ mở; mỗi nhấn một vá, cạnh khay có nút ½; chỉ chấm lượng khi người chơi chuyển sang bước khác. Khó: chạm nắp để đóng. Đào miếng, lát chanh: mỗi nhấn một miếng/lát. Bước ghi gram đổi sang vá theo bảng liều trên DB; topping chưa có liều thì tạm tính 1 vá.
+- **Đá:** mở cửa đá, giữ thì đá dâng trong ly, buông là dừng, giữ tiếp để thêm.
+- **Đong sốt:** khu để cúp nằm trên cửa ngăn đá, có ba cỡ 50, 100, 500 cc. Cầm cúp hay chai trước đều được, đủ cả hai thì mở màn đong: nền mờ, giữ chai lại gần cúp để rót, kéo chai vào dấu X để bỏ xuống. Cúp đã đong đứng chờ trên khay, đong tiếp chai khác được; kéo cúp vào ly hoặc ca để đổ. Chỉ chọn được cúp đúng: cúp nhỏ nhất đựng vừa lượng Công thức cần (tới 50, tới 100, hơn 100). Vạch chia: 5, 10, 50 cc. Đong quá thì đổ đi đong lại, không trừ điểm. Ở tủ lạnh, cầm chai thì bộ cúp trượt ra từ mép phải.
+- **Sữa tươi, cà phê đong ml:** dùng cúp 500 cc. Sữa tươi pha nước đường: rót sữa ở tủ lạnh, kéo cúp sang Bàn đá, thêm nước đường, khuấy, kéo vào ly. Ca trà chỉ dùng cho trà và món trộn sốt với trà.
+- **Nước đào:** cầm cúp rồi nhấn khay đào miếng; không cầm cúp thì nhấn là lấy một miếng đào.
+- **Kem vani:** mở nắp tủ đông, hộp kem trồi lên; nhấn vào thì hiện mặt kem, quẹt một đường là một viên, kéo vào ly. **Khoai môn:** như kem vani, quẹt dài 1 vá, quẹt ngắn ½ vá. **Kem cheese:** giữ bình rót lên ly tới vạch Công thức ghi.
+- **Khuấy, dầm, lắc:** tới bước nào thì bong bóng của bước đó hiện, bấm một cái là xong, không đếm giờ. Làm bước khác hoặc giao ly khi chưa bấm: trừ 10 điểm một lần, ly vẫn giao được. Nút Dụng cụ chỉ còn nắp, tấm lót, hộp riêng.
+- **Độ khó:** cùng thao tác, giữ sai số hiện tại; riêng sốt (cc) lệch tới 2 cc không bị trừ, chỉ ít điểm hơn. Dễ: vạch đích sáng kèm số, dâng chậm. Vừa: vạch đích, dâng vừa. Khó: chỉ vạch chia.
+- **Đồng hồ:** dừng cả ca ở các màn phóng to (rót theo vạch ly, đong sốt, kem vani, kem cheese, khoai môn); múc trà theo ml, topping, đá thì vẫn chạy.
+- **Bình nước lọc:** ngăn trên bên phải Bàn đá (bỏ khỏi quầy máy ép).
+- **Bàn trân châu 3D:** 2 nồi ủ nắp xanh (trái trân châu củ năng, phải trân châu đường đen), 3 khay inox có nắp (khoai môn, ngũ sắc, bánh vuông mini).
+- **Vừa màn hình:** chừa vùng camera và thanh điều hướng theo số đo của từng máy, game nằm giữa phần còn lại.
+
+## Thứ tự làm (mỗi phần một phiên, có APK thử)
+
+1. Vừa màn hình mọi máy; múc trà, rót theo vạch ly; kéo ca giữa các khu; bong bóng khuấy/dầm/lắc.
+2. Topping, đá, bình nước chuyển chỗ.
+3. Cúp và màn đong sốt ở Bàn đá và tủ lạnh.
+4. Kem vani, khoai môn, kem cheese.
+5. Bàn trân châu 3D, cập nhật Hướng dẫn.
+
+Phần chưa tới giữ bảng cũ để game luôn chơi được; game ẩn (`soon`) tới khi xong cả 5.
+
+## Bản sau
+
+Châm đồ từ tủ lạnh ra khay (các hộp dự trữ trong tủ lạnh thật).

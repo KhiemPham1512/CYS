@@ -9,7 +9,8 @@ import { INGREDIENT_COLOR } from "../art/palette";
 import type { PerformedStep } from "../engine/types";
 import { Lift } from "./Cold3D";
 import { glassTapDoor, type PickTarget, type TeaDoor } from "./pick";
-import { pitcherFill, teaLayout, type TeaBucket, type TeaLayout } from "./tea";
+import { Pitcher3D } from "./Pitcher3D";
+import { teaLayout, type TeaBucket, type TeaLayout } from "./tea";
 
 export type Tea3DProps = {
   isOpen: (t: PickTarget) => boolean;
@@ -25,10 +26,8 @@ const RIM = "#4F555B";
 const STEEL = "#B8BEC4";
 const COUNTER_BODY = "#D8C8B8";
 const COUNTER_TOP = "#F4EFE8";
-const MARK = "#5E5674";
 const SEALER_RED = "#D9544A";
 
-const PITCHER_TARGET: PickTarget = { kind: "pitcher" };
 const SEALER_TARGET: PickTarget = { kind: "sealer" };
 const DOOR_TARGET: Record<TeaDoor, PickTarget> = {
   cua_tu_tra_trai: { kind: "teaDoor", door: "cua_tu_tra_trai" },
@@ -268,53 +267,6 @@ function Water({
   );
 }
 
-function Pitcher({
-  p,
-  steps,
-}: {
-  p: TeaLayout["pitcher"];
-  steps: readonly PerformedStep[];
-}) {
-  const { fill, item } = pitcherFill(steps);
-  const liquidH = p.h * 0.95 * fill;
-  return (
-    <group position={[p.x, p.y, p.z]} userData={{ pick: PITCHER_TARGET }}>
-      {item && liquidH > 0.002 ? (
-        <mesh position={[0, liquidH / 2 + 0.004, 0]}>
-          <cylinderGeometry args={[p.r * 0.9, p.r * 0.86, liquidH, 16]} />
-          <meshStandardMaterial
-            color={INGREDIENT_COLOR[item]}
-            roughness={0.4}
-          />
-        </mesh>
-      ) : null}
-      <mesh position={[0, p.h / 2, 0]}>
-        <cylinderGeometry args={[p.r, p.r * 0.92, p.h, 16, 1, true]} />
-        <meshStandardMaterial
-          color="#FFFFFF"
-          transparent
-          opacity={0.4}
-          roughness={0.1}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      {/* Vạch 500 ml */}
-      <mesh position={[0, p.h * 0.5, 0]}>
-        <cylinderGeometry args={[p.r * 0.97, p.r * 0.97, 0.005, 16, 1, true]} />
-        <meshStandardMaterial color={MARK} />
-      </mesh>
-      <mesh position={[p.r + 0.022, p.h * 0.55, 0]}>
-        <boxGeometry args={[0.02, p.h * 0.6, 0.025]} />
-        <meshStandardMaterial color="#F2F2F2" roughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.16, 0]} visible={false}>
-        <boxGeometry args={[0.22, 0.32, 0.26]} />
-      </mesh>
-    </group>
-  );
-}
-
 function Sealer({ m }: { m: TeaLayout["sealer"] }) {
   const colH = m.h - 0.06 - 0.12;
   return (
@@ -383,7 +335,7 @@ export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
           <meshStandardMaterial color={COUNTER_TOP} roughness={0.35} />
         </mesh>
       </group>
-      <Pitcher p={layout.pitcher} steps={pitcher} />
+      <Pitcher3D p={layout.pitcher} steps={pitcher} />
       <Sealer m={layout.sealer} />
       <Water
         w={layout.water}

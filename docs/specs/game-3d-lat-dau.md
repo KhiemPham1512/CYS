@@ -50,7 +50,7 @@ isTargetOpen(t, state, panelKey?): boolean  // vẽ nắp/cửa mở
 
 ## Dụng cụ (`tools.ts`)
 
-`TOOLS`: Khuấy (giữ, `{type:"stir",into:"cup"}`), Lắc (giữ, `shake`), Dầm (giữ, `muddle`), Nắp bằng (`{type:"lid",lid:"bang"}`), Nắp cheese (`{type:"lid",lid:"cheese"}`), Tấm lót (`quickAdd(state,"tam_lot")`), Hộp riêng (`quickAdd(state,"hop_topping")`). `toolEnabled(state, id)`: có ly đang chọn **và** (ly chưa ép **hoặc** id là Lắc) — khớp luật lõi (`engine/game.ts`: ly đã ép chỉ còn lắc được); Tấm lót/Hộp riêng thêm điều kiện `quickAdd` trả action. `orderAlerts(state)`: id các khách `state === "ordering"` mà đơn chưa in tem (`labelPrinted === false`) → hiện chấm "!".
+`TOOLS` (Khuấy/Lắc/Dầm đã chuyển sang bong bóng, xem `game-thao-tac-tay.md`): Nắp bằng (`{type:"lid",lid:"bang"}`), Nắp cheese (`{type:"lid",lid:"cheese"}`), Tấm lót (`quickAdd(state,"tam_lot")`), Hộp riêng (`quickAdd(state,"hop_topping")`). `toolEnabled(state, id)`: có ly đang chọn **và** ly chưa ép; Tấm lót/Hộp riêng thêm điều kiện `quickAdd` trả action. `orderAlerts(state)`: id các khách `state === "ordering"` mà đơn chưa in tem (`labelPrinted === false`) → hiện chấm "!".
 
 ## Màu và font game (`gameTheme.ts`, đã kiểm tương phản WCAG)
 

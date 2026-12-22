@@ -1,4 +1,4 @@
-// Nút Dụng cụ cố định góc dưới phải; chạm để bung vòng cung 7 thao tác, giữ mở để làm liền nhiều bước.
+// Nút Dụng cụ cố định góc dưới phải; chạm để bung vòng cung 4 món (nắp, tấm lót, hộp riêng), giữ mở để làm liền nhiều bước.
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -33,15 +33,12 @@ function polar(radius: number, deg: number): { dx: number; dy: number } {
   };
 }
 
-// 2 tầng cung: dây cung giữa hai nút kề nhau ≥ bề ngang ô nhãn (84) để nút và chữ không đè nhau.
+// Một cung: dây cung giữa hai nút kề nhau ≥ bề ngang ô nhãn (84) để nút và chữ không đè nhau.
 const RING_OFFSET: Record<ToolId, { dx: number; dy: number }> = {
-  stir: polar(120, 18),
-  shake: polar(120, 52),
-  muddle: polar(120, 86),
-  lidFlat: polar(205, 10),
-  lidCheese: polar(205, 35),
-  pad: polar(205, 60),
-  box: polar(205, 85),
+  lidFlat: polar(180, 5),
+  lidCheese: polar(180, 33),
+  pad: polar(180, 61),
+  box: polar(180, 89),
 };
 
 export function ToolsRing({ state, dispatch, reduceMotion }: ToolsRingProps) {
@@ -107,7 +104,6 @@ export function ToolsRing({ state, dispatch, reduceMotion }: ToolsRingProps) {
         ? TOOLS.map((tool) => {
             const { dx, dy } = RING_OFFSET[tool.id];
             const enabled = toolEnabled(state, tool.id);
-            const run = () => runTool(tool.id);
 
             return (
               <Animated.View
@@ -149,8 +145,7 @@ export function ToolsRing({ state, dispatch, reduceMotion }: ToolsRingProps) {
                   a11y={tool.a11y}
                   size={TOOL_SIZE}
                   disabled={!enabled}
-                  onPress={tool.hold ? undefined : run}
-                  onHoldDone={tool.hold ? run : undefined}
+                  onPress={() => runTool(tool.id)}
                 />
               </Animated.View>
             );

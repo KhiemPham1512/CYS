@@ -38,10 +38,9 @@ export type PickResult = {
   openLocal?: TeaDoor; // Dễ/Vừa: chạm thùng trà thì mở cục bộ cánh của nó
   shut?: TeaDoor; // Dễ/Vừa: khép cục bộ cánh kia khi toggle/openLocal làm cánh này mở
   lift?: IngredientId; // món nhấc lên + tên hiện ~1 giây
+  tea?: IngredientId; // chạm thùng trà: cầm ca lên tay thay vì mở bảng chọn lượng
+  pitcher?: true; // chạm ca trà chung: thao tác trực tiếp, không mở bảng
 };
-
-/** Bảng ca trà (Counter3D vẽ PitcherSheet thay cho ItemSheet). */
-export const PITCHER_PANEL_KEY = "ca_tra";
 
 const STATION_TITLE: Record<"ngan_sot" | "thung_da", string> = {
   ngan_sot: "Ngăn sốt",
@@ -97,6 +96,10 @@ export function pickAction(
       isTeaDoor(door) && !state.config.manualDoors
         ? { openLocal: door, shut: TEA_DOOR_PAIR[door] }
         : {};
+    // Thùng trà dùng thao tác tay trực tiếp với ca, chỉ giữ việc mở cửa tủ.
+    if (INGREDIENTS[t.item].kind === "tea") {
+      return { ...local, actions: doorActions(state, door), tea: t.item };
+    }
     return {
       ...local,
       actions: doorActions(state, door),
@@ -110,10 +113,7 @@ export function pickAction(
     };
   }
   if (t.kind === "pitcher") {
-    return {
-      actions: [],
-      panel: { key: PITCHER_PANEL_KEY, title: "Ca trà", items: [] },
-    };
+    return { actions: [], pitcher: true };
   }
   if (t.kind === "sealer") return { actions: [{ type: "seal" }] };
   if (t.kind === "socola") {
@@ -150,6 +150,19 @@ export function pickAction(
       ...(door ? { door } : {}),
     },
   };
+}
+
+/** Nguyên liệu tương ứng khi giữ ngón tay trên vật (trả undefined nếu không gắn 1 món). */
+export function targetItem(
+  t: PickTarget,
+  layout: readonly IngredientId[] = DEFAULT_TOPPING_LAYOUT
+): IngredientId | undefined {
+  if (t.kind === "item") return t.item;
+  if (t.kind === "tray") {
+    return layout[t.index] ?? DEFAULT_TOPPING_LAYOUT[t.index];
+  }
+  if (t.kind === "socola") return "sot_socola";
+  return undefined;
 }
 
 /** Nắp/cửa đang mở để vẽ góc mở 3D: theo openDoors khi manualDoors; tự động thì theo panel đang mở (khay, ngăn) hoặc localOpen (cửa tủ). */

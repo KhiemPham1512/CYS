@@ -696,7 +696,7 @@ function HomeScreen({
 
   if (branch) {
     return (
-      <View style={styles.homeContainer}>
+      <View style={[styles.homeContainer, hideChrome && { paddingTop: 0 }]}>
         <BlurTargetView ref={blurTarget} style={styles.content}>
           {/* Hub mở: nội dung sau thành một ảnh cố định, khỏi vẽ lại hàng trăm lệnh mỗi khung. */}
           <View

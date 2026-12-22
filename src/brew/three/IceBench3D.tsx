@@ -9,12 +9,15 @@ import type { Size } from "../../recipes/types";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { itemsAt } from "../play/zones/logic";
 import { benchLayout, COUNTER_Y, type TraySlot } from "./bench";
+import type { PerformedStep } from "../engine/types";
+import { Pitcher3D } from "./Pitcher3D";
 import type { PickTarget } from "./pick";
 
 export type IceBench3DProps = {
   toppingLayout: readonly IngredientId[];
   isOpen: (t: PickTarget) => boolean;
   glowSize?: Size;
+  pitcher: readonly PerformedStep[]; // ca trà của ly đang chọn
   reduceMotion: boolean;
 };
 
@@ -295,6 +298,7 @@ export function IceBench3D({
   toppingLayout,
   isOpen,
   glowSize,
+  pitcher,
   reduceMotion,
 }: IceBench3DProps) {
   const layout = useMemo(() => benchLayout(), []);
@@ -391,6 +395,8 @@ export function IceBench3D({
         z={layout.cupStacks.L.z}
         glow={glowSize === "L"}
       />
+
+      <Pitcher3D p={layout.pitcher} steps={pitcher} />
 
       {/* Chai sốt socola trên kệ */}
       <group

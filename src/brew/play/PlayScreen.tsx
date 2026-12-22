@@ -6,8 +6,10 @@ import {
   BackHandler,
   View,
   type LayoutChangeEvent,
+  type ViewStyle,
 } from "react-native";
 import type { IngredientId } from "../../recipes/ingredients";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
 import { useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
@@ -16,15 +18,18 @@ import type { GameSetup, ShiftResult } from "../engine/types";
 import { Counter3D } from "../three/Counter3D";
 import { BENCH_ZONE } from "../three/rig";
 import { CupTray, CUP_TRAY_H } from "./CupTray";
-import { CustomerRow, customerSlot } from "./CustomerRow";
+import { CustomerRow } from "./CustomerRow";
 import { GAME } from "./gameTheme";
 import { Hud, HUD_H } from "./Hud";
+import { playHeights } from "./layout";
+import { LinePour } from "./LinePour";
+import { FILL_RATE, shownTarget, teaPlan } from "./pour";
 import { RecipeCard } from "./RecipeCard";
 import { ToolsRing } from "./ToolsRing";
 import { useGame } from "./useGame";
 
 const MAX_W = 480; // web máy tính: giữ khung dọc như điện thoại
-const EASY_CARD_H = 132;
+const NO_SELECT = { userSelect: "none" } as ViewStyle; // web: kéo ca không bôi đen chữ
 
 export function PlayScreen({
   setup,
@@ -42,27 +47,39 @@ export function PlayScreen({
   showFps?: boolean;
 }) {
   const [box, setBox] = useState<{ w: number; h: number }>();
+  // Camera khoét màn, thanh trạng thái, thanh điều hướng: mỗi máy một khác, chừa đúng phần máy báo
+  // rồi đo phần còn lại để xếp màn chơi vào giữa.
+  const insets = useSafeAreaInsets();
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox({ w: Math.min(width, MAX_W), h: height });
   };
   return (
     <View
-      onLayout={onLayout}
-      style={{ flex: 1, alignItems: "center", backgroundColor: GAME.bg }}
+      style={{
+        flex: 1,
+        backgroundColor: GAME.bg,
+        ...NO_SELECT,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
     >
-      {box && (
-        <Shift
-          setup={setup}
-          toppingLayout={toppingLayout}
-          onEnd={onEnd}
-          onQuit={onQuit}
-          onVibrate={onVibrate}
-          showFps={showFps}
-          width={box.w}
-          height={box.h}
-        />
-      )}
+      <View onLayout={onLayout} style={{ flex: 1, alignItems: "center" }}>
+        {box && (
+          <Shift
+            setup={setup}
+            toppingLayout={toppingLayout}
+            onEnd={onEnd}
+            onQuit={onQuit}
+            onVibrate={onVibrate}
+            showFps={showFps}
+            width={box.w}
+            height={box.h}
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -87,9 +104,11 @@ function Shift({
   height: number;
 }) {
   const reduceMotion = useReduceMotion();
+  const [lineTea, setLineTea] = useState<IngredientId>(); // đang mở màn rót theo Vạch ly
   const { state, dispatch, bubbles, flash } = useGame(setup, {
     onEnd,
     onVibrate,
+    frozen: lineTea !== undefined,
   });
   const cfg = state.config;
   // Nút quay lại Android giữa ca: tạm dừng (thanh tab đã ẩn, khỏi thoát nhầm); đang dừng thì để App xử lý.
@@ -97,11 +116,12 @@ function Shift({
   useEffect(() => {
     if (!running) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (lineTea) return false; // LinePour tự xử lý: Quay lại = đặt ca xuống
       dispatch({ type: "pause" });
       return true;
     });
     return () => sub.remove();
-  }, [running, dispatch]);
+  }, [running, dispatch, lineTea]);
 
   const [zone, setZone] = useState(BENCH_ZONE);
   const [back, setBack] = useState(false); // quay lưng: bàn trân châu
@@ -150,10 +170,14 @@ function Shift({
 
   const easy = cfg.hint === "always";
   const sel = state.selectedCupId;
-  const custH = customerSlot(W, cfg.maxCustomers).h;
   // Dễ: thẻ công thức có dải riêng cố định trên cảnh (nổi thì che kệ ly; đổi cao thì cảnh giật khung)
-  const cardH = easy ? EASY_CARD_H : 0;
-  const sceneH = Math.max(160, H - custH - cardH - CUP_TRAY_H - HUD_H);
+  const { slotMax, cardH, sceneH } = playHeights(
+    W,
+    H,
+    cfg.maxCustomers,
+    easy,
+    CUP_TRAY_H + HUD_H
+  );
 
   const onZone = (i: number) => {
     setBack(false);
@@ -172,6 +196,9 @@ function Shift({
     dispatch({ type: "peek", orderId: cup.orderId });
     setPeekCup(cup.id);
   };
+
+  const lineCup = lineTea && state.cups.find((k) => k.id === sel);
+  const linePlan = lineTea && teaPlan(state, lineTea);
 
   const recipeOverlay =
     !easy && peekCup && peekCup === sel ? (
@@ -194,6 +221,7 @@ function Shift({
           dispatch={dispatch}
           bubbles={bubbles}
           width={W}
+          slotMax={slotMax}
         />
 
         {easy && (
@@ -219,6 +247,7 @@ function Shift({
           back={back}
           onZone={onZone}
           onBack={setBack}
+          onLine={setLineTea}
           temOrderId={effectiveTemId}
           glowSize={glowSize}
           showFps={showFps}
@@ -248,6 +277,24 @@ function Shift({
         dispatch={dispatch}
         reduceMotion={reduceMotion}
       />
+
+      {lineTea && lineCup && (
+        <LinePour
+          cup={lineCup}
+          item={lineTea}
+          target={linePlan?.target}
+          lineTarget={shownTarget(state, linePlan?.target, lineCup.size)}
+          rate={FILL_RATE[cfg.difficulty]}
+          showNumber={easy}
+          width={W}
+          height={H}
+          onDone={(amount) => {
+            if (amount)
+              dispatch({ type: "pour", item: lineTea, amount, into: "cup" });
+            setLineTea(undefined);
+          }}
+        />
+      )}
 
       {(state.paused || state.over) && (
         <Overlay

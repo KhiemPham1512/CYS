@@ -53,6 +53,11 @@ export function stepMatches(e: ResolvedStep, p: PerformedStep): boolean {
   );
 }
 
+/** Bước thao tác tay (khuấy/dầm/lắc) có thể bị bỏ qua khi sang bước sau. */
+export function isActionStep(kind: ResolvedStep["kind"]): boolean {
+  return kind === "stir" || kind === "muddle" || kind === "shake";
+}
+
 export function starsFor(
   difficulty: Difficulty,
   score: number

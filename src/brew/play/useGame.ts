@@ -26,7 +26,11 @@ export type Flash = { key: number; delta: number; shake: boolean };
 
 export function useGame(
   setup: GameSetup,
-  opts: { onEnd: (r: ShiftResult) => void; onVibrate?: () => void }
+  opts: {
+    onEnd: (r: ShiftResult) => void;
+    onVibrate?: () => void;
+    frozen?: boolean; // đang ở màn phóng to: đồng hồ ca đứng, thao tác pha vẫn nhận
+  }
 ) {
   const [state, setState] = useState<GameState>(() => createGame(setup));
   const [bubbles, setBubbles] = useState<Bubbles>({});
@@ -55,7 +59,7 @@ export function useGame(
     }
   }, []);
 
-  const running = !state.paused && !state.over;
+  const running = !state.paused && !state.over && !opts.frozen;
   useEffect(() => {
     if (!running) return;
     let last = Date.now();

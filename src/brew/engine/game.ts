@@ -10,7 +10,7 @@ import { FIRST_ARRIVAL_MS, POINTS } from "./config";
 import { emit, newId, penalize, removeCup, type Ctx } from "./ctx";
 import { tickCustomers } from "./customers";
 import { makeRng, shuffle } from "./rng";
-import { compareAmount, starsFor, stepMatches } from "./scoring";
+import { compareAmount, isActionStep, starsFor, stepMatches } from "./scoring";
 import type {
   DoorId,
   GameAction,
@@ -189,7 +189,16 @@ function performed(a: StepAction, at: number): PerformedStep {
     case "add":
       return { kind: a.type, item: a.item, amount: a.amount, at };
     case "pour":
-      return { kind: "pour", item: a.item, amount: a.amount, into: a.into, at };
+      return a.direct
+        ? {
+            kind: "pour",
+            item: a.item,
+            amount: a.amount,
+            into: a.into,
+            direct: true,
+            at,
+          }
+        : { kind: "pour", item: a.item, amount: a.amount, into: a.into, at };
     case "ice":
       return { kind: "ice", item: "da", amount: a.amount, at };
     case "stir":
@@ -261,21 +270,37 @@ function doStep(c: Ctx, p: PerformedStep) {
   const order = cup && s.orders.find((o) => o.id === cup.orderId);
   if (!cup || !order || (cup.sealed && p.kind !== "shake"))
     return emit(c, { type: "sfx", name: "wrong" });
-  if (s.config.manualDoors && p.item) {
+  // Trà đã múc qua cửa tủ trước đó, lúc rót không bắt mở cửa lại.
+  const skipDoor =
+    p.kind === "pour" &&
+    p.item !== undefined &&
+    INGREDIENTS[p.item].kind === "tea";
+  if (s.config.manualDoors && p.item && !skipDoor) {
     const door = doorFor(s, p.item);
     if (door && s.openDoors[door] === undefined)
       return emit(c, { type: "sfx", name: "door" }, { type: "vibrate" });
   }
 
-  const matched = cup.matched ?? [];
+  const matched = [...(cup.matched ?? [])];
   const open = (i: number) => !matched.includes(i);
-  const first = order.steps.findIndex((_, i) => open(i));
   const idx = order.steps.findIndex((e, i) => open(i) && stepMatches(e, p));
   let quality = cup.quality ?? 0;
   if (idx < 0) {
     penalize(c, p.item ? "wrong_item" : "wrong_order", cup.id);
   } else {
-    if (idx !== first) penalize(c, "wrong_order", cup.id);
+    let skippedNonAction = false;
+    for (let i = 0; i < idx; i++) {
+      if (!open(i)) continue;
+      // Thao tác chỉ bị bỏ lỡ khi đã tới lượt nó (trước nó không còn bước thường nào mở).
+      if (isActionStep(order.steps[i].kind)) {
+        if (skippedNonAction) continue;
+        penalize(c, "missed_action", cup.id);
+        matched.push(i);
+      } else {
+        skippedNonAction = true;
+      }
+    }
+    if (skippedNonAction) penalize(c, "wrong_order", cup.id);
     const v = compareAmount(
       order.steps[idx].amount,
       p.amount,
@@ -284,20 +309,27 @@ function doStep(c: Ctx, p: PerformedStep) {
     );
     if (v === "wrong") penalize(c, "amount_off", cup.id);
     else quality += v === "ok" ? POINTS.stepOk : POINTS.stepOff;
+    matched.push(idx);
   }
 
-  const toPitcher = p.into === "pitcher";
+  const toPitcher = p.into === "pitcher" && !p.direct;
+  const pitcher =
+    p.kind === "transfer" ? [] : toPitcher ? [...cup.pitcher, p] : cup.pitcher;
+  // Rót thẳng đã vào ly: ca trống thì tự chốt luôn bước đổ ca kế tiếp.
+  if (p.direct && idx >= 0 && pitcher.length === 0) {
+    const nextIdx = order.steps.findIndex((_, i) => !matched.includes(i));
+    if (nextIdx >= 0 && order.steps[nextIdx].kind === "transfer") {
+      matched.push(nextIdx);
+      quality += POINTS.stepOk;
+    }
+  }
+
   s.cups[ci] = {
     ...cup,
     done: [...cup.done, p],
-    pitcher:
-      p.kind === "transfer"
-        ? []
-        : toPitcher
-          ? [...cup.pitcher, p]
-          : cup.pitcher,
+    pitcher,
     sealed: cup.sealed || p.kind === "seal",
-    matched: idx < 0 ? matched : [...matched, idx],
+    matched,
     quality,
   };
   emit(c, { type: "sfx", name: STEP_SFX[p.kind] });
@@ -319,9 +351,16 @@ function serve(c: Ctx, cupId: string, customerId: string) {
     return;
   }
   const matched = cup.matched ?? [];
-  const missing =
-    order.steps.some((_, i) => !matched.includes(i)) ||
-    (!cup.sealed && !order.steps.some((st) => st.kind === "lid"));
+  let missing = !cup.sealed && !order.steps.some((st) => st.kind === "lid");
+  let missed = 0;
+  order.steps.forEach((st, i) => {
+    if (matched.includes(i)) return;
+    if (isActionStep(st.kind)) missed++;
+    else missing = true;
+  });
+  // Ly dở đã bị trừ thiếu bước, không cộng thêm từng thao tác chưa tới lượt.
+  if (!missing)
+    for (let i = 0; i < missed; i++) penalize(c, "missed_action", cup.id);
   removeCup(c, cup.id);
   if (missing) {
     penalize(c, "missing_step", cup.id);

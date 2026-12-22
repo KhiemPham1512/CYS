@@ -1,12 +1,7 @@
 // Tạo đơn (spec §5.4): món rút từ bộ bài xáo, lựa chọn ngẫu nhiên trong những gì món cho phép.
 import type { IngredientId } from "../../recipes/ingredients";
-import { allowedOptions, resolveRecipe } from "../../recipes/resolve";
-import type {
-  DrinkOptions,
-  Recipe,
-  ResolvedStep,
-  ToppingDose,
-} from "../../recipes/types";
+import { allowedOptions } from "../../recipes/resolve";
+import type { DrinkOptions, Recipe, ToppingDose } from "../../recipes/types";
 import type { Ctx } from "./ctx";
 import { pick, shuffle, type Rng } from "./rng";
 
@@ -29,9 +24,18 @@ export function makeOptions(
   rng: Rng,
   recipe: Recipe,
   doses: ToppingDose[],
-  addonRate: number
+  addonRate: number,
+  specials: boolean
 ): DrinkOptions {
-  const { sizes, sugars, ices } = allowedOptions(recipe);
+  const { sizes, sugars, ices: allIces } = allowedOptions(recipe);
+  // Ca đặc biệt = mức đá phải để đồ ra hộp riêng; Dễ/Vừa không ra (spec §5.3), trừ khi món chỉ có mức đó.
+  const plain = allIces.filter(
+    (ice) =>
+      !recipe.steps.some(
+        (st) => st.item === "hop_topping" && st.when?.ice?.includes(ice)
+      )
+  );
+  const ices = specials || !plain.length ? allIces : plain;
   const options: DrinkOptions = {
     size: pick(rng, sizes),
     sugar: pick(rng, sugars),
@@ -44,17 +48,4 @@ export function makeOptions(
   while (addons.length < 2 && pool.length && rng.next() < addonRate)
     addons.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]);
   return { ...options, addons };
-}
-
-/** Bước cụ thể của đơn. Không có ca đặc biệt (Dễ/Vừa): bỏ các bước có điều kiện `when` của món. */
-export function orderSteps(
-  recipe: Recipe,
-  options: DrinkOptions,
-  doses: ToppingDose[],
-  specials: boolean
-): ResolvedStep[] {
-  const r = specials
-    ? recipe
-    : { ...recipe, steps: recipe.steps.filter((st) => !st.when) };
-  return resolveRecipe(r, options, doses);
 }

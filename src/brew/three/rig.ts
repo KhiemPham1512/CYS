@@ -101,6 +101,11 @@ const TEA_VIEW: View = {
   dx: -0.1,
 };
 
+// Bàn đá trong khung thấp: ngẩng camera vừa đủ để chồng ly ở kệ trên (y 1.85, z -0.55) không bị cắt đỉnh,
+// mà đáy khung vẫn thấy ly đang làm.
+const BENCH_TOP: readonly [y: number, z: number] = [1.85, -0.55];
+const BENCH_MIN_VFOV = (41.4 * Math.PI) / 180;
+
 export function cameraFor(
   aspect: number,
   zone: number,
@@ -121,15 +126,70 @@ export function cameraFor(
   const dist = Math.hypot(v.camY - v.lookY, v.camZ - lookZ);
   const hfov = 2 * Math.atan(v.halfWidth / dist);
   const safeAspect = aspect > 0 ? aspect : 1;
+  const bench = !back && zoneIndex === BENCH_ZONE;
   const vfov = Math.max(
     2 * Math.atan(Math.tan(hfov / 2) / safeAspect),
-    2 * Math.atan(v.halfHeight / dist)
+    2 * Math.atan(v.halfHeight / dist),
+    bench ? BENCH_MIN_VFOV : 0
   );
+  const topPitch = Math.atan2(v.camY - BENCH_TOP[0], v.camZ - BENCH_TOP[1]);
+  const lookY = bench
+    ? Math.max(
+        v.lookY,
+        v.camY - (v.camZ - lookZ) * Math.tan(topPitch + vfov / 2)
+      )
+    : v.lookY;
   const vfovDeg = (vfov * 180) / Math.PI;
 
   return {
     position: [x, v.camY, v.camZ],
-    lookAt: [x, v.lookY, lookZ],
+    lookAt: [x, lookY, lookZ],
     fov: clamp(vfovDeg, v.minFov, MAX_FOV),
+  };
+}
+
+/** Chiếu điểm 3D ra tọa độ pixel (gốc trên-trái) khớp góc nhìn PerspectiveCamera. */
+export function projectToScreen(
+  p: readonly [number, number, number],
+  pose: CameraPose,
+  width: number,
+  height: number
+): { x: number; y: number } {
+  // Hệ trục camera theo lookAt: +Z hướng từ target về mắt, +X phải, +Y lên.
+  const dx = pose.position[0] - pose.lookAt[0];
+  const dy = pose.position[1] - pose.lookAt[1];
+  const dz = pose.position[2] - pose.lookAt[2];
+  const zLen = Math.hypot(dx, dy, dz) || 1;
+  const zx = dx / zLen;
+  const zy = dy / zLen;
+  const zz = dz / zLen;
+
+  // x = normalize(up × z) với up = (0, 1, 0) -> (zz, 0, -zx)
+  const xLen = Math.hypot(zz, -zx) || 1;
+  const xx = zz / xLen;
+  const xy = 0;
+  const xz = -zx / xLen;
+
+  // y = z × x
+  const yx = zy * xz - zz * xy;
+  const yy = zz * xx - zx * xz;
+  const yz = zx * xy - zy * xx;
+
+  const px = p[0] - pose.position[0];
+  const py = p[1] - pose.position[1];
+  const pz = p[2] - pose.position[2];
+
+  const vx = px * xx + py * xy + pz * xz;
+  const vy = px * yx + py * yy + pz * yz;
+  const depth = -(px * zx + py * zy + pz * zz);
+
+  const tanHalfFov = Math.tan((pose.fov * Math.PI) / 360);
+  const aspect = height > 0 ? width / height : 1;
+  const ndcX = vx / (depth * tanHalfFov * aspect);
+  const ndcY = vy / (depth * tanHalfFov);
+
+  return {
+    x: ((ndcX + 1) / 2) * width,
+    y: ((1 - ndcY) / 2) * height,
   };
 }

@@ -2,7 +2,7 @@
 
 Thay lớp 2D cũ (`TeaZone`) ở khu 2 (`ZONE_X[2] = 3.6`) bằng cảnh 3D theo quán thật (ảnh user gửi 22/12/2026): **tủ mát nằm** cao ngang hông, mặt trên là **2 cánh kính kéo**, bên trong là thùng inox đựng trà, mỗi thùng có sẵn ca đong nhựa. Bên phải tủ là quầy nhỏ: ly đang làm, ca trà, máy ép, bình nước lọc. Thiết kế chung (tọa độ, camera, chạm/vuốt): `docs/specs/game-3d-lat-dau.md`; mẫu cửa/món: `docs/specs/game-3d-tu-lanh.md`.
 
-**Không có nhãn chữ** trên thùng (user chốt 22/12/2026, bỏ nhãn trắng + biển "Không đường" sau khi xem thử): nhận trà bằng màu nước + vị trí; chạm thùng thì tên hiện ~1 giây (`lift`) và tên đầy đủ ở đầu bảng chọn lượng.
+**Không có nhãn chữ** trên thùng (user chốt 22/12/2026, bỏ nhãn trắng + biển "Không đường" sau khi xem thử): nhận trà bằng màu nước + vị trí; nhấn giữ thùng thì hiện tên.
 
 ## Bố cục (`src/brew/three/tea.ts`, TS thuần)
 
@@ -25,6 +25,6 @@ Gần như nhìn thẳng xuống: camera `(3.5, 2.9, 0.9)` nhìn `(3.5, 0.95, 0.
 
 - `PickTarget { kind: "teaDoor"; door: "cua_tu_tra_trai" | "cua_tu_tra_phai" }`. Hai cánh chung ray: mở cánh này thì cánh kia khép.
 - Hai cánh đều đóng: chạm tấm kính nào là mở cánh đó. Đang có cánh mở (nó trượt chồng lên cánh kia): chạm vào chồng kính là **khép cánh đang mở** (`glassTapDoor` ở pick.ts; user 22/12 báo mở được mà không đóng được khi chỉ tay nắm nhận chạm). Muốn mở nửa kia thì chạm thêm lần nữa. Tay nắm cánh đang mở vẫn đóng được.
-- Khó (`manualDoors`): action `door` qua lõi (khép cánh kia trước nếu đang mở), để mở lâu bị trừ như cửa khác; bảng chọn lượng có nút Đóng. Dễ/Vừa: mở cục bộ ở `Counter3D` (`toggle` + `shut`), tự đóng khi rời khu.
-- Chạm thùng: bảng một món (`mon_<món>`, `door` = cánh của nửa đó); Khó cánh đóng thì tự mở (khép cánh kia); Dễ/Vừa `openLocal` + `shut`.
-- Ca trà `{ kind: "pitcher" }` → `PitcherSheet` (khuấy ca, đổ vào ly); máy ép `{ kind: "sealer" }` → action `seal`.
+- Khó (`manualDoors`): action `door` qua lõi (khép cánh kia trước nếu đang mở), để mở lâu bị trừ như cửa khác. Dễ/Vừa: mở cục bộ ở `Counter3D` (`toggle` + `shut`), tự đóng khi rời khu.
+- Chạm thùng khi cánh đã mở: `PickResult.tea` → cầm ca (múc theo ml) hoặc mở màn rót theo Vạch ly (`docs/specs/game-thao-tac-tay.md`), không còn bảng chọn lượng.
+- Ca chung `{ kind: "pitcher" }`: kéo vào ly để đổ, chạm thì hiện lượng đang có; khuấy bằng bong bóng "Khuấy ca". Máy ép `{ kind: "sealer" }` → action `seal`.

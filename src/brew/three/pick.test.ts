@@ -14,7 +14,7 @@ import {
   isTargetOpen,
   pickAction,
   pickFromHits,
-  PITCHER_PANEL_KEY,
+  targetItem,
 } from "./pick";
 
 function makeState(difficulty: Difficulty): GameState {
@@ -351,39 +351,67 @@ describe("pickAction", () => {
     }
   });
 
-  it("thùng tủ trà: bảng một món kèm cánh kéo của nửa tủ; Dễ mở cục bộ nửa đó, khép nửa kia", () => {
-    const r = pickAction(
-      { kind: "item", item: "hong_tra_co" },
-      makeState("de")
-    );
+  it("thùng tủ trà ở Dễ: trả tea kèm mở cục bộ nửa tủ, không panel/lift; nuoc_loc giữ panel", () => {
+    const de = makeState("de");
+    const r = pickAction({ kind: "item", item: "hong_tra_co" }, de);
     expect(r.actions).toEqual([]);
-    expect(r.lift).toBe("hong_tra_co");
+    expect(r.tea).toBe("hong_tra_co");
     expect(r.openLocal).toBe("cua_tu_tra_trai");
     expect(r.shut).toBe("cua_tu_tra_phai");
-    expect(r.panel).toEqual({
-      key: "mon_hong_tra_co",
-      title: INGREDIENTS.hong_tra_co.name,
-      items: ["hong_tra_co"],
-      door: "cua_tu_tra_trai",
-    });
-    // Nước lọc để ngoài tủ: không cửa.
-    const w = pickAction({ kind: "item", item: "nuoc_loc" }, makeState("de"));
+    expect(r.panel).toBeUndefined();
+    expect(r.lift).toBeUndefined();
+
+    // Mọi bình trà ở tủ trà đều trả tea và không mở panel.
+    for (const item of itemsAt("tu_tra")) {
+      if (INGREDIENTS[item].kind !== "tea") continue;
+      const res = pickAction({ kind: "item", item }, de);
+      expect(res.tea).toBe(item);
+      expect(res.panel).toBeUndefined();
+      expect(res.lift).toBeUndefined();
+    }
+
+    // Nước lọc để ngoài tủ: vẫn mở panel, không tea.
+    const w = pickAction({ kind: "item", item: "nuoc_loc" }, de);
     expect(w.openLocal).toBeUndefined();
-    expect(w.panel?.door).toBeUndefined();
+    expect(w.tea).toBeUndefined();
+    expect(w.lift).toBe("nuoc_loc");
+    expect(w.panel).toEqual({
+      key: "mon_nuoc_loc",
+      title: INGREDIENTS.nuoc_loc.name,
+      items: ["nuoc_loc"],
+    });
   });
 
-  it("thùng tủ trà ở Khó: cánh đóng thì mở cánh này (lõi tự khép cánh kia)", () => {
+  it("thùng tủ trà ở Khó: cánh đóng thì mở cánh này, trả tea và không panel/lift", () => {
     let s = makeState("kho");
     s = reduce(s, { type: "door", door: "cua_tu_tra_trai", open: true });
     const r = pickAction({ kind: "item", item: "bi_dao" }, s);
     expect(r.actions).toEqual([
       { type: "door", door: "cua_tu_tra_phai", open: true },
     ]);
+    expect(r.tea).toBe("bi_dao");
     expect(r.openLocal).toBeUndefined();
-    // Cánh đã mở: không gửi gì thêm.
-    expect(
-      pickAction({ kind: "item", item: "hong_tra_khong" }, s).actions
-    ).toEqual([]);
+    expect(r.shut).toBeUndefined();
+    expect(r.panel).toBeUndefined();
+    expect(r.lift).toBeUndefined();
+
+    // Cánh đã mở: không gửi action cửa, vẫn trả tea và không panel/lift.
+    const rOpen = pickAction({ kind: "item", item: "hong_tra_khong" }, s);
+    expect(rOpen.actions).toEqual([]);
+    expect(rOpen.tea).toBe("hong_tra_khong");
+    expect(rOpen.panel).toBeUndefined();
+    expect(rOpen.lift).toBeUndefined();
+
+    // Nước lọc ở Khó vẫn mở panel như cũ.
+    const w = pickAction({ kind: "item", item: "nuoc_loc" }, s);
+    expect(w.actions).toEqual([]);
+    expect(w.tea).toBeUndefined();
+    expect(w.lift).toBe("nuoc_loc");
+    expect(w.panel).toEqual({
+      key: "mon_nuoc_loc",
+      title: INGREDIENTS.nuoc_loc.name,
+      items: ["nuoc_loc"],
+    });
   });
 
   it("chạm cánh kính tủ trà: Dễ đổi cục bộ (khép cánh kia), Khó mở/đóng qua lõi", () => {
@@ -410,13 +438,13 @@ describe("pickAction", () => {
     ).toEqual([{ type: "door", door: "cua_tu_tra_trai", open: true }]);
   });
 
-  it("ca trà mở bảng ca trà; máy ép gửi action ép ly", () => {
-    const s = makeState("de");
-    expect(pickAction({ kind: "pitcher" }, s)).toEqual({
-      actions: [],
-      panel: { key: PITCHER_PANEL_KEY, title: "Ca trà", items: [] },
-    });
-    expect(pickAction({ kind: "sealer" }, s)).toEqual({
+  it("ca trà trả pitcher: true không panel ở Dễ và Khó; máy ép gửi action ép ly", () => {
+    for (const diff of ["de", "kho"] as const) {
+      const r = pickAction({ kind: "pitcher" }, makeState(diff));
+      expect(r).toEqual({ actions: [], pitcher: true });
+      expect(r.panel).toBeUndefined();
+    }
+    expect(pickAction({ kind: "sealer" }, makeState("de"))).toEqual({
       actions: [{ type: "seal" }],
     });
   });
@@ -438,9 +466,8 @@ describe("isTargetOpen", () => {
 
   it("ca trà và máy ép không có cửa: luôn false", () => {
     const kho = makeState("kho");
-    expect(isTargetOpen({ kind: "pitcher" }, kho, PITCHER_PANEL_KEY)).toBe(
-      false
-    );
+    expect(isTargetOpen({ kind: "pitcher" }, kho)).toBe(false);
+    expect(isTargetOpen({ kind: "pitcher" }, makeState("de"))).toBe(false);
     expect(isTargetOpen({ kind: "sealer" }, kho)).toBe(false);
   });
 
@@ -649,5 +676,47 @@ describe("glassTapDoor", () => {
     // Cánh trái mở đã trượt chồng lên cánh phải: chạm vào chồng kính đó là khép cánh trái.
     const leftOpen = (d: string) => d === "cua_tu_tra_trai";
     expect(glassTapDoor("cua_tu_tra_phai", leftOpen)).toBe("cua_tu_tra_trai");
+  });
+});
+
+describe("targetItem", () => {
+  it("trả đúng nguyên liệu cho item, tray (kể cả fallback), socola", () => {
+    expect(targetItem({ kind: "item", item: "hat_sen" })).toBe("hat_sen");
+    expect(targetItem({ kind: "item", item: "hong_tra_co" })).toBe(
+      "hong_tra_co"
+    );
+    expect(targetItem({ kind: "item", item: "nuoc_loc" })).toBe("nuoc_loc");
+
+    expect(targetItem({ kind: "tray", index: 0 })).toBe("thach_dua");
+    expect(targetItem({ kind: "tray", index: 6 })).toBe("dao_mieng");
+
+    const custom: IngredientId[] = [
+      "hat_e",
+      ...DEFAULT_TOPPING_LAYOUT.slice(1),
+    ];
+    expect(targetItem({ kind: "tray", index: 0 }, custom)).toBe("hat_e");
+    // Bố cục thiếu phần tử phải rơi về DEFAULT_TOPPING_LAYOUT tại cùng chỉ số.
+    expect(targetItem({ kind: "tray", index: 3 }, ["hat_e"])).toBe(
+      DEFAULT_TOPPING_LAYOUT[3]
+    );
+    expect(targetItem({ kind: "tray", index: 99 })).toBeUndefined();
+
+    expect(targetItem({ kind: "socola" })).toBe("sot_socola");
+  });
+
+  it("các target không gắn 1 nguyên liệu cụ thể trả undefined", () => {
+    expect(
+      targetItem({ kind: "station", station: "ngan_sot" })
+    ).toBeUndefined();
+    expect(
+      targetItem({ kind: "station", station: "thung_da" })
+    ).toBeUndefined();
+    expect(targetItem({ kind: "cupStack", size: "M" })).toBeUndefined();
+    expect(targetItem({ kind: "door", station: "tu_lanh" })).toBeUndefined();
+    expect(
+      targetItem({ kind: "teaDoor", door: "cua_tu_tra_trai" })
+    ).toBeUndefined();
+    expect(targetItem({ kind: "pitcher" })).toBeUndefined();
+    expect(targetItem({ kind: "sealer" })).toBeUndefined();
   });
 });

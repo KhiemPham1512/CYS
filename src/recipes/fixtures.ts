@@ -222,6 +222,36 @@ export const FIXTURE_RECIPES: Recipe[] = [
     ],
     notes: [],
   },
+  {
+    // Hai loại trà múc riêng: game đổ từng ca thẳng vào ly.
+    id: "fx-hai-tra",
+    name: "Hai Trà Thử",
+    group: "Trà mẫu",
+    sort: 6,
+    sizes: ["M"],
+    sugars: [50],
+    ices: ["it", "khong"],
+    addons: false,
+    steps: [
+      { kind: "cup" },
+      { kind: "ice", item: "da", when: { ice: ["it"] }, amount: { mark: 250 } },
+      {
+        kind: "pour",
+        item: "hong_tra_co",
+        into: "pitcher",
+        amount: { n: 200, unit: "ml" },
+      },
+      {
+        kind: "pour",
+        item: "hong_tra_khong",
+        into: "pitcher",
+        amount: { n: 150, unit: "ml" },
+      },
+      { kind: "transfer" },
+      { kind: "seal" },
+    ],
+    notes: [],
+  },
 ];
 
 export const FIXTURE_DOSES: ToppingDose[] = [

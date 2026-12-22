@@ -56,6 +56,18 @@ _Tránh_: quiz, trò chơi
 Cách pha một món đồ uống theo tài liệu pha chế của chuỗi: các bước làm theo đúng thứ tự (lấy ly, topping, sốt, đá, trà, kem/nắp, ép ly, lắc) và lượng của từng bước theo Size (M/L), Độ đường (100/70/50/30/0%, pha bằng cách trộn trà có đường với trà không đường) và Mức đá (nhiều, bình thường, ít, không). Có món chỉ có size M, có món độ ngọt cố định, có món không cho nhiều đá. Dùng chung cho mọi Chi nhánh; chỉ Quản trị cấp cao sửa (ADR 0004). Dùng trong Pha Lẹ Kẻo Trễ và trong một mục riêng để xem, học Công thức.
 _Tránh_: recipe, định lượng (định lượng là một phần của Công thức)
 
+**Ca trà**:
+Ca lớn có vạch ml để múc trà từ thùng; mỗi loại trà (có đường, không đường) một ca riêng. Cũng là chỗ trộn sốt với trà khi Công thức yêu cầu.
+_Tránh_: cúp, bình
+
+**Cúp đong**:
+Cốc có vạch cc để đong sốt, sữa, cà phê; ba cỡ 50, 100, 500 cc. Khác Ca trà (múc trà) và ly (đồ giao khách).
+_Tránh_: ca, cốc
+
+**Vạch ly**:
+Vạch chia in trên ly giao khách. Đơn đá nhiều hoặc bình thường đong trà theo Vạch ly; đơn ít đá hoặc không đá đong trà theo ml bằng Ca trà.
+_Tránh_: mức nước
+
 **Lô**:
 Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
 _Tránh_: batch, mẻ

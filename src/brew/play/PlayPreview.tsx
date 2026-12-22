@@ -1,6 +1,10 @@
 // Bản xem thử của phiên G13a (mở bằng ?brewdev=play trên web khi phát triển): chơi một ca với món hư cấu.
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import {
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { DEFAULT_TOPPING_LAYOUT } from "../../recipes/ingredients";
 import { FIXTURE_DOSES, FIXTURE_RECIPES } from "../../recipes/fixtures";
 import { useTheme } from "../../theme/ThemeContext";
@@ -17,14 +21,24 @@ const LEVELS: { id: Difficulty; label: string }[] = [
   { id: "kho", label: "Khó" },
 ];
 
+// ?mon=<id món>: chỉ ra một món, để thử đúng nhánh thao tác cần xem.
+const only =
+  Platform.OS === "web"
+    ? new URLSearchParams(window.location.search).get("mon")
+    : null;
+const RECIPES = only
+  ? FIXTURE_RECIPES.filter((r) => r.id === only)
+  : FIXTURE_RECIPES;
+
 export function PlayPreview() {
   const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
   const [level, setLevel] = useState<Difficulty>("de");
   const [run, setRun] = useState(1);
   const [result, setResult] = useState<ShiftResult | "quit">();
   const setup = {
     config: DIFFICULTY[level],
-    recipes: FIXTURE_RECIPES,
+    recipes: RECIPES,
     toppingDoses: FIXTURE_DOSES,
     characterIds: {
       regular: ROSTER.filter((c) => !c.special).map((c) => c.id),
@@ -39,7 +53,14 @@ export function PlayPreview() {
     setRun((r) => r + 1);
   };
   return (
-    <View style={{ flex: 1, minHeight: 760 }}>
+    // Web: khung dọc tối thiểu; điện thoại thấp hơn 760 thì không ép, kẻo tràn xuống dưới thanh điều hướng.
+    <View
+      style={{
+        flex: 1,
+        minHeight: Platform.OS === "web" ? 760 : undefined,
+        paddingTop: insets.top,
+      }}
+    >
       <View style={{ flexDirection: "row", gap: 6, padding: 6 }}>
         {LEVELS.map((l) => (
           <Pressable
@@ -70,14 +91,17 @@ export function PlayPreview() {
         )}
       </View>
       {!result && (
-        <PlayScreen
-          key={run}
-          setup={setup}
-          toppingLayout={setup.toppingLayout}
-          onEnd={setResult}
-          onQuit={() => setResult("quit")}
-          showFps
-        />
+        // Hàng nút thử đã chừa camera phía trên.
+        <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
+          <PlayScreen
+            key={run}
+            setup={setup}
+            toppingLayout={setup.toppingLayout}
+            onEnd={setResult}
+            onQuit={() => setResult("quit")}
+            showFps
+          />
+        </SafeAreaInsetsContext.Provider>
       )}
     </View>
   );
