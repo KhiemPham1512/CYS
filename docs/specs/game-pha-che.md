@@ -54,7 +54,7 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 - **Ly đang chọn** đứng 3D trên mặt quầy trước camera, đi theo camera, thấy từng lớp dâng lên; dải dưới có hình nhỏ các ly để đổi.
 - **Dải dưới 2D:** máy in tem (chỗ cũ, vẽ có khối 3D) + tem, các ly đang làm, Đổ bỏ, thẻ công thức, giờ, điểm, tạm dừng; cùng một kiểu nút tròn to (biểu tượng + 1–2 chữ), màu theo loại (lấy xanh lá, bỏ đỏ, xem xám, dụng cụ vàng).
 - **Nhập lượng:** giữ cách theo độ khó, tấm nhỏ ở đáy màn, nút to. Đồ rót (ca trà, ly, ca cà phê, bình kem cheese, bình sữa) có **vạch ml ghi số** (~100 ml một vạch); Dễ/Vừa thêm vạch đích màu, Khó chỉ vạch số. Bình nghiêng 3D khi rót.
-- **Khó:** chạm lại cửa/nắp đang mở để đóng (cánh kéo tủ trà: chạm tay nắm); tủ trà mở cánh này thì cánh kia tự khép (chung ray); mở lâu có vòng đếm giờ đổi màu trên cửa.
+- **Khó:** chạm lại cửa/nắp đang mở để đóng (cánh kéo tủ trà: chạm vào chồng kính nơi cánh đã trượt tới); tủ trà mở cánh này thì cánh kia tự khép (chung ray); mở lâu có vòng đếm giờ đổi màu trên cửa.
 - **Máy yếu:** tự giảm tải khi < 25 khung/giây (native không hạ được độ phân giải: giảm vật/vật liệu, tắt hiệu ứng).
 - **Chủ đề riêng của game** (mọi màn game, không theo chủ đề hồng/xanh của app): kiểu kẹo ngọt game di động nhưng **trong, sạch** (nền sáng, màu tươi vừa phải: bạc hà, vàng xoài, tím nho), tên game là bảng hiệu treo trên quầy, chữ dày có viền + bóng nhiều lớp (lớp 2D), các chữ rơi xuống. Font **Baloo 2** (OFL, có tiếng Việt) cho tên game, nút to, điểm; chữ nhỏ giữ Be Vietnam Pro. Ô "Mini game" ở trang Chức năng hiện bảng tên game thu nhỏ.
 - Hướng dẫn: cập nhật ảnh giao diện mới (vuốt ngang, vuốt lên/xuống để quay, Dụng cụ, "!" trên khách); không dạy trong ca.

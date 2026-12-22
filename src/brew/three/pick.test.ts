@@ -10,6 +10,7 @@ import { createGame, reduce } from "../engine/game";
 import type { Difficulty, GameState } from "../engine/types";
 import { itemsAt } from "../play/zones/logic";
 import {
+  glassTapDoor,
   isTargetOpen,
   pickAction,
   pickFromHits,
@@ -637,5 +638,16 @@ describe("pickFromHits", () => {
     expect(
       pickFromHits([node({}, shell), node({ pick: kem })])
     ).toBeUndefined();
+  });
+});
+
+describe("glassTapDoor", () => {
+  it("hai cánh đóng: chạm cánh nào là cánh đó; đang có cánh mở: chạm kính là khép cánh đang mở", () => {
+    const none = () => false;
+    expect(glassTapDoor("cua_tu_tra_trai", none)).toBe("cua_tu_tra_trai");
+    expect(glassTapDoor("cua_tu_tra_phai", none)).toBe("cua_tu_tra_phai");
+    // Cánh trái mở đã trượt chồng lên cánh phải: chạm vào chồng kính đó là khép cánh trái.
+    const leftOpen = (d: string) => d === "cua_tu_tra_trai";
+    expect(glassTapDoor("cua_tu_tra_phai", leftOpen)).toBe("cua_tu_tra_trai");
   });
 });

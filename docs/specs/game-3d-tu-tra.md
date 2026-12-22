@@ -24,7 +24,7 @@ Gần như nhìn thẳng xuống: camera `(3.5, 2.9, 0.9)` nhìn `(3.5, 0.95, 0.
 ## Cửa kéo (`pick.ts`)
 
 - `PickTarget { kind: "teaDoor"; door: "cua_tu_tra_trai" | "cua_tu_tra_phai" }`. Hai cánh chung ray: mở cánh này thì cánh kia khép.
-- Đóng: chạm cả tấm kính là mở. Mở: tấm kính trượt sang nằm trên nửa kia và không nhận chạm (tia đi xuyên tới cánh/thùng bên dưới), chỉ tay nắm còn nhận chạm để đóng.
+- Hai cánh đều đóng: chạm tấm kính nào là mở cánh đó. Đang có cánh mở (nó trượt chồng lên cánh kia): chạm vào chồng kính là **khép cánh đang mở** (`glassTapDoor` ở pick.ts; user 22/12 báo mở được mà không đóng được khi chỉ tay nắm nhận chạm). Muốn mở nửa kia thì chạm thêm lần nữa. Tay nắm cánh đang mở vẫn đóng được.
 - Khó (`manualDoors`): action `door` qua lõi (khép cánh kia trước nếu đang mở), để mở lâu bị trừ như cửa khác; bảng chọn lượng có nút Đóng. Dễ/Vừa: mở cục bộ ở `Counter3D` (`toggle` + `shut`), tự đóng khi rời khu.
 - Chạm thùng: bảng một món (`mon_<món>`, `door` = cánh của nửa đó); Khó cánh đóng thì tự mở (khép cánh kia); Dễ/Vừa `openLocal` + `shut`.
 - Ca trà `{ kind: "pitcher" }` → `PitcherSheet` (khuấy ca, đổ vào ly); máy ép `{ kind: "sealer" }` → action `seal`.

@@ -8,7 +8,7 @@ import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import type { PerformedStep } from "../engine/types";
 import { Lift } from "./Cold3D";
-import type { PickTarget, TeaDoor } from "./pick";
+import { glassTapDoor, type PickTarget, type TeaDoor } from "./pick";
 import { pitcherFill, teaLayout, type TeaBucket, type TeaLayout } from "./tea";
 
 export type Tea3DProps = {
@@ -89,11 +89,13 @@ function GlassDoor({
   c,
   door,
   open,
+  tapDoor,
   reduceMotion,
 }: {
   c: TeaLayout["chest"];
   door: TeaDoor;
   open: boolean;
+  tapDoor: TeaDoor; // cánh mà chạm vào tấm kính này nhắm tới (glassTapDoor)
   reduceMotion: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
@@ -114,11 +116,11 @@ function GlassDoor({
   });
 
   return (
-    // Đóng: chạm cả tấm kính để mở. Mở: tấm kính nằm trên nửa kia nên tia đi xuyên, chỉ tay nắm còn nhận chạm (đóng lại).
+    // Đóng: chạm cả tấm kính để mở (hoặc khép cánh đang mở chồng lên nó). Mở: tia đi xuyên, chỉ tay nắm còn nhận chạm.
     <group
       ref={ref}
       position={[homeX, y, c.z]}
-      userData={open ? {} : { pick: target }}
+      userData={open ? {} : { pick: DOOR_TARGET[tapDoor] }}
     >
       <mesh>
         <boxGeometry args={[half + 0.04, 0.012, depth]} />
@@ -358,6 +360,7 @@ export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
           c={chest}
           door={door}
           open={isOpen(DOOR_TARGET[door])}
+          tapDoor={glassTapDoor(door, (d) => isOpen(DOOR_TARGET[d]))}
           reduceMotion={reduceMotion}
         />
       ))}

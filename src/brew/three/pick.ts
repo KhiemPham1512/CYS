@@ -153,6 +153,18 @@ export function pickAction(
 }
 
 /** Nắp/cửa đang mở để vẽ góc mở 3D: theo openDoors khi manualDoors; tự động thì theo panel đang mở (khay, ngăn) hoặc localOpen (cửa tủ). */
+/**
+ * Cánh mà một lần chạm vào tấm kính đóng nhắm tới. Cánh đã mở thì trượt chồng lên cánh này,
+ * nên chạm vào chồng kính là khép cánh đang mở lại (user 22/12: mở được mà không đóng được).
+ */
+export function glassTapDoor(
+  door: TeaDoor,
+  isOpen: (d: TeaDoor) => boolean
+): TeaDoor {
+  const other = TEA_DOOR_PAIR[door];
+  return isOpen(other) ? other : door;
+}
+
 export function isTargetOpen(
   t: PickTarget,
   state: GameState,
