@@ -5,6 +5,7 @@ import { GAME, GAME_FONT } from "./gameTheme";
 
 export const JUG_W = 92;
 export const JUG_H = 148;
+const TICK_H = 16;
 
 export function Jug({
   ml,
@@ -69,10 +70,10 @@ export function Jug({
             style={{
               position: "absolute",
               left: 0,
-              bottom: y(v),
+              bottom: y(v) - TICK_H / 2,
               flexDirection: "row",
               alignItems: "center",
-              height: 0,
+              height: TICK_H, // Android cắt chữ tràn khỏi khung thấp hơn dòng
             }}
           >
             <View
