@@ -496,6 +496,9 @@ const RIM_L = 8;
 const BASE_L = 20;
 const xl = (y: number) => BASE_L + ((RIM_L - BASE_L) * (BOT - y)) / (BOT - TOP);
 const xr = (y: number) => 100 - xl(y);
+/** Khoảng cách (px) từ đỉnh khung CupArt rộng `width` tới vạch `ml`. */
+export const cupArtY = (ml: number, fullMl: number, width: number) =>
+  ((BOT - 2 - (ml / fullMl) * (BOT - 2 - FULL_Y)) * width) / 100;
 /** Dải hình thang của ly giữa đáy dải yLow (lớn hơn) và đỉnh dải yHigh. */
 const band = (yLow: number, yHigh: number) =>
   `${xl(yLow)},${yLow} ${xr(yLow)},${yLow} ${xr(yHigh)},${yHigh} ${xl(yHigh)},${yHigh}`;
@@ -671,8 +674,8 @@ export const CupArt = memo(function CupArt({
         <SvgText
           key={`n${ml}`}
           x={xl(my) + 9}
-          y={my + 2}
-          fontSize={6}
+          y={my + 2.5}
+          fontSize={8}
           fill="#7D8B99"
         >
           {ml}

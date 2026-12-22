@@ -1,7 +1,7 @@
 // Khách: đến theo maxCustomers, sốt ruột, bỏ đi, biến mất sau khi nhận ly (spec §5.2, §5.5).
 import { ARRIVAL_GAP_MS, IMPATIENT_AT, LEAVE_ANIM_MS } from "./config";
 import { emit, newId, penalize, removeCup, type Ctx } from "./ctx";
-import { drawRecipe, makeOptions } from "./orders";
+import { drawRecipe, makeOptions, toScoops } from "./orders";
 import { resolveRecipe } from "../../recipes/resolve";
 import { pick } from "./rng";
 import type { Customer } from "./types";
@@ -78,7 +78,7 @@ function spawnCustomer(c: Ctx) {
       options,
       customerId,
       labelPrinted: false,
-      steps: resolveRecipe(recipe, options, doses),
+      steps: toScoops(resolveRecipe(recipe, options, doses), doses),
     },
   ];
   s.customers = [

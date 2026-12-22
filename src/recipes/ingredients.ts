@@ -10,7 +10,7 @@ export type StationId =
   | "ngan_sot" // ngăn sốt của tủ đá (cửa kéo)
   | "khay_topping" // 9 khay có nắp trong tủ đá
   | "thung_da" // ngăn đá (cửa tủ đá)
-  | "ke_dung_cu" // ly, nắp, băng keo, tấm lót, chày, cúp đong; sốt socola để ngay trên chỗ để ly
+  | "ke_dung_cu" // ly, nắp, băng keo, tấm lót, chày, cúp đong; sốt socola và bình nước lọc cùng ngăn trên với ly
   | "tu_tra"
   | "may_ep"
   | "ban_tran_chau";
@@ -64,7 +64,6 @@ export const INGREDIENTS = {
   bi_dao: { name: "Trà bí đao", kind: "tea", station: "tu_tra" },
   vai_thieu: { name: "Hồng trà vải thiều", kind: "tea", station: "tu_tra" },
   xi_muoi: { name: "Trà xí muội", kind: "tea", station: "tu_tra" },
-  nuoc_loc: { name: "Nước lọc", kind: "water", station: "tu_tra" },
 
   // Ngăn sốt trong tủ đá
   cot_chanh: { name: "Nước cốt chanh", kind: "sauce", station: "ngan_sot" },
@@ -165,6 +164,7 @@ export const INGREDIENTS = {
 
   // Dụng cụ
   sot_socola: { name: "Sốt socola", kind: "sauce", station: "ke_dung_cu" },
+  nuoc_loc: { name: "Nước lọc", kind: "water", station: "ke_dung_cu" }, // ngăn trên bên phải Bàn đá
   tam_lot: { name: "Tấm lót chống tràn", kind: "tool", station: "ke_dung_cu" },
   hop_topping: {
     name: "Hộp đựng topping riêng",

@@ -236,4 +236,46 @@ describe("parseToppingDose", () => {
       }).dose
     ).toBeUndefined();
   });
+
+  it("grams tùy chọn: số dương hợp lệ, null/undefined bỏ qua, sai báo lỗi", () => {
+    expect(
+      parseToppingDose({
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        grams: 45,
+      })
+    ).toEqual({
+      dose: { item: "hat_e", amount: { n: 1, unit: "va" }, grams: 45 },
+      errors: [],
+    });
+
+    const withNull = parseToppingDose({
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      grams: null,
+    });
+    expect(withNull).toEqual({
+      dose: { item: "hat_e", amount: { n: 1, unit: "va" } },
+      errors: [],
+    });
+    expect(withNull.dose).not.toHaveProperty("grams");
+
+    const withoutGrams = parseToppingDose({
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      grams: undefined,
+    });
+    expect(withoutGrams.errors).toEqual([]);
+    expect(withoutGrams.dose).not.toHaveProperty("grams");
+
+    for (const bad of [0, -10, "45", Number.NaN, Number.POSITIVE_INFINITY]) {
+      const out = parseToppingDose({
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        grams: bad,
+      });
+      expect(out.errors).toContain("grams phải là số dương");
+      expect(out.dose).toBeUndefined();
+    }
+  });
 });

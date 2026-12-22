@@ -1,19 +1,12 @@
 // Ca đang cầm trên tay, phủ trên cảnh 3D. Mực nước và vị trí nằm trong thành phần này (điều khiển qua ref)
 // để lúc trà dâng hay kéo ca không vẽ lại cả cảnh 3D.
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Animated, View, type GestureResponderEvent } from "react-native";
-import { Text } from "../../ui/Text";
 import { GAME, GAME_FONT } from "./gameTheme";
 import { Jug, JUG_H, JUG_W } from "./Jug";
 import { PITCHER_GAUGE_MAX } from "./pour";
+import { RiseText, useRise } from "./useRise";
 
-const TICK_MS = 50;
 const PAD = 6;
 const DOCK_SCALE = 0.5; // nằm chờ thì thu nhỏ để không che thùng trà
 const FINGER_GAP = 26; // ca lệch khỏi ngón tay để còn thấy vạch
@@ -60,35 +53,18 @@ export const HandPitcher = forwardRef<
   };
   const scale = useRef(new Animated.Value(DOCK_SCALE)).current;
   const pos = useRef(new Animated.ValueXY(dockAt)).current;
-  const mlRef = useRef(0);
-  const [ml, setMl] = useState(0);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-
-  const stop = () => {
-    clearInterval(timer.current);
-    timer.current = undefined;
-  };
-  useEffect(() => stop, []);
+  const rise = useRise(rate, PITCHER_GAUGE_MAX);
+  const [ml, setMl] = useState(0); // mực lúc dừng, để đọc màn hình
 
   useImperativeHandle(ref, () => ({
-    ml: () => mlRef.current,
-    fill: () => {
-      stop();
-      let last = Date.now();
-      timer.current = setInterval(() => {
-        const now = Date.now();
-        mlRef.current = Math.min(
-          PITCHER_GAUGE_MAX,
-          mlRef.current + ((now - last) / 1000) * rate
-        );
-        last = now;
-        setMl(mlRef.current);
-      }, TICK_MS);
+    ml: rise.now,
+    fill: rise.start,
+    stop: () => {
+      rise.stop();
+      setMl(rise.now());
     },
-    stop,
     empty: () => {
-      stop();
-      mlRef.current = 0;
+      rise.set(0);
       setMl(0);
     },
     move: (x, y) => {
@@ -105,8 +81,7 @@ export const HandPitcher = forwardRef<
     },
   }));
 
-  const level = fixedMl ?? ml;
-  const shown = Math.round(level / 10) * 10;
+  const shown = Math.round((fixedMl ?? ml) / 10) * 10;
   return (
     <Animated.View
       accessible
@@ -126,7 +101,12 @@ export const HandPitcher = forwardRef<
         maxWidth: width,
       }}
     >
-      <Jug ml={level} max={PITCHER_GAUGE_MAX} color={color} target={target} />
+      <Jug
+        ml={fixedMl ?? rise.value}
+        max={PITCHER_GAUGE_MAX}
+        color={color}
+        target={target}
+      />
       {showNumber && (
         <View
           style={{
@@ -138,7 +118,9 @@ export const HandPitcher = forwardRef<
             backgroundColor: GAME.ink,
           }}
         >
-          <Text
+          <RiseText
+            rise={rise}
+            target={target}
             maxFontSizeMultiplier={1.2}
             style={{
               fontFamily: GAME_FONT.bold,
@@ -146,9 +128,7 @@ export const HandPitcher = forwardRef<
               lineHeight: 20,
               color: GAME.surface,
             }}
-          >
-            {target === undefined ? `${shown}` : `${shown} / ${target}`}
-          </Text>
+          />
         </View>
       )}
     </Animated.View>

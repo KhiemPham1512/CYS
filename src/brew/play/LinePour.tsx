@@ -14,15 +14,15 @@ import type { Amount } from "../../recipes/types";
 import { useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
-import { CupArt } from "../art";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { CUP_FULL_MARK, type Cup } from "../engine/types";
 import { ACTION, GAME, GAME_FONT } from "./gameTheme";
 import { Jug, JUG_H, JUG_W } from "./Jug";
 import { lineStart } from "./pour";
+import { RiseText, useRise } from "./useRise";
+import { RisingCup } from "./RisingCup";
 
 // shortcut: rót bằng cử chỉ kéo nên TalkBack chỉ bấm được dấu X, thêm nút rót khi có người cần.
-const TICK_MS = 50;
 const X_SIZE = 72;
 
 export function LinePour({
@@ -49,10 +49,8 @@ export function LinePour({
   const reduceMotion = useReduceMotion();
   const full = CUP_FULL_MARK[cup.size];
   const start = useMemo(() => lineStart(cup, target), [cup, target]);
-  const [level, setLevel] = useState(start);
-  const levelRef = useRef(start);
+  const rise = useRise(rate, full, start);
   const [pouring, setPouring] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   // Ly CupArt trong khung 100×150, chừa chỗ cho tên trà ở trên và dấu X ở dưới.
   const cupW = Math.min(W * 0.52, (H - 260) / 1.5, 240);
@@ -73,30 +71,19 @@ export function LinePour({
   }, [intro, reduceMotion]);
 
   const stop = () => {
-    clearInterval(timer.current);
-    timer.current = undefined;
+    rise.stop();
     setPouring(false);
   };
-  useEffect(() => () => clearInterval(timer.current), []);
   const pour = () => {
-    if (timer.current !== undefined) return;
+    rise.start();
     setPouring(true);
-    let last = Date.now();
-    timer.current = setInterval(() => {
-      const now = Date.now();
-      levelRef.current = Math.min(
-        full,
-        levelRef.current + ((now - last) / 1000) * rate
-      );
-      last = now;
-      setLevel(levelRef.current);
-    }, TICK_MS);
   };
 
   const finish = () => {
     stop();
-    const q = Math.round(levelRef.current / 10) * 10;
-    if (levelRef.current <= start) onDone();
+    const level = rise.now();
+    const q = Math.round(level / 10) * 10;
+    if (level <= start) onDone();
     else onDone(q >= full ? { full: true } : { mark: q });
   };
 
@@ -149,27 +136,6 @@ export function LinePour({
     })
   ).current;
 
-  const shownCup = useMemo<Cup>(
-    () =>
-      level <= start
-        ? cup
-        : {
-            ...cup,
-            done: [
-              ...cup.done,
-              {
-                kind: "pour",
-                item,
-                amount: { mark: level },
-                into: "cup",
-                at: 0,
-              },
-            ],
-          },
-    [cup, item, level, start]
-  );
-  const number = Math.round(level / 10) * 10;
-
   return (
     <Animated.View
       accessibilityViewIsModal
@@ -201,12 +167,20 @@ export function LinePour({
           ],
         }}
       >
-        <CupArt cup={shownCup} width={cupW} targetMark={lineTarget} />
+        <RisingCup
+          cup={cup}
+          step={{ kind: "pour", item }}
+          value={rise.value}
+          width={cupW}
+          targetMark={lineTarget}
+        />
       </Animated.View>
       {showNumber && (
-        <Text style={[s.number, { left: cupX, top: cupY - 34, width: cupW }]}>
-          {lineTarget === undefined ? number : `${number} / ${lineTarget}`}
-        </Text>
+        <RiseText
+          rise={rise}
+          target={lineTarget}
+          style={[s.number, { left: cupX, top: cupY - 34, width: cupW }]}
+        />
       )}
       <Pressable
         accessibilityRole="button"

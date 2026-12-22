@@ -215,3 +215,48 @@ describe("mixColors", () => {
     ).toBe("#808080");
   });
 });
+
+describe("cup.part", () => {
+  it("vẽ cả topping, add và đá đang góp ở cup.part", () => {
+    const withTop = cup(
+      [{ kind: "topping", item: "hat_e", amount: { n: 1, unit: "va" } }],
+      {
+        part: {
+          kind: "topping",
+          item: "tc_3q",
+          amount: { n: 1.5, unit: "va" },
+          at: 2,
+        },
+      }
+    );
+    const lt = cupLayers(withTop);
+    expect(lt.toppings.map((t) => t.item)).toEqual(["hat_e", "tc_3q"]);
+    expect(lt.toppings[1].ml).toBe(60);
+
+    const withIce = cup(
+      [{ kind: "pour", item: "sua_tuoi", amount: { n: 200, unit: "ml" } }],
+      {
+        size: "L",
+        part: {
+          kind: "ice",
+          item: "da",
+          amount: { mark: 600 },
+          at: 2,
+        },
+      }
+    );
+    const li = cupLayers(withIce);
+    expect(li.iceMl).toBe(600);
+    expect(li.liquids).toEqual([{ color: INGREDIENT_COLOR.sua_tuoi, ml: 200 }]);
+
+    const withExtra = cup([], {
+      part: {
+        kind: "add",
+        item: "kem_cheese",
+        amount: { n: 20, unit: "g" },
+        at: 1,
+      },
+    });
+    expect(cupLayers(withExtra).extras).toEqual(["kem_cheese"]);
+  });
+});

@@ -8,7 +8,12 @@ import {
 import type { Size } from "../../recipes/types";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { itemsAt } from "../play/zones/logic";
-import { benchLayout, COUNTER_Y, type TraySlot } from "./bench";
+import {
+  benchLayout,
+  COUNTER_Y,
+  type BenchLayout,
+  type TraySlot,
+} from "./bench";
 import type { PerformedStep } from "../engine/types";
 import { Pitcher3D } from "./Pitcher3D";
 import type { PickTarget } from "./pick";
@@ -16,6 +21,7 @@ import type { PickTarget } from "./pick";
 export type IceBench3DProps = {
   toppingLayout: readonly IngredientId[];
   isOpen: (t: PickTarget) => boolean;
+  closable: boolean; // Khó: chạm nắp đang mở để khép; Dễ/Vừa tia chạm đi xuyên nắp
   glowSize?: Size;
   pitcher: readonly PerformedStep[]; // ca trà của ly đang chọn
   reduceMotion: boolean;
@@ -29,7 +35,9 @@ const DAMP_LAMBDA = 10;
 
 const SAUCE_TARGET: PickTarget = { kind: "station", station: "ngan_sot" };
 const ICE_TARGET: PickTarget = { kind: "station", station: "thung_da" };
+const ICE_LID_TARGET: PickTarget = { kind: "iceLid" };
 const SOCOLA_TARGET: PickTarget = { kind: "socola" };
+const WATER_TARGET: PickTarget = { kind: "item", item: "nuoc_loc" };
 const CUP_STACK_TARGETS: Record<Size, PickTarget> = {
   M: { kind: "cupStack", size: "M" },
   L: { kind: "cupStack", size: "L" },
@@ -45,20 +53,50 @@ const ICE_CUBES: readonly [number, number, number][] = [
 
 const STACK_OFFSETS = [0, 1, 2, 3];
 
+/** Viền nắp nhựa (một lưới cho mỗi khay): nắp trong suốt, không viền thì mở ra không nhìn thấy. */
+const LID_RIM = (() => {
+  const [w, d, rim] = [0.35, 0.21, 0.018];
+  const box = (hw: number, hd: number) => [
+    new THREE.Vector2(-hw, -hd),
+    new THREE.Vector2(hw, -hd),
+    new THREE.Vector2(hw, hd),
+    new THREE.Vector2(-hw, hd),
+  ];
+  const shape = new THREE.Shape(box(w / 2, d / 2));
+  shape.holes.push(new THREE.Path(box(w / 2 - rim, d / 2 - rim)));
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.018, bevelEnabled: false })
+    .rotateX(-Math.PI / 2)
+    .translate(0, -0.009, d / 2);
+})();
+
+/** Nắp đóng: chạm nắp là chạm vật bên dưới. Nắp mở dựng che hàng sau: chỉ Khó mới bắt chạm (để khép). */
+const lidData = (
+  open: boolean,
+  closable: boolean,
+  below: PickTarget,
+  lid: PickTarget
+) => (open ? (closable ? { pick: lid } : {}) : { pick: below });
+
 function TrayMesh({
   slot,
   item,
   open,
+  closable,
   reduceMotion,
 }: {
   slot: TraySlot;
   item: IngredientId;
   open: boolean;
+  closable: boolean;
   reduceMotion: boolean;
 }) {
   const lidRef = useRef<THREE.Group>(null);
   const pick = useMemo<PickTarget>(
     () => ({ kind: "tray", index: slot.index }),
+    [slot.index]
+  );
+  const lidPick = useMemo<PickTarget>(
+    () => ({ kind: "trayLid", index: slot.index }),
     [slot.index]
   );
 
@@ -78,19 +116,32 @@ function TrayMesh({
   });
 
   return (
-    <group position={[slot.x, COUNTER_Y, slot.z]} userData={{ pick }}>
-      {/* Khay chìm 0.12 m dưới mặt quầy (mặt quầy chừa lỗ quanh lưới khay) */}
-      <mesh position={[0, -0.06, 0]}>
-        <boxGeometry args={[0.32, 0.12, 0.19]} />
-        <meshStandardMaterial color="#8F9AA6" roughness={0.45} />
-      </mesh>
-      {/* Lớp topping nằm trên mặt thân khay (thân là khối đặc, đặt thấp hơn sẽ bị che) */}
-      <mesh position={[0, 0.004, 0]}>
-        <boxGeometry args={[0.29, 0.008, 0.16]} />
-        <meshStandardMaterial color={INGREDIENT_COLOR[item]} roughness={0.5} />
-      </mesh>
+    <group position={[slot.x, COUNTER_Y, slot.z]}>
+      <group userData={{ pick }}>
+        {/* Khay chìm 0.12 m dưới mặt quầy (mặt quầy chừa lỗ quanh lưới khay) */}
+        <mesh position={[0, -0.06, 0]}>
+          <boxGeometry args={[0.32, 0.12, 0.19]} />
+          <meshStandardMaterial color="#8F9AA6" roughness={0.45} />
+        </mesh>
+        {/* Lớp topping nằm trên mặt thân khay (thân là khối đặc, đặt thấp hơn sẽ bị che) */}
+        <mesh position={[0, 0.004, 0]}>
+          <boxGeometry args={[0.29, 0.008, 0.16]} />
+          <meshStandardMaterial
+            color={INGREDIENT_COLOR[item]}
+            roughness={0.5}
+          />
+        </mesh>
+        {/* Vùng chạm cả ô: khe giữa hai khay không bị chạm hụt */}
+        <mesh position={[0, 0.002, 0]} visible={false}>
+          <boxGeometry args={[0.37, 0.01, 0.235]} />
+        </mesh>
+      </group>
       {/* Bản lề nắp nằm ở cạnh xa (-z) để lật lên khi xoay quanh trục x */}
-      <group ref={lidRef} position={[0, 0.016, -0.105]}>
+      <group
+        ref={lidRef}
+        position={[0, 0.016, -0.105]}
+        userData={lidData(open, closable, pick, lidPick)}
+      >
         <mesh position={[0, 0, 0.105]}>
           <boxGeometry args={[0.35, 0.014, 0.21]} />
           {/* Nắp nhựa trong: nhìn qua thấy topping (Dễ cần nhận ra khay) */}
@@ -101,6 +152,9 @@ function TrayMesh({
             opacity={0.35}
             depthWrite={false}
           />
+        </mesh>
+        <mesh geometry={LID_RIM}>
+          <meshStandardMaterial color="#6E93A8" roughness={0.4} />
         </mesh>
       </group>
     </group>
@@ -194,11 +248,13 @@ function IceBinMesh({
   x,
   z,
   open,
+  closable,
   reduceMotion,
 }: {
   x: number;
   z: number;
   open: boolean;
+  closable: boolean;
   reduceMotion: boolean;
 }) {
   const lidRef = useRef<THREE.Group>(null);
@@ -219,31 +275,37 @@ function IceBinMesh({
   });
 
   return (
-    <group position={[x, COUNTER_Y, z]} userData={{ pick: ICE_TARGET }}>
-      <mesh position={[0, 0.05, 0]}>
-        <boxGeometry args={[0.42, 0.1, 0.42]} />
-        <meshStandardMaterial color="#D6E4EC" roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.102, 0]}>
-        <boxGeometry args={[0.35, 0.01, 0.35]} />
-        <meshStandardMaterial color="#7FA8BD" roughness={0.5} />
-      </mesh>
-      {ICE_CUBES.map(([cx, cy, cz], idx) => (
-        <mesh
-          key={idx}
-          position={[cx, cy + 0.08, cz]}
-          rotation={[0.2 * idx, 0.4 * idx, 0]}
-        >
-          <boxGeometry args={[0.075, 0.065, 0.075]} />
-          <meshStandardMaterial
-            color={INGREDIENT_COLOR.da}
-            transparent
-            opacity={0.78}
-            roughness={0.15}
-          />
+    <group position={[x, COUNTER_Y, z]}>
+      <group userData={{ pick: ICE_TARGET }}>
+        <mesh position={[0, 0.05, 0]}>
+          <boxGeometry args={[0.42, 0.1, 0.42]} />
+          <meshStandardMaterial color="#D6E4EC" roughness={0.4} />
         </mesh>
-      ))}
-      <group ref={lidRef} position={[0, 0.11, -0.21]}>
+        <mesh position={[0, 0.102, 0]}>
+          <boxGeometry args={[0.35, 0.01, 0.35]} />
+          <meshStandardMaterial color="#7FA8BD" roughness={0.5} />
+        </mesh>
+        {ICE_CUBES.map(([cx, cy, cz], idx) => (
+          <mesh
+            key={idx}
+            position={[cx, cy + 0.08, cz]}
+            rotation={[0.2 * idx, 0.4 * idx, 0]}
+          >
+            <boxGeometry args={[0.075, 0.065, 0.075]} />
+            <meshStandardMaterial
+              color={INGREDIENT_COLOR.da}
+              transparent
+              opacity={0.78}
+              roughness={0.15}
+            />
+          </mesh>
+        ))}
+      </group>
+      <group
+        ref={lidRef}
+        position={[0, 0.11, -0.21]}
+        userData={lidData(open, closable, ICE_TARGET, ICE_LID_TARGET)}
+      >
         <mesh position={[0, 0, 0.21]}>
           <boxGeometry args={[0.43, 0.018, 0.43]} />
           <meshStandardMaterial color={METAL_COLOR} roughness={0.35} />
@@ -294,9 +356,42 @@ function CupStackMesh({
   );
 }
 
+function WaterMesh({ w }: { w: BenchLayout["water"] }) {
+  return (
+    <group position={[w.x, w.y + 0.015, w.z]} userData={{ pick: WATER_TARGET }}>
+      <mesh position={[0, w.h * 0.42, 0]}>
+        <cylinderGeometry args={[w.r * 0.92, w.r * 0.92, w.h * 0.8, 16]} />
+        <meshStandardMaterial
+          color={INGREDIENT_COLOR.nuoc_loc}
+          roughness={0.2}
+        />
+      </mesh>
+      <mesh position={[0, w.h / 2, 0]}>
+        <cylinderGeometry args={[w.r, w.r, w.h, 16, 1, true]} />
+        <meshStandardMaterial
+          color="#FFFFFF"
+          transparent
+          opacity={0.35}
+          roughness={0.1}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <mesh position={[0, w.h + 0.02, 0]}>
+        <cylinderGeometry args={[w.r * 0.5, w.r * 0.5, 0.04, 12]} />
+        <meshStandardMaterial color="#3D7FC4" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.17, 0]} visible={false}>
+        <boxGeometry args={[0.28, 0.36, 0.2]} />
+      </mesh>
+    </group>
+  );
+}
+
 export function IceBench3D({
   toppingLayout,
   isOpen,
+  closable,
   glowSize,
   pitcher,
   reduceMotion,
@@ -345,6 +440,7 @@ export function IceBench3D({
             slot={slot}
             item={item}
             open={isOpen({ kind: "tray", index: slot.index })}
+            closable={closable}
             reduceMotion={reduceMotion}
           />
         );
@@ -364,10 +460,11 @@ export function IceBench3D({
         x={layout.iceBin.x}
         z={layout.iceBin.z}
         open={isOpen(ICE_TARGET)}
+        closable={closable}
         reduceMotion={reduceMotion}
       />
 
-      {/* Ngăn trên: kệ + trụ đỡ + chồng ly M/L + chai sốt socola */}
+      {/* Ngăn trên: kệ + trụ đỡ + chồng ly M/L, chai sốt socola, ca trà, bình nước lọc */}
       <mesh position={[layout.shelf.x, layout.shelf.y, layout.shelf.z]}>
         <boxGeometry args={[layout.shelf.width, 0.03, 0.32]} />
         <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
@@ -397,6 +494,7 @@ export function IceBench3D({
       />
 
       <Pitcher3D p={layout.pitcher} steps={pitcher} />
+      <WaterMesh w={layout.water} />
 
       {/* Chai sốt socola trên kệ */}
       <group

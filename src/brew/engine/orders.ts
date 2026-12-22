@@ -1,7 +1,12 @@
 // Tạo đơn (spec §5.4): món rút từ bộ bài xáo, lựa chọn ngẫu nhiên trong những gì món cho phép.
 import type { IngredientId } from "../../recipes/ingredients";
 import { allowedOptions } from "../../recipes/resolve";
-import type { DrinkOptions, Recipe, ToppingDose } from "../../recipes/types";
+import type {
+  DrinkOptions,
+  Recipe,
+  ResolvedStep,
+  ToppingDose,
+} from "../../recipes/types";
 import type { Ctx } from "./ctx";
 import { pick, shuffle, type Rng } from "./rng";
 
@@ -48,4 +53,38 @@ export function makeOptions(
   while (addons.length < 2 && pool.length && rng.next() < addonRate)
     addons.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]);
   return { ...options, addons };
+}
+
+/** Đổi topping ghi gram sang vá theo liều chuẩn (làm tròn 0,5, tối thiểu 0,5; thiếu liều = 1 vá). */
+export function toScoops(
+  steps: ResolvedStep[],
+  doses: ToppingDose[]
+): ResolvedStep[] {
+  return steps.map((step) => {
+    if (
+      step.kind !== "topping" ||
+      !step.amount ||
+      !("n" in step.amount) ||
+      step.amount.unit !== "g"
+    )
+      return step;
+    const dose = doses.find(
+      (d) =>
+        d.item === step.item &&
+        "n" in d.amount &&
+        d.amount.unit === "va" &&
+        d.amount.n > 0 &&
+        typeof d.grams === "number" &&
+        Number.isFinite(d.grams) &&
+        d.grams > 0
+    );
+    const scoops =
+      dose && "n" in dose.amount && dose.grams
+        ? Math.max(
+            0.5,
+            Math.round((step.amount.n / (dose.grams / dose.amount.n)) * 2) / 2
+          )
+        : 1;
+    return { ...step, amount: { n: scoops, unit: "va" } };
+  });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Amount, Recipe, Step } from "../../recipes/types";
+import type { Amount, Recipe, Size, Step } from "../../recipes/types";
+import { CUP_FULL_MARK } from "../engine/types";
 import { DIFFICULTY } from "../engine/config";
 import { createGame, reduce } from "../engine/game";
 import type {
@@ -11,6 +12,9 @@ import type {
 } from "../engine/types";
 import {
   dropTea,
+  iceAmount,
+  icePlan,
+  iceStart,
   lineStart,
   pendingAction,
   shownTarget,
@@ -181,13 +185,17 @@ describe("pendingAction", () => {
 });
 
 describe("lineStart", () => {
-  const cup = (done: Omit<PerformedStep, "at">[]): Cup => ({
+  const cup = (
+    done: Omit<PerformedStep, "at">[],
+    extra?: Partial<Cup>
+  ): Cup => ({
     id: "k",
     size: "M",
     orderId: "o",
     done: done.map((d) => ({ ...d, at: 0 })),
     pitcher: [],
     sealed: false,
+    ...extra,
   });
 
   it("cộng những gì đã có trong ly; vạch là mực nước, không cộng dồn", () => {
@@ -231,6 +239,49 @@ describe("lineStart", () => {
         cup([{ kind: "pour", item: "sua_tuoi", amount: { full: true } }])
       )
     ).toBe(650);
+  });
+
+  it("tính cả topping đang ở cup.part, đá ở part không tăng mực nước", () => {
+    expect(
+      lineStart(
+        cup([], {
+          part: {
+            kind: "topping",
+            item: "hat_e",
+            amount: { n: 1, unit: "va" },
+            at: 1,
+          },
+        })
+      )
+    ).toBe(40);
+    expect(
+      lineStart(
+        cup(
+          [{ kind: "topping", item: "tc_3q", amount: { n: 1, unit: "va" } }],
+          {
+            part: {
+              kind: "topping",
+              item: "hat_e",
+              amount: { n: 1, unit: "va" },
+              at: 2,
+            },
+          }
+        ),
+        { mark: 100 }
+      )
+    ).toBe(50);
+    expect(
+      lineStart(
+        cup([], {
+          part: {
+            kind: "ice",
+            item: "da",
+            amount: { mark: 400 },
+            at: 1,
+          },
+        })
+      )
+    ).toBe(0);
   });
 });
 
@@ -283,5 +334,205 @@ describe("dropTea (thả ca riêng)", () => {
       { kind: "pour", item: "hong_tra_co", amount: { full: true } },
     ]);
     expect(dropTea(s, "hong_tra_co", 200, "cup")).toEqual([]);
+  });
+});
+
+describe("iceStart / icePlan / iceAmount", () => {
+  const cup = (
+    done: Omit<PerformedStep, "at">[],
+    extra?: Partial<Cup>
+  ): Cup => ({
+    id: "k",
+    size: "M",
+    orderId: "o",
+    done: done.map((d) => ({ ...d, at: 0 })),
+    pitcher: [],
+    sealed: false,
+    ...extra,
+  });
+
+  it("iceAmount làm tròn 10 và đổi thành full khi chạm vạch đầy ly", () => {
+    expect(iceAmount(0, "M")).toEqual({ mark: 0 });
+    expect(iceAmount(204, "M")).toEqual({ mark: 200 });
+    expect(iceAmount(206, "M")).toEqual({ mark: 210 });
+    expect(iceAmount(694, "M")).toEqual({ mark: 690 });
+    expect(iceAmount(695, "M")).toEqual({ full: true });
+    expect(iceAmount(CUP_FULL_MARK.M + 50, "M")).toEqual({ full: true });
+    expect(iceAmount(700, "L")).toEqual({ mark: 700 });
+    expect(iceAmount(996, "L")).toEqual({ full: true });
+  });
+
+  it("icePlan lấy target của bước đá đầu tiên chưa matched, chỉ nhận mark/full", () => {
+    const s = game([
+      { kind: "ice", amount: { mark: 500 } },
+      { kind: "ice", amount: { full: true } },
+      { kind: "seal" },
+    ]);
+    expect(icePlan({ ...s, selectedCupId: undefined })).toBeUndefined();
+    expect(icePlan(s)).toEqual({ target: { mark: 500 } });
+
+    const s2 = run(s, { type: "ice", amount: { mark: 500 } });
+    expect(icePlan(s2)).toEqual({ target: { full: true } });
+
+    const s3 = run(s2, { type: "ice", amount: { full: true } });
+    const p3 = icePlan(s3);
+    expect(p3).toBeDefined();
+    expect(p3?.target).toBeUndefined();
+
+    expect(icePlan(run(s3, { type: "seal" }))).toBeUndefined();
+
+    const sUnit = game([{ kind: "ice", amount: { n: 3, unit: "vien" } }]);
+    const pUnit = icePlan(sUnit);
+    expect(pUnit).toBeDefined();
+    expect(pUnit?.target).toBeUndefined();
+  });
+
+  it("iceStart dùng mức đá trong cup.part nếu có, không thì lineStart", () => {
+    expect(iceStart(cup([]))).toBe(0);
+    expect(
+      iceStart(
+        cup([{ kind: "topping", item: "hat_e", amount: { n: 1, unit: "va" } }]),
+        { mark: 500 }
+      )
+    ).toBe(40);
+    expect(
+      iceStart(
+        cup([], {
+          part: {
+            kind: "topping",
+            item: "hat_e",
+            amount: { n: 1, unit: "va" },
+            at: 1,
+          },
+        }),
+        { mark: 500 }
+      )
+    ).toBe(40);
+    expect(
+      iceStart(
+        cup([], {
+          part: {
+            kind: "ice",
+            item: "da",
+            amount: { mark: 350 },
+            at: 1,
+          },
+        }),
+        { mark: 500 }
+      )
+    ).toBe(350);
+    expect(
+      iceStart(
+        cup([], {
+          size: "L",
+          part: {
+            kind: "ice",
+            item: "da",
+            amount: { full: true },
+            at: 1,
+          },
+        })
+      )
+    ).toBe(CUP_FULL_MARK.L);
+  });
+});
+
+describe("pendingAction với cup.part", () => {
+  it("Dễ: part chưa đủ lượng thì chưa hiện bong bóng, đủ lượng thì hiện", () => {
+    const s0 = game(
+      [
+        { kind: "topping", item: "hat_e", amount: { n: 2, unit: "va" } },
+        { kind: "stir", into: "cup" },
+      ],
+      "de"
+    );
+    // Dễ tolerance 0.25 → cần tối thiểu 1.5 vá
+    const s1 = run(s0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(s1.cups[0].part).toBeDefined();
+    expect(pendingAction(s1)).toBeUndefined();
+
+    const s2 = run(s1, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 0.5, unit: "va" },
+      part: true,
+    });
+    expect(pendingAction(s2)).toEqual({ kind: "stir", into: "cup" });
+
+    // Đá theo vạch: 500 * 0.75 = 375
+    const i0 = game(
+      [
+        { kind: "ice", amount: { mark: 500 } },
+        { kind: "stir", into: "cup" },
+      ],
+      "de"
+    );
+    const i1 = run(i0, { type: "ice", amount: { mark: 300 }, part: true });
+    expect(pendingAction(i1)).toBeUndefined();
+    const i2 = run(i1, { type: "ice", amount: { mark: 400 }, part: true });
+    expect(pendingAction(i2)).toEqual({ kind: "stir", into: "cup" });
+
+    // Bước không ghi lượng coi như đủ
+    const n0 = game(
+      [{ kind: "topping", item: "hat_e" }, { kind: "muddle" }],
+      "de"
+    );
+    const n1 = run(n0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 0.5, unit: "va" },
+      part: true,
+    });
+    expect(pendingAction(n1)).toEqual({ kind: "muddle" });
+  });
+
+  it("Vừa: theo sai số của Vừa; Khó (free): có part là hiện ngay", () => {
+    const v0 = game(
+      [
+        { kind: "topping", item: "hat_e", amount: { n: 2, unit: "va" } },
+        { kind: "stir", into: "cup" },
+      ],
+      "vua"
+    );
+    // Vừa tolerance 0.15 → 1.5 < 1.7 chưa đủ
+    const v1 = run(v0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1.5, unit: "va" },
+      part: true,
+    });
+    expect(pendingAction(v1)).toBeUndefined();
+    const v2 = run(v1, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 0.5, unit: "va" },
+      part: true,
+    });
+    expect(pendingAction(v2)).toEqual({ kind: "stir", into: "cup" });
+
+    const k0 = game(
+      [
+        { kind: "topping", item: "hat_e", amount: { n: 2, unit: "va" } },
+        { kind: "stir", into: "cup" },
+      ],
+      "kho"
+    );
+    const k1 = run(
+      k0,
+      { type: "door", door: "nap_khay_7", open: true },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 0.5, unit: "va" },
+        part: true,
+      }
+    );
+    expect(k1.cups[0].part).toBeDefined();
+    expect(pendingAction(k1)).toEqual({ kind: "stir", into: "cup" });
   });
 });

@@ -21,22 +21,33 @@ import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
 import { useReduceMotion } from "../../ui/motion";
 import { Text } from "../../ui/Text";
-import type { GameAction, GameState } from "../engine/types";
+import {
+  CUP_FULL_MARK,
+  type GameAction,
+  type GameState,
+} from "../engine/types";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { ActionBubble, BUBBLE_H, BUBBLE_W } from "../play/ActionBubble";
 import { idleHint } from "../play/feed";
 import { GAME, GAME_FONT } from "../play/gameTheme";
 import { HandPitcher, type HandHandle } from "../play/HandPitcher";
+import { IceGauge } from "../play/IceGauge";
 import {
   dropTea,
   FILL_RATE,
+  ICE_RATE,
+  iceAmount,
+  icePlan,
+  iceStart,
   pendingAction,
   shownTarget,
   teaPlan,
 } from "../play/pour";
+import { SCOOP_H, SCOOP_W, ScoopPill } from "../play/ScoopPill";
+import { useRise } from "../play/useRise";
 import { PearlTable } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
-import { pitcherText } from "../play/zones/logic";
+import { pitcherText, scoopAction, scoopText } from "../play/zones/logic";
 import { Cold3D } from "./Cold3D";
 import { COLD_CUP_OFFSET_X } from "./cold";
 import {
@@ -94,9 +105,11 @@ export type Counter3DProps = {
 type PickFn = (x: number, y: number) => PickTarget | undefined;
 type OpenPanel = Panel & { key: string };
 type LiftedItem = { item: IngredientId; x: number; y: number };
+/** Khay/hộp topping đang múc và chỗ đặt nhãn số vá + nút ½. */
+type Scooping = { item: IngredientId; left: number; top: number };
 /** Một lần chạm: chạm/giữ/múc/kéo. `dx, dy` đổi tọa độ trang sang tọa độ trong cảnh. */
 type Press = {
-  phase: "press" | "name" | "fill" | "drag" | "mixPress" | "mixDrag";
+  phase: "press" | "name" | "fill" | "ice" | "drag" | "mixPress" | "mixDrag";
   target?: PickTarget;
   x: number;
   y: number;
@@ -114,8 +127,12 @@ const HOLD_NAME_MS = 250; // giữ lâu hơn chạm: hiện tên, hoặc múc kh
 const SLIDE_OFF_PX = 30; // trượt ngón khỏi thùng chừng này là chốt lượng
 const EDGE_PX = 28;
 const EDGE_MS = 350; // giữ ca ở mép màn chừng này thì sang khu bên cạnh
+const ICE_GAUGE_W = 130;
 const LIFT_MS = 1_000;
 const LIFT_PILL_W = 168; // bề rộng ước chừng của tên dài nhất, để không tràn mép phải
+
+/** Nắp khay và nắp thùng đá: mở suốt lúc làm một ly, khác cửa tủ khép khi rời khu. */
+const isLidKey = (k: string) => k.startsWith("khay") || k === "thung_da";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(Math.max(min, max), value));
@@ -254,11 +271,13 @@ export function Counter3D({
 }: Counter3DProps) {
   const reduceMotion = useReduceMotion();
   const [panel, setPanel] = useState<OpenPanel | null>(null);
-  // Cửa mở cục bộ ở Dễ/Vừa (tủ lạnh, tủ đông, cánh kéo tủ trà); Khó theo openDoors của lõi.
-  const [coldOpen, setColdOpen] = useState<Set<string>>(() => new Set());
+  // Cửa, nắp mở cục bộ ở Dễ/Vừa; Khó theo openDoors của lõi.
+  const [localOpen, setLocalOpen] = useState<Set<string>>(() => new Set());
   const [lifted, setLifted] = useState<LiftedItem | null>(null);
   const [toast, setToast] = useState<string>();
   const [hand, setHand] = useState<IngredientId>(); // ca riêng của loại trà đang cầm
+  const [scooping, setScooping] = useState<Scooping>();
+  const [icing, setIcing] = useState(false);
   const [dragging, setDragging] = useState<"tea" | "mix">();
   const [fps, setFps] = useState(0);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
@@ -289,7 +308,8 @@ export function Counter3D({
   // Đóng bảng nguyên liệu và khép cửa tủ (Dễ/Vừa) khi đổi khu hoặc quay lưng.
   useEffect(() => {
     setPanel(null);
-    setColdOpen(new Set());
+    setScooping(undefined);
+    setLocalOpen((prev) => new Set([...prev].filter(isLidKey)));
     if (liftTimer.current !== undefined) {
       clearTimeout(liftTimer.current);
       liftTimer.current = undefined;
@@ -327,11 +347,11 @@ export function Counter3D({
   }, []);
 
   const handlePick = (target: PickTarget, x: number, y: number) => {
-    const res = pickAction(target, state, toppingLayout, temOrderId);
+    const res = pickAction(target, state, toppingLayout, temOrderId, localOpen);
     for (const a of res.actions) dispatch(a);
     const { toggle, openLocal, shut } = res;
     if (toggle || openLocal) {
-      setColdOpen((prev) => {
+      setLocalOpen((prev) => {
         const next = new Set(prev);
         const key = (toggle ?? openLocal)!;
         if (toggle && next.has(key)) next.delete(key);
@@ -342,11 +362,51 @@ export function Counter3D({
         return next;
       });
     }
+    if (res.scoop) return scoopFrom(target, res.scoop, x, y);
+    setScooping(undefined);
+    if (res.ice)
+      return showToast(
+        hasCup ? "Nhấn giữ thùng để đá dâng trong ly" : "Chưa có ly để cho đá"
+      );
     if (res.lift) showLift(res.lift, x, y);
     if (res.panel) setPanel(res.panel);
     if (res.needTem) showToast("Chọn tem trước");
     if (res.pitcher) showToast(pitcherText(state));
     if (res.tea) takeTea(res.tea);
+  };
+
+  /** Nhãn khay nằm ở dải trống trên lưới khay (không che khay nào); món tủ lạnh thì ngay trên món. */
+  const showScoop = (
+    target: PickTarget,
+    item: IngredientId,
+    x: number,
+    y: number
+  ) => {
+    let at = { x, y: y - 24 };
+    if (target.kind === "tray") {
+      const t = benchLayout().trays[target.index];
+      const pose = cameraFor(width / Math.max(1, height), zone, back);
+      at = projectToScreen([t.x, COUNTER_Y, -0.36], pose, width, height);
+    }
+    setScooping({
+      item,
+      left: clamp(at.x - SCOOP_W / 2, 4, width - SCOOP_W - 4),
+      top: clamp(at.y - SCOOP_H - 6, 4, height - SCOOP_H - 4),
+    });
+  };
+
+  /** Lần nhấn đầu mở nắp (hộp trong tủ lạnh: cầm lên), từ lần sau mỗi nhấn là một vá/miếng/lát. */
+  const scoopFrom = (
+    target: PickTarget,
+    { item, ready }: { item: IngredientId; ready: boolean },
+    x: number,
+    y: number
+  ) => {
+    const again = scooping?.item === item;
+    if (!again) showScoop(target, item, x, y);
+    if (!ready && !(again && target.kind === "item")) return;
+    if (!hasCup) return showToast("Chưa có ly để múc vào");
+    dispatch(scoopAction(state, item));
   };
 
   const takeTea = (item: IngredientId) => {
@@ -356,9 +416,9 @@ export function Counter3D({
       setHand(undefined);
       return onLine(item);
     }
-    if (hand === item) return showToast("Nhấn giữ thùng để múc");
+    const how = `nhấn giữ ${item === "nuoc_loc" ? "bình" : "thùng"} để múc`;
     setHand(item);
-    showToast(`${INGREDIENTS[item].name}: nhấn giữ thùng để múc`);
+    showToast(`${INGREDIENTS[item].name}: ${how}`);
   };
 
   // Giữ tham chiếu mới nhất vì PanResponder chỉ tạo một lần khi gắn.
@@ -476,9 +536,46 @@ export function Counter3D({
       showToast("Đã đổ vào ca chung");
   };
 
+  const ice = icePlan(state);
+  const iceRise = useRise(
+    ICE_RATE[state.config.difficulty],
+    CUP_FULL_MARK[selectedCup?.size ?? "M"]
+  );
+  const startIce = (p: Press) => {
+    if (!selectedCup || !ice) return showToast("Chưa có ly để cho đá");
+    // Nắp còn đóng thì mở luôn rồi đá dâng.
+    const open = pickAction(
+      p.target!,
+      state,
+      toppingLayout,
+      temOrderId,
+      localOpen
+    );
+    open.actions.forEach(dispatch);
+    if (open.openLocal)
+      setLocalOpen((prev) => new Set(prev).add(open.openLocal!));
+    p.phase = "ice";
+    setScooping(undefined);
+    iceRise.set(iceStart(selectedCup, ice.target));
+    setIcing(true); // IceGauge hiện ra rồi mới dâng
+  };
+  /** `keep` false: bị ngắt giữa chừng (ly vừa đổi) nên không ghi vào ly mới. */
+  const stopIce = (keep: boolean) => {
+    iceRise.stop();
+    setIcing(false);
+    if (keep && selectedCup)
+      dispatch({
+        type: "ice",
+        amount: iceAmount(iceRise.now(), selectedCup.size),
+        part: true,
+      });
+  };
+
   const onHold = () => {
     const p = press.current;
     if (!p || p.phase !== "press" || !p.target) return;
+    if (p.target.kind === "station" && p.target.station === "thung_da")
+      return startIce(p);
     const item = targetItem(p.target, toppingLayout);
     if (!item) return;
     if (p.target.kind === "item" && hand === item) {
@@ -488,6 +585,16 @@ export function Counter3D({
       return;
     }
     p.phase = "name";
+    // Giữ món múc được: nhãn có tên kèm nút ½, để bắt đầu bằng nửa vá mà không phải khép nắp mở lại.
+    const { scoop } = pickAction(
+      p.target,
+      state,
+      toppingLayout,
+      temOrderId,
+      localOpen
+    );
+    if (scoop && (scoop.ready || p.target.kind === "item"))
+      return showScoop(p.target, item, p.x, p.y);
     clearTimeout(liftTimer.current);
     setLifted({ item, x: p.x, y: p.y });
   };
@@ -547,11 +654,16 @@ export function Counter3D({
       case "name":
         setLifted(null);
         return;
+      case "ice":
+        return stopIce(e !== undefined);
       case "fill": {
         const had = (handRef.current?.ml() ?? 0) >= 10;
         handRef.current?.empty();
         handRef.current?.dock();
-        if (had) showToast("Đã đổ trà lại vào thùng");
+        if (had)
+          showToast(
+            hand === "nuoc_loc" ? "Đã đổ lại vào bình" : "Đã đổ lại vào thùng"
+          );
         return;
       }
       case "drag":
@@ -571,6 +683,18 @@ export function Counter3D({
     endLive.current();
     setHand(undefined);
   }, [state.selectedCupId, hasCup, back]);
+
+  // Sang ly khác: khép các nắp (Dễ/Vừa) để ly nào cũng bắt đầu như nhau. Lấy ly đầu tiên thì nắp vừa mở vẫn giữ.
+  const lastCup = useRef(state.selectedCupId);
+  useEffect(() => {
+    if (
+      lastCup.current !== undefined &&
+      lastCup.current !== state.selectedCupId
+    )
+      setLocalOpen((prev) => new Set([...prev].filter((k) => !isLidKey(k))));
+    lastCup.current = state.selectedCupId;
+    setScooping(undefined);
+  }, [state.selectedCupId]);
 
   // Hẹn giờ giữ chạy sau lần vẽ đã đặt nó: đọc hàm mới nhất.
   const onHoldLive = useRef(onHold);
@@ -613,6 +737,40 @@ export function Counter3D({
     return {
       left: clamp(top.x - BUBBLE_W / 2, 4, width - BUBBLE_W - 4),
       top: clamp(top.y - BUBBLE_H - 8, 4, height - BUBBLE_H - 4),
+    };
+  };
+
+  const scoopButton = () => {
+    const item = scooping!.item;
+    if (item === "dao_mieng")
+      // shortcut: nước đào còn dùng bảng cũ, thay ở phần cúp đong (G16-3).
+      return {
+        label: "Nước đào",
+        a11y: "Lấy nước đào",
+        onPress: () =>
+          setPanel({
+            key: "nuoc_dao",
+            title: INGREDIENTS.nuoc_dao.name,
+            items: ["nuoc_dao" as const],
+          }),
+      };
+    const half = scoopAction(state, item, true);
+    if (!hasCup || !("amount" in half) || !("n" in half.amount)) return;
+    if (half.amount.unit !== "va") return;
+    return {
+      label: "½",
+      a11y: `Thêm nửa vá ${INGREDIENTS[item].name}`,
+      onPress: () => dispatch(half),
+    };
+  };
+  /** Ly phóng to lúc cho đá: sát bên trái ly thật, không nằm dưới ngón tay ở thùng đá. */
+  const gaugeAt = () => {
+    const w = Math.min(ICE_GAUGE_W, (height - 12) / 1.5);
+    const { top, bottom } = cupOnScreen();
+    return {
+      width: w,
+      left: clamp(top.x - w - 34, 4, width - w - 4),
+      top: clamp((top.y + bottom.y) / 2 - w * 0.75, 4, height - w * 1.5 - 4),
     };
   };
 
@@ -666,18 +824,19 @@ export function Counter3D({
           <CameraRig zone={zone} back={back} reduceMotion={reduceMotion} />
           <IceBench3D
             toppingLayout={toppingLayout}
-            isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
+            isOpen={(t) => isTargetOpen(t, state, panel?.key, localOpen)}
+            closable={state.config.manualDoors}
             glowSize={glowSize}
             pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
           />
           <Cold3D
-            isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
-            lifted={lifted?.item}
+            isOpen={(t) => isTargetOpen(t, state, panel?.key, localOpen)}
+            lifted={scooping?.item ?? lifted?.item}
             reduceMotion={reduceMotion}
           />
           <Tea3D
-            isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
+            isOpen={(t) => isTargetOpen(t, state, panel?.key, localOpen)}
             lifted={lifted?.item}
             pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
@@ -726,7 +885,29 @@ export function Counter3D({
           key={`${selectedCup?.id}-${pending.kind}-${pending.into ?? ""}`}
           action={pending}
           {...bubbleAt()}
-          dispatch={dispatch}
+          dispatch={(a) => {
+            setScooping(undefined);
+            dispatch(a);
+          }}
+        />
+      ) : null}
+
+      {scooping && !back && !panel ? (
+        <ScoopPill
+          name={INGREDIENTS[scooping.item].name}
+          count={hasCup ? scoopText(state, scooping.item) : "Chưa có ly"}
+          button={scoopButton()}
+          left={scooping.left}
+          top={scooping.top}
+        />
+      ) : null}
+      {icing && selectedCup ? (
+        <IceGauge
+          cup={selectedCup}
+          rise={iceRise}
+          target={shownTarget(state, ice?.target, selectedCup.size)}
+          showNumber={state.config.inputMode === "buttons"}
+          {...gaugeAt()}
         />
       ) : null}
 

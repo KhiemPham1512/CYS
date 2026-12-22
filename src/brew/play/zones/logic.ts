@@ -32,6 +32,8 @@ const EXTRA_UNIT: Partial<Record<IngredientId, Unit>> = {
   lat_chanh: "lat",
   kem_vani: "vien",
   kem_cheese: "g",
+  dao_mieng: "mieng",
+  pudding_suong_sao: "cai",
 };
 
 export const DISCRETE: readonly PlanUnit[] = [
@@ -43,10 +45,48 @@ export const DISCRETE: readonly PlanUnit[] = [
   "cai",
 ];
 
+// khoai_mon làm ở phần sau; bàn trân châu cũng là topping nên cùng cơ chế múc từng phần.
+export const isScoop = (item: IngredientId): boolean =>
+  (INGREDIENTS[item].kind === "topping" && item !== "khoai_mon") ||
+  item === "lat_chanh";
+
+export function scoopAction(
+  s: GameState,
+  item: IngredientId,
+  half = false
+): GameAction {
+  const plan = planFor(s, item);
+  const type = plan.kind === "add" ? "add" : "topping";
+  const unit: Unit = DISCRETE.includes(plan.unit) ? (plan.unit as Unit) : "va";
+  const n = half && unit === "va" ? 0.5 : 1;
+  return { type, item, amount: { n, unit }, part: true };
+}
+
+export function scoopText(s: GameState, item: IngredientId): string {
+  const plan = planFor(s, item);
+  const unit: Unit = DISCRETE.includes(plan.unit) ? (plan.unit as Unit) : "va";
+  const part = selectedCup(s)?.part;
+  const cur =
+    part?.item === item && part.amount && "n" in part.amount
+      ? part.amount.n
+      : 0;
+  const target =
+    s.config.inputMode !== "free" &&
+    plan.target &&
+    "n" in plan.target &&
+    plan.target.unit === unit
+      ? plan.target.n
+      : undefined;
+  return target !== undefined
+    ? `${num(cur)} / ${num(target)} ${unitText(unit)}`
+    : `${num(cur)} ${unitText(unit)}`;
+}
+
 function defaultPlan(item: IngredientId, into: Into): Plan {
   const kind = INGREDIENTS[item].kind;
   if (kind === "ice") return { kind: "ice", unit: "mark", into: "cup" };
-  if (kind === "topping") return { kind: "topping", unit: "va", into: "cup" };
+  if (kind === "topping")
+    return { kind: "topping", unit: EXTRA_UNIT[item] ?? "va", into: "cup" };
   if (kind === "extra" || kind === "tool")
     return { kind: "add", unit: EXTRA_UNIT[item] ?? "tam", into: "cup" };
   const unit: PlanUnit =

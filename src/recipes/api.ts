@@ -23,7 +23,10 @@ export async function loadRecipes(): Promise<{
       .eq("hidden", false)
       // sort đánh số cả sổ theo thực đơn: nhóm hiện theo món đầu tiên của nhóm (groupRecipes giữ thứ tự)
       .order("sort"),
-    supabase.from("recipe_toppings").select("item, amount, coat").order("sort"),
+    supabase
+      .from("recipe_toppings")
+      .select("item, amount, coat, grams")
+      .order("sort"),
   ]);
   if (r.error || t.error) {
     throw new Error("Không tải được Công thức. Kiểm tra mạng rồi thử lại.");

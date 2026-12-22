@@ -72,7 +72,7 @@ export function cupLayers(cup: Cup): CupLayers {
     sealed: cup.sealed,
   };
   let pitcher: Liquid[] = [];
-  for (const s of cup.done) {
+  for (const s of [...cup.done, ...(cup.part ? [cup.part] : [])]) {
     const ml = s.amount ? amountMl(s.amount, fullMl) : 0;
     switch (s.kind) {
       case "topping":

@@ -230,7 +230,7 @@ export function parseRecipe(row: unknown): {
   };
 }
 
-/** `row`: một dòng bảng recipe_toppings (item, amount, coat). */
+/** `row`: một dòng bảng recipe_toppings (item, amount, coat, grams). */
 export function parseToppingDose(row: unknown): {
   dose?: ToppingDose;
   errors: string[];
@@ -243,8 +243,11 @@ export function parseToppingDose(row: unknown): {
   const amount = parseAmount(row.amount, "", errors);
   if (has(row, "coat") && typeof row.coat !== "boolean")
     errors.push("coat phải là đúng/sai");
+  if (has(row, "grams") && !isPositive(row.grams))
+    errors.push("grams phải là số dương");
   if (errors.length) return { errors };
   const dose: ToppingDose = { item: row.item as ToppingDose["item"], amount };
   if (row.coat === true) dose.coat = true;
+  if (has(row, "grams")) dose.grams = row.grams as number;
   return { dose, errors };
 }

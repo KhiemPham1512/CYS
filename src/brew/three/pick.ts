@@ -9,14 +9,16 @@ import type { Size } from "../../recipes/types";
 import { doorFor, TEA_DOOR_PAIR, type TeaDoor } from "../engine/game";
 import type { DoorId, GameAction, GameState } from "../engine/types";
 import type { Panel } from "../play/zones/ItemSheet";
-import { itemsAt, slotItems, STATION_DOORS } from "../play/zones/logic";
+import { isScoop, itemsAt, planFor, STATION_DOORS } from "../play/zones/logic";
 
 // Kiểm tra trực tiếp trên state để giữ pick.ts thuần TS, tránh kéo react-native từ DoorControl.tsx khi chạy test.
 const isOpen = (s: GameState, door: DoorId) => s.openDoors[door] !== undefined;
 
 export type PickTarget =
   | { kind: "tray"; index: number }
+  | { kind: "trayLid"; index: number }
   | { kind: "station"; station: "ngan_sot" | "thung_da" }
+  | { kind: "iceLid" }
   | { kind: "cupStack"; size: Size }
   | { kind: "socola" }
   | { kind: "door"; station: ColdStation } // cửa tủ lạnh / nắp tủ đông
@@ -27,6 +29,7 @@ export type PickTarget =
 
 export type ColdStation = "tu_lanh" | "tu_dong";
 export type { TeaDoor };
+type LocalKey = ColdStation | TeaDoor | `khay${number}` | "thung_da";
 const isTeaDoor = (d?: DoorId): d is TeaDoor =>
   d === "cua_tu_tra_trai" || d === "cua_tu_tra_phai";
 
@@ -34,29 +37,15 @@ export type PickResult = {
   actions: GameAction[];
   panel?: Panel & { key: string };
   needTem?: true;
-  toggle?: ColdStation | TeaDoor; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
-  openLocal?: TeaDoor; // Dễ/Vừa: chạm thùng trà thì mở cục bộ cánh của nó
+  toggle?: LocalKey; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
+  openLocal?: LocalKey; // Dễ/Vừa: chạm vật cần mở nắp/cánh trước thì mở cục bộ
   shut?: TeaDoor; // Dễ/Vừa: khép cục bộ cánh kia khi toggle/openLocal làm cánh này mở
   lift?: IngredientId; // món nhấc lên + tên hiện ~1 giây
   tea?: IngredientId; // chạm thùng trà: cầm ca lên tay thay vì mở bảng chọn lượng
   pitcher?: true; // chạm ca trà chung: thao tác trực tiếp, không mở bảng
+  scoop?: { item: IngredientId; ready: boolean };
+  ice?: { ready: boolean };
 };
-
-const STATION_TITLE: Record<"ngan_sot" | "thung_da", string> = {
-  ngan_sot: "Ngăn sốt",
-  thung_da: "Ngăn đá",
-};
-
-function targetDoor(t: PickTarget): { key: string; door?: DoorId } | undefined {
-  if (t.kind === "tray") {
-    return { key: `khay${t.index}`, door: `nap_khay_${t.index}` };
-  }
-  if (t.kind === "station") {
-    const door = STATION_DOORS[t.station];
-    return door ? { key: t.station, door } : { key: t.station };
-  }
-  return undefined;
-}
 
 function doorActions(state: GameState, door?: DoorId): GameAction[] {
   // Chỉ tự gửi action mở khi độ khó bắt quản lý cửa và cửa đang đóng.
@@ -68,7 +57,8 @@ export function pickAction(
   t: PickTarget,
   state: GameState,
   toppingLayout: readonly IngredientId[] = DEFAULT_TOPPING_LAYOUT,
-  temOrderId?: string
+  temOrderId?: string,
+  localOpen?: ReadonlySet<string>
 ): PickResult {
   if (t.kind === "cupStack") {
     return temOrderId
@@ -90,6 +80,14 @@ export function pickAction(
       ? { actions: [{ type: "door", door: t.door, open: false }] }
       : { actions: doorActions(state, t.door) };
   }
+  if (t.kind === "trayLid" || t.kind === "iceLid") {
+    if (!state.config.manualDoors) return { actions: [] };
+    const door: DoorId =
+      t.kind === "trayLid" ? `nap_khay_${t.index}` : "cua_tu_da";
+    return isOpen(state, door)
+      ? { actions: [{ type: "door", door, open: false }] }
+      : { actions: [] };
+  }
   if (t.kind === "item") {
     const door = doorFor(state, t.item);
     const local =
@@ -99,6 +97,18 @@ export function pickAction(
     // Thùng trà dùng thao tác tay trực tiếp với ca, chỉ giữ việc mở cửa tủ.
     if (INGREDIENTS[t.item].kind === "tea") {
       return { ...local, actions: doorActions(state, door), tea: t.item };
+    }
+    // Nước lọc không tính theo cc thì dùng chung thao tác múc/rót trực tiếp như trà.
+    if (t.item === "nuoc_loc" && planFor(state, "nuoc_loc").unit !== "cc") {
+      return { actions: [], tea: "nuoc_loc" };
+    }
+    if (INGREDIENTS[t.item].station === "tu_lanh" && isScoop(t.item)) {
+      return {
+        ...local,
+        actions: doorActions(state, door),
+        scoop: { item: t.item, ready: false },
+        lift: t.item,
+      };
     }
     return {
       ...local,
@@ -130,22 +140,31 @@ export function pickAction(
     const item =
       toppingLayout[t.index] ?? DEFAULT_TOPPING_LAYOUT[t.index] ?? "thach_dua";
     const door: DoorId = `nap_khay_${t.index}`;
-    return {
-      actions: doorActions(state, door),
-      panel: {
-        key: `khay${t.index}`,
-        title: INGREDIENTS[item].name,
-        items: slotItems(item),
-        door,
-      },
-    };
+    const key = `khay${t.index}` as const;
+    const open = state.config.manualDoors
+      ? isOpen(state, door)
+      : localOpen?.has(key) === true;
+    if (open) return { actions: [], scoop: { item, ready: true } };
+    return state.config.manualDoors
+      ? { actions: doorActions(state, door), scoop: { item, ready: false } }
+      : { actions: [], openLocal: key, scoop: { item, ready: false } };
+  }
+  if (t.station === "thung_da") {
+    const door: DoorId = "cua_tu_da";
+    const open = state.config.manualDoors
+      ? isOpen(state, door)
+      : localOpen?.has("thung_da") === true;
+    if (open) return { actions: [], ice: { ready: true } };
+    return state.config.manualDoors
+      ? { actions: doorActions(state, door), ice: { ready: false } }
+      : { actions: [], openLocal: "thung_da", ice: { ready: false } };
   }
   const door = STATION_DOORS[t.station];
   return {
     actions: doorActions(state, door),
     panel: {
       key: t.station,
-      title: STATION_TITLE[t.station],
+      title: "Ngăn sốt",
       items: itemsAt(t.station),
       ...(door ? { door } : {}),
     },
@@ -184,7 +203,6 @@ export function isTargetOpen(
   panelKey?: string,
   localOpen?: ReadonlySet<string>
 ): boolean {
-  if (t.kind === "item") return false;
   if (t.kind === "teaDoor") {
     return state.config.manualDoors
       ? isOpen(state, t.door)
@@ -196,12 +214,23 @@ export function isTargetOpen(
       ? door !== undefined && isOpen(state, door)
       : localOpen?.has(t.station) === true;
   }
-  const info = targetDoor(t);
-  if (!info) return false;
-  if (state.config.manualDoors) {
-    return info.door !== undefined && isOpen(state, info.door);
+  if (t.kind === "tray") {
+    return state.config.manualDoors
+      ? isOpen(state, `nap_khay_${t.index}`)
+      : localOpen?.has(`khay${t.index}`) === true;
   }
-  return panelKey === info.key;
+  if (t.kind === "station") {
+    if (t.station === "thung_da") {
+      return state.config.manualDoors
+        ? isOpen(state, "cua_tu_da")
+        : localOpen?.has("thung_da") === true;
+    }
+    const door = STATION_DOORS[t.station];
+    return state.config.manualDoors
+      ? door !== undefined && isOpen(state, door)
+      : panelKey === t.station;
+  }
+  return false;
 }
 
 /** Một vật trong cảnh (khớp THREE.Object3D) đủ để tìm PickTarget mà không phải import three. */
