@@ -6,7 +6,7 @@ import {
   type IngredientId,
 } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
-import { doorFor } from "../engine/game";
+import { doorFor, TEA_DOOR_PAIR, type TeaDoor } from "../engine/game";
 import type { DoorId, GameAction, GameState } from "../engine/types";
 import type { Panel } from "../play/zones/ItemSheet";
 import { itemsAt, slotItems, STATION_DOORS } from "../play/zones/logic";
@@ -26,13 +26,7 @@ export type PickTarget =
   | { kind: "sealer" }; // máy ép miệng ly
 
 export type ColdStation = "tu_lanh" | "tu_dong";
-export type TeaDoor = "cua_tu_tra_trai" | "cua_tu_tra_phai";
-
-// Hai cánh chung ray: mở cánh này là cánh kia phải khép lại.
-const OTHER_TEA_DOOR: Record<TeaDoor, TeaDoor> = {
-  cua_tu_tra_trai: "cua_tu_tra_phai",
-  cua_tu_tra_phai: "cua_tu_tra_trai",
-};
+export type { TeaDoor };
 const isTeaDoor = (d?: DoorId): d is TeaDoor =>
   d === "cua_tu_tra_trai" || d === "cua_tu_tra_phai";
 
@@ -68,13 +62,7 @@ function targetDoor(t: PickTarget): { key: string; door?: DoorId } | undefined {
 function doorActions(state: GameState, door?: DoorId): GameAction[] {
   // Chỉ tự gửi action mở khi độ khó bắt quản lý cửa và cửa đang đóng.
   if (!door || !state.config.manualDoors || isOpen(state, door)) return [];
-  const other = isTeaDoor(door) ? OTHER_TEA_DOOR[door] : undefined;
-  return [
-    ...(other && isOpen(state, other)
-      ? [{ type: "door", door: other, open: false } as const]
-      : []),
-    { type: "door", door, open: true },
-  ];
+  return [{ type: "door", door, open: true }]; // lõi tự khép cánh kia của tủ trà
 }
 
 export function pickAction(
@@ -97,7 +85,7 @@ export function pickAction(
   }
   if (t.kind === "teaDoor") {
     if (!state.config.manualDoors) {
-      return { actions: [], toggle: t.door, shut: OTHER_TEA_DOOR[t.door] };
+      return { actions: [], toggle: t.door, shut: TEA_DOOR_PAIR[t.door] };
     }
     return isOpen(state, t.door)
       ? { actions: [{ type: "door", door: t.door, open: false }] }
@@ -107,7 +95,7 @@ export function pickAction(
     const door = doorFor(state, t.item);
     const local =
       isTeaDoor(door) && !state.config.manualDoors
-        ? { openLocal: door, shut: OTHER_TEA_DOOR[door] }
+        ? { openLocal: door, shut: TEA_DOOR_PAIR[door] }
         : {};
     return {
       ...local,

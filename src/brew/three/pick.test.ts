@@ -371,12 +371,11 @@ describe("pickAction", () => {
     expect(w.panel?.door).toBeUndefined();
   });
 
-  it("thùng tủ trà ở Khó: cánh đóng thì khép cánh kia (nếu mở) rồi mở cánh này", () => {
+  it("thùng tủ trà ở Khó: cánh đóng thì mở cánh này (lõi tự khép cánh kia)", () => {
     let s = makeState("kho");
     s = reduce(s, { type: "door", door: "cua_tu_tra_trai", open: true });
     const r = pickAction({ kind: "item", item: "bi_dao" }, s);
     expect(r.actions).toEqual([
-      { type: "door", door: "cua_tu_tra_trai", open: false },
       { type: "door", door: "cua_tu_tra_phai", open: true },
     ]);
     expect(r.openLocal).toBeUndefined();
@@ -407,10 +406,7 @@ describe("pickAction", () => {
     ).toEqual([{ type: "door", door: "cua_tu_tra_phai", open: false }]);
     expect(
       pickAction({ kind: "teaDoor", door: "cua_tu_tra_trai" }, s).actions
-    ).toEqual([
-      { type: "door", door: "cua_tu_tra_phai", open: false },
-      { type: "door", door: "cua_tu_tra_trai", open: true },
-    ]);
+    ).toEqual([{ type: "door", door: "cua_tu_tra_trai", open: true }]);
   });
 
   it("ca trà mở bảng ca trà; máy ép gửi action ép ly", () => {

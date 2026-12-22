@@ -15,7 +15,7 @@ Nhìn từ trên xuống ("trong" = xa người đứng):
 
 - Tủ to hơn tủ thật (1.7 × 0.8 m, cao 0.88) vì khung Dễ chỉ ~390 × 209 px: thùng nhỏ ~35 px, vùng chạm cả ô ~40 × 42 px. Miệng thùng ngang nhau ở `y = 0.85`, dưới 2 ray kính (`glassY` 0.895 cánh trái, 0.925 cánh phải).
 - Thùng nào lấy qua cánh nào: `TEA_DOORS` ở `engine/game.ts` (lõi dùng cho `doorFor`). Nước lọc để ngoài tủ, không cửa.
-- Quầy phải (x 4.05 → 4.67): hàng sau máy ép + nước lọc, ly `(3.6 + 0.65, z 0.08)` (lùi vào trong vì ly sát mép trước bị phóng to khi nhìn từ trên), ca trà hàng trước bên phải ly. Ca trà hiện mực nước theo tổng ml đã đong (`pitcherFill`, ca 1 L), màu món đong sau cùng.
+- Quầy phải (x 4.05 → 4.67): hàng sau máy ép + nước lọc, ly `(3.6 + 0.65, z 0.08)` (lùi vào trong vì ly sát mép trước bị phóng to khi nhìn từ trên), ca trà trước mặt ly (đặt bên phải ly thì sát mép khung, phối cảnh cắt mất nửa ca trên điện thoại). Hai cánh chung ray do lõi xử lý: action mở một cánh tủ trà tự khép cánh kia (`TEA_DOOR_PAIR` ở `engine/game.ts`). Ca trà hiện mực nước theo tổng ml đã đong (`pitcherFill`, ca 1 L), màu món đong sau cùng.
 
 ## Camera (`rig.ts`, `TEA_VIEW`)
 

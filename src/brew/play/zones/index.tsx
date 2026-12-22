@@ -11,7 +11,7 @@ import {
   type ZoneId,
 } from "../../../recipes/ingredients";
 import { IngredientIcon, StationArt, ZoneBackdrop } from "../../art";
-import type { DoorId, GameState } from "../../engine/types";
+import type { DoorId } from "../../engine/types";
 import type { ZoneProps } from "../types";
 import { isOpen } from "./DoorControl";
 import { HoldButton } from "./HoldButton";

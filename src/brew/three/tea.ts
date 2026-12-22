@@ -3,7 +3,6 @@ import type { IngredientId } from "../../recipes/ingredients";
 import type { PerformedStep } from "../engine/types";
 import { COUNTER_Y } from "./bench";
 import type { TeaDoor } from "./pick";
-import { TEA_ZONE, ZONE_X } from "./rig";
 
 // Ly khu trà đứng giữa quầy nhỏ bên phải tủ, trước máy ép: lùi vào trong vì camera nhìn từ trên,
 // ly sát mép trước bị phóng to che ca trà.
@@ -108,7 +107,8 @@ export function teaLayout(): TeaLayout {
       glassY: [0.895, 0.925],
     },
     counter: { x: 4.36, z: 0.04, width: 0.62, depth: 0.92 },
-    pitcher: { x: 4.56, y: COUNTER_Y, z: 0.34, r: 0.065, h: 0.2 },
+    // Ca trà trước mặt ly, giữa quầy: sát mép phải thì phối cảnh đẩy ra ngoài khung.
+    pitcher: { x: 4.25, y: COUNTER_Y, z: 0.41, r: 0.065, h: 0.2 },
     sealer: { x: 4.22, y: COUNTER_Y, z: -0.26, w: 0.28, h: 0.46, d: 0.3 },
     water: {
       item: "nuoc_loc",

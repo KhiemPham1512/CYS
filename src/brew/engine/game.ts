@@ -149,8 +149,11 @@ function apply(c: Ctx, a: GameAction) {
     }
     case "door": {
       if (!s.config.manualDoors) return;
-      if (a.open) s.openDoors[a.door] ??= s.now;
-      else delete s.openDoors[a.door];
+      if (a.open) {
+        s.openDoors[a.door] ??= s.now;
+        const other = TEA_DOOR_PAIR[a.door as TeaDoor];
+        if (other) delete s.openDoors[other]; // hai cánh kéo chung ray
+      } else delete s.openDoors[a.door];
       emit(c, { type: "sfx", name: "door" });
       return;
     }
@@ -230,6 +233,13 @@ export const TEA_DOORS: Partial<Record<IngredientId, DoorId>> = {
   vai_thieu: "cua_tu_tra_phai",
   olong_co: "cua_tu_tra_phai",
   bi_dao: "cua_tu_tra_phai",
+};
+
+export type TeaDoor = "cua_tu_tra_trai" | "cua_tu_tra_phai";
+/** Hai cánh kính tủ trà chung ray: mở cánh này là cánh kia khép lại. */
+export const TEA_DOOR_PAIR: Record<TeaDoor, TeaDoor> = {
+  cua_tu_tra_trai: "cua_tu_tra_phai",
+  cua_tu_tra_phai: "cua_tu_tra_trai",
 };
 
 /** Cửa phải mở để lấy nguyên liệu này (khay topping: nắp của ô đang chứa nó). */

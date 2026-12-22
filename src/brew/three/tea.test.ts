@@ -63,8 +63,10 @@ describe("teaLayout", () => {
     const chestRight = chest.x + chest.width / 2;
     for (const o of [pitcher, sealer, water]) expect(o.y).toBe(COUNTER_Y);
     expect(cupX - cupR).toBeGreaterThan(chestRight);
-    // Ca trà hàng trước bên phải ly; máy ép và nước lọc ở hàng sau, sau lưng ly.
-    expect(pitcher.x - pitcher.r).toBeGreaterThan(cupX + cupR);
+    // Ca trà trước mặt ly (vẫn trên quầy); máy ép và nước lọc ở hàng sau, sau lưng ly.
+    const { counter } = teaLayout();
+    expect(pitcher.z - pitcher.r).toBeGreaterThan(TEA_CUP_Z + cupR);
+    expect(pitcher.z + pitcher.r).toBeLessThan(counter.z + counter.depth / 2);
     expect(sealer.z + sealer.d / 2).toBeLessThan(TEA_CUP_Z - cupR + 0.02);
     expect(water.z + water.r).toBeLessThan(TEA_CUP_Z - cupR + 0.02);
     expect(sealer.x + sealer.w / 2).toBeLessThan(water.x - water.r);
