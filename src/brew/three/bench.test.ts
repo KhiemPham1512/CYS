@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { INGREDIENTS } from "../../recipes/ingredients";
 import { cupLayers, type CupLayers } from "../art/cupLayers";
 import { CUP_FULL_MARK, type Cup } from "../engine/types";
 import { benchLayout, cupHeight, cupMeshLayers } from "./bench";
@@ -72,6 +73,14 @@ describe("benchLayout", () => {
     expect(dist(cupStacks.M)).toBeGreaterThanOrEqual(0.2);
     expect(dist(cupStacks.L)).toBeGreaterThanOrEqual(0.2);
     expect(dist(socola)).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it("bình nước lọc ở bên phải ngăn trên, cách ca trà, lọt bề ngang kệ", () => {
+    const { water, pitcher, shelf } = benchLayout();
+    expect(INGREDIENTS.nuoc_loc.station).toBe("ke_dung_cu");
+    expect([water.y, water.z]).toEqual([shelf.y, shelf.z]);
+    expect(water.x - water.r).toBeGreaterThan(pitcher.x + pitcher.r + 0.1);
+    expect(water.x + water.r).toBeLessThanOrEqual(shelf.x + shelf.width / 2);
   });
 });
 

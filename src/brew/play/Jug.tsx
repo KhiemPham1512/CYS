@@ -1,5 +1,5 @@
 // Ca trà 2D có vạch ml: dùng khi đang cầm trên tay (múc, kéo) và ở màn rót theo vạch ly.
-import { View } from "react-native";
+import { Animated, View } from "react-native";
 import { Text } from "../../ui/Text";
 import { GAME, GAME_FONT } from "./gameTheme";
 
@@ -14,7 +14,7 @@ export function Jug({
   target,
   handleLeft = false,
 }: {
-  ml: number;
+  ml: number | Animated.Value; // Animated: mực đang dâng, không vẽ lại
   max: number;
   color: string;
   target?: number; // vạch đích; Khó không có
@@ -54,14 +54,26 @@ export function Jug({
           backgroundColor: "rgba(255,255,255,0.88)",
         }}
       >
-        <View
+        <Animated.View
           style={{
             position: "absolute",
             left: 0,
             right: 0,
             bottom: 0,
-            height: y(ml),
+            height: inner,
             backgroundColor: color,
+            transform: [
+              {
+                translateY:
+                  typeof ml === "number"
+                    ? inner - y(ml)
+                    : ml.interpolate({
+                        inputRange: [0, max],
+                        outputRange: [inner, 0],
+                        extrapolate: "clamp",
+                      }),
+              },
+            ],
           }}
         />
         {ticks.map((v) => (

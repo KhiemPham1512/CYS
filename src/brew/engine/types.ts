@@ -89,6 +89,7 @@ export type Cup = {
   size: Size;
   orderId: string; // ly luôn có tem: lấy ly = dán tem của một đơn
   done: PerformedStep[];
+  part?: PerformedStep; // lượng đang góp, chưa chấm
   pitcher: PerformedStep[]; // những gì đang trong ca trà gắn với ly này
   sealed: boolean;
   matched?: number[]; // chỉ số các bước của đơn đã làm (lõi chấm theo đây)
@@ -192,7 +193,7 @@ export type GameAction =
   | { type: "takeOrder"; customerId: string } // chạm khách/bong bóng → tem in ra
   | { type: "takeCup"; size: Size; orderId: string } // lấy ly + dán tem
   | { type: "selectCup"; cupId: string }
-  | { type: "topping"; item: IngredientId; amount: Amount }
+  | { type: "topping"; item: IngredientId; amount: Amount; part?: true }
   | {
       type: "pour";
       item: IngredientId;
@@ -200,11 +201,11 @@ export type GameAction =
       into: "cup" | "pitcher";
       direct?: true;
     }
-  | { type: "ice"; amount: Amount }
+  | { type: "ice"; amount: Amount; part?: true }
   | { type: "muddle" }
   | { type: "stir"; into: "cup" | "pitcher" }
   | { type: "transfer" }
-  | { type: "add"; item: IngredientId; amount: Amount }
+  | { type: "add"; item: IngredientId; amount: Amount; part?: true }
   | { type: "lid"; lid: LidKind }
   | { type: "seal" }
   | { type: "shake" }

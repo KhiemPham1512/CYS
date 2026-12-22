@@ -35,14 +35,6 @@ export type TeaLayout = {
   counter: { x: number; z: number; width: number; depth: number };
   pitcher: { x: number; y: number; z: number; r: number; h: number };
   sealer: { x: number; y: number; z: number; w: number; h: number; d: number };
-  water: {
-    item: "nuoc_loc";
-    x: number;
-    y: number;
-    z: number;
-    r: number;
-    h: number;
-  };
   buckets: TeaBucket[];
 };
 
@@ -110,14 +102,6 @@ export function teaLayout(): TeaLayout {
     // Ca trà trước mặt ly, giữa quầy: sát mép phải thì phối cảnh đẩy ra ngoài khung.
     pitcher: { x: 4.25, y: COUNTER_Y, z: 0.41, r: 0.065, h: 0.2 },
     sealer: { x: 4.22, y: COUNTER_Y, z: -0.26, w: 0.28, h: 0.46, d: 0.3 },
-    water: {
-      item: "nuoc_loc",
-      x: 4.56,
-      y: COUNTER_Y,
-      z: -0.24,
-      r: 0.055,
-      h: 0.3,
-    },
     buckets: [
       bucket("hong_tra_co", L, lx(0, bigW), BACK_Z, 0.17, bigW, 0.36),
       bucket("tra_xanh_co", L, lx(1, bigW), BACK_Z, 0.17, bigW, 0.36),

@@ -221,52 +221,6 @@ function Bucket({
   );
 }
 
-function Water({
-  w,
-  lifted,
-  reduceMotion,
-}: {
-  w: TeaLayout["water"];
-  lifted: boolean;
-  reduceMotion: boolean;
-}) {
-  const pick = useMemo<PickTarget>(
-    () => ({ kind: "item", item: w.item }),
-    [w.item]
-  );
-  return (
-    <group position={[w.x, w.y, w.z]} userData={{ pick }}>
-      <Lift lifted={lifted} reduceMotion={reduceMotion}>
-        <mesh position={[0, w.h * 0.42, 0]}>
-          <cylinderGeometry args={[w.r * 0.92, w.r * 0.92, w.h * 0.8, 16]} />
-          <meshStandardMaterial
-            color={INGREDIENT_COLOR.nuoc_loc}
-            roughness={0.2}
-          />
-        </mesh>
-        <mesh position={[0, w.h / 2, 0]}>
-          <cylinderGeometry args={[w.r, w.r, w.h, 16, 1, true]} />
-          <meshStandardMaterial
-            color="#FFFFFF"
-            transparent
-            opacity={0.35}
-            roughness={0.1}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-        <mesh position={[0, w.h + 0.02, 0]}>
-          <cylinderGeometry args={[w.r * 0.5, w.r * 0.5, 0.04, 12]} />
-          <meshStandardMaterial color="#3D7FC4" roughness={0.4} />
-        </mesh>
-      </Lift>
-      <mesh position={[0, 0.16, 0]} visible={false}>
-        <boxGeometry args={[0.2, 0.32, 0.2]} />
-      </mesh>
-    </group>
-  );
-}
-
 function Sealer({ m }: { m: TeaLayout["sealer"] }) {
   const colH = m.h - 0.06 - 0.12;
   return (
@@ -324,7 +278,7 @@ export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
           reduceMotion={reduceMotion}
         />
       ))}
-      {/* Quầy nhỏ bên phải: ly, ca trà, máy ép, nước lọc */}
+      {/* Quầy nhỏ bên phải: ly, ca trà, máy ép */}
       <group position={[counter.x, 0, counter.z]} userData={{ block: true }}>
         <mesh position={[0, 0.44, 0]}>
           <boxGeometry args={[counter.width, 0.88, counter.depth]} />
@@ -337,11 +291,6 @@ export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
       </group>
       <Pitcher3D p={layout.pitcher} steps={pitcher} />
       <Sealer m={layout.sealer} />
-      <Water
-        w={layout.water}
-        lifted={lifted === layout.water.item}
-        reduceMotion={reduceMotion}
-      />
     </group>
   );
 }

@@ -53,14 +53,23 @@ describe("loadRecipes", () => {
   it("lấy món không ẩn theo nhóm/thứ tự và liều topping", async () => {
     results.recipes = { data: [goodRow], error: null };
     results.recipe_toppings = {
-      data: [{ item: "hat_e", amount: { n: 1, unit: "va" }, coat: true }],
+      data: [
+        { item: "hat_e", amount: { n: 1, unit: "va" }, coat: true, grams: 45 },
+        {
+          item: "thach_q",
+          amount: { n: 1.5, unit: "va" },
+          coat: false,
+          grams: null,
+        },
+      ],
       error: null,
     };
     const out = await loadRecipes();
     expect(out.recipes.map((r) => r.name)).toEqual(["Trà Thử"]);
     expect(out.recipes[0].group).toBe("Nhóm Thử");
     expect(out.toppingDoses).toEqual([
-      { item: "hat_e", amount: { n: 1, unit: "va" }, coat: true },
+      { item: "hat_e", amount: { n: 1, unit: "va" }, coat: true, grams: 45 },
+      { item: "thach_q", amount: { n: 1.5, unit: "va" } },
     ]);
     const rq = calls.filter((c) => c.table === "recipes");
     expect(rq).toContainEqual({
@@ -71,6 +80,12 @@ describe("loadRecipes", () => {
     expect(
       rq.filter((c) => c.method === "order").map((c) => c.args[0])
     ).toEqual(["sort"]);
+    const tq = calls.filter((c) => c.table === "recipe_toppings");
+    expect(tq).toContainEqual({
+      table: "recipe_toppings",
+      method: "select",
+      args: ["item, amount, coat, grams"],
+    });
   });
 
   it("món/liều hỏng thì bỏ qua và log id, không ném", async () => {

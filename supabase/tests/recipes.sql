@@ -60,6 +60,11 @@ do $$ begin
   exception when check_violation then null;
   end;
   begin
+    update public.recipe_toppings set grams = 0 where item = 'topping_thu';
+    assert false, 'gram không dương phải bị chặn';
+  exception when check_violation then null;
+  end;
+  begin
     update public.branch_settings set topping_layout = '{a,b,c}'
       where branch_id = '00000000-0000-0000-0000-0000000000ca';
     assert false, 'CHECK phải chặn layout thiếu khay';
@@ -109,7 +114,7 @@ do $$ begin
   end;
   update public.recipes set name = 'Bị sửa' where name = 'Món Thử Hiện';
   delete from public.recipes where name = 'Món Thử Hiện';
-  update public.recipe_toppings set coat = true where item = 'topping_thu';
+  update public.recipe_toppings set coat = true, grams = 5 where item = 'topping_thu';
   begin
     perform public.set_topping_layout('00000000-0000-0000-0000-0000000000ca',
       '{k1,k2,k3,k4,k5,k6,k7,k8,k9}');
@@ -181,6 +186,7 @@ do $$ begin
   assert not (select hidden from public.recipes where name = 'Món Thử Hiện'), 'Quản trị quán không ẩn được món';
   assert exists (select 1 from public.recipes where name = 'Món Cấp Cao'), 'cấp cao thêm được món';
   assert (select coat from public.recipe_toppings where item = 'topping_thu'), 'cấp cao sửa được liều topping';
+  assert (select grams from public.recipe_toppings where item = 'topping_thu') is null, 'Nhân viên không sửa được gram của liều';
   assert (select topping_layout[1] from public.branch_settings
           where branch_id = '00000000-0000-0000-0000-0000000000ca') = 'k9', 'Nhân viên ghi thẳng không đổi được khay';
   assert exists (select 1 from public.audit_log where table_name = 'branch_settings'

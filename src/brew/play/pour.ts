@@ -9,8 +9,10 @@ import {
   type Difficulty,
   type GameAction,
   type GameState,
+  type PerformedStep,
 } from "../engine/types";
-import { reduce } from "../engine/game";
+import { reduce, settle } from "../engine/game";
+import { stepMatches } from "../engine/scoring";
 import { selectedCup } from "./zones/logic";
 
 /** Tốc độ trà dâng (ml mỗi giây). */
@@ -18,6 +20,13 @@ export const FILL_RATE: Record<Difficulty, number> = {
   de: 100,
   vua: 150,
   kho: 170,
+};
+
+/** Tốc độ đá dâng (ml vạch ly mỗi giây). */
+export const ICE_RATE: Record<Difficulty, number> = {
+  de: 160,
+  vua: 200,
+  kho: 240,
 };
 
 export const PITCHER_GAUGE_MAX = 700; // ml ở miệng ca; cao hơn mọi lượng trong Công thức để còn múc quá được
@@ -110,11 +119,29 @@ export const shownTarget = (
 ): number | undefined =>
   s.config.inputMode === "free" ? undefined : targetValue(a, size);
 
+function partReady(s: GameState, cup: Cup): boolean {
+  const part = cup.part;
+  if (!part || s.config.inputMode === "free") return true;
+  const order = s.orders.find((o) => o.id === cup.orderId);
+  const matched = cup.matched ?? [];
+  const step = order?.steps.find(
+    (e, i) => !matched.includes(i) && stepMatches(e, part)
+  );
+  if (!step?.amount) return true;
+  const target = targetValue(step.amount, cup.size);
+  const actual = targetValue(part.amount, cup.size);
+  if (target === undefined || actual === undefined) return false;
+  // Chưa đạt ngưỡng tối thiểu của sai số thì chưa hiện gợi ý thao tác kế.
+  return actual + 1e-9 >= target * (1 - s.config.tolerance);
+}
+
 /** Bước khuấy/dầm/lắc đang chờ (hiện bong bóng). */
 export function pendingAction(
   s: GameState
 ): { kind: "stir" | "muddle" | "shake"; into?: "cup" | "pitcher" } | undefined {
-  const next = openSteps(s)?.steps[0];
+  const cup = selectedCup(s);
+  if (cup?.part && !partReady(s, cup)) return undefined;
+  const next = openSteps(cup?.part ? settle(s) : s)?.steps[0];
   if (next?.kind === "stir") return { kind: "stir", into: next.into ?? "cup" };
   if (next?.kind === "muddle" || next?.kind === "shake")
     return { kind: next.kind };
@@ -126,7 +153,7 @@ export function lineStart(cup: Cup, target?: Amount): number {
   const full = CUP_FULL_MARK[cup.size];
   let level = 0;
   let jug = 0;
-  for (const p of cup.done) {
+  for (const p of [...cup.done, ...(cup.part ? [cup.part] : [])]) {
     const ml = p.amount ? amountMl(p.amount, full) : 0;
     if (p.kind === "topping") level += ml;
     else if (p.kind === "transfer") {
@@ -140,4 +167,33 @@ export function lineStart(cup: Cup, target?: Amount): number {
   }
   const cap = (targetValue(target, cup.size) ?? full) - 50;
   return Math.max(0, Math.min(level, cap));
+}
+
+/** Mức đá lúc bắt đầu giữ: ly có đá rồi (kể cả đã chốt) thì dâng tiếp, chưa có thì từ mặt những gì đã nằm trong ly. */
+export function iceStart(cup: Cup, target?: Amount): number {
+  const mark = (p?: PerformedStep) =>
+    p?.kind === "ice" && p.amount && !("n" in p.amount)
+      ? targetValue(p.amount, cup.size)
+      : undefined;
+  return (
+    mark(cup.part) ??
+    Math.max(lineStart(cup, target), ...cup.done.map((p) => mark(p) ?? 0))
+  );
+}
+
+/** Đã rơi thêm đủ một nấc 10 ml chưa: nhấn giữ rồi thả ngay thì không tính là cho đá. */
+export const iceAdded = (start: number, level: number): boolean =>
+  level - start >= 10;
+
+/** Vạch đá Công thức đòi; undefined = chưa có ly nhận đá. */
+export function icePlan(s: GameState): { target?: Amount } | undefined {
+  const o = openSteps(s);
+  if (!o || o.cup.sealed) return undefined;
+  const a = o.steps.find((t) => t.kind === "ice")?.amount;
+  return a && !("n" in a) ? { target: a } : {};
+}
+
+export function iceAmount(level: number, size: Size): Amount {
+  const mark = Math.max(0, Math.round(level / 10) * 10);
+  return mark >= CUP_FULL_MARK[size] ? { full: true } : { mark };
 }

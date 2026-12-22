@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_DOSES, FIXTURE_RECIPES } from "../../../recipes/fixtures";
+import type { IngredientId } from "../../../recipes/ingredients";
 import { resolveRecipe } from "../../../recipes/resolve";
 import type { DrinkOptions } from "../../../recipes/types";
 import { DIFFICULTY } from "../../engine/config";
-import { createGame } from "../../engine/game";
-import type { GameState } from "../../engine/types";
+import { createGame, reduce } from "../../engine/game";
+import type { Difficulty, GameState } from "../../engine/types";
 import {
   amountLabel,
   chipsFor,
   holdAmount,
+  isScoop,
   itemsAt,
   planFor,
+  scoopAction,
+  scoopText,
   slotItems,
   toAction,
 } from "./logic";
@@ -19,10 +23,11 @@ import {
 function withCup(
   recipeId: string,
   options: DrinkOptions,
-  matched: number[] = [0]
+  matched: number[] = [0],
+  difficulty: Difficulty = "de"
 ): GameState {
   const s = createGame({
-    config: DIFFICULTY.de,
+    config: DIFFICULTY[difficulty],
     recipes: FIXTURE_RECIPES,
     toppingDoses: FIXTURE_DOSES,
     characterIds: { regular: ["a"], special: [] },
@@ -216,5 +221,137 @@ describe("nhãn và trạm", () => {
     expect(itemsAt("tu_dong")).toEqual(["kem_vani"]);
     expect(slotItems("dao_mieng")).toEqual(["dao_mieng", "nuoc_dao"]);
     expect(slotItems("hat_e")).toEqual(["hat_e"]);
+  });
+});
+
+describe("isScoop", () => {
+  it("đúng với topping (trừ khoai_mon) và lat_chanh; sai với món khác", () => {
+    for (const id of [
+      "thach_dua",
+      "thach_q",
+      "dao_mieng",
+      "hat_e",
+      "hat_sen",
+      "mut_nho",
+      "pudding_suong_sao",
+      "pudding_pho_mai",
+      "tep_cam",
+      "lat_chanh",
+      "tc_duong_den",
+      "tc_ngu_sac",
+      "banh_vuong",
+    ] as const) {
+      expect(isScoop(id)).toBe(true);
+    }
+
+    for (const id of [
+      "khoai_mon",
+      "da",
+      "nuoc_dao",
+      "kem_vani",
+      "kem_cheese",
+      "hong_tra_co",
+      "nuoc_loc",
+      "cot_chanh",
+      "sua_dac",
+      "tam_lot",
+    ] as const) {
+      expect(isScoop(id)).toBe(false);
+    }
+  });
+});
+
+describe("scoopAction", () => {
+  it("dùng planFor, góp part:true; chỉ nửa khi đơn vị là vá", () => {
+    const s = withCup("fx-sua-may", M);
+    expect(scoopAction(s, "hat_e")).toEqual({
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(scoopAction(s, "hat_e", true)).toEqual({
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 0.5, unit: "va" },
+      part: true,
+    });
+
+    const chanh = withCup("fx-chanh-gio", { ...M, size: "L" });
+    expect(scoopAction(chanh, "lat_chanh")).toEqual({
+      type: "add",
+      item: "lat_chanh",
+      amount: { n: 1, unit: "lat" },
+      part: true,
+    });
+    expect(scoopAction(chanh, "lat_chanh", true)).toEqual({
+      type: "add",
+      item: "lat_chanh",
+      amount: { n: 1, unit: "lat" },
+      part: true,
+    });
+
+    const caPhe = withCup("fx-ca-phe-may", M);
+    expect(scoopAction(caPhe, "thach_q")).toEqual({
+      type: "topping",
+      item: "thach_q",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+  });
+});
+
+describe("đơn vị khi món không có trong Công thức", () => {
+  it("đào miếng tính miếng, pudding sương sáo tính cái, còn lại tính vá", () => {
+    const unit = (id: IngredientId) =>
+      planFor(withCup("fx-ca-phe-may", M), id).unit;
+    expect(unit("dao_mieng")).toBe("mieng");
+    expect(unit("pudding_suong_sao")).toBe("cai");
+    expect(unit("mut_nho")).toBe("va");
+  });
+});
+
+describe("scoopText", () => {
+  it("Dễ và Vừa hiện số đã góp kèm đích khi món có bước cùng đơn vị", () => {
+    for (const diff of ["de", "vua"] as const) {
+      let s = withCup("fx-sua-may", M, [0], diff);
+      expect(scoopText(s, "hat_e")).toBe("0 / 1 vá");
+      s = reduce(s, scoopAction(s, "hat_e"));
+      expect(scoopText(s, "hat_e")).toBe("1 / 1 vá");
+
+      // Món không có bước cho nguyên liệu này: chỉ hiện số đã góp.
+      expect(scoopText(s, "thach_dua")).toBe("0 vá");
+    }
+
+    let tra = withCup("fx-tra-may", { ...M, addons: ["thach_q"] }, [0], "vua");
+    expect(scoopText(tra, "thach_q")).toBe("0 / 1,5 vá");
+    tra = reduce(tra, scoopAction(tra, "thach_q", true));
+    expect(scoopText(tra, "thach_q")).toBe("0,5 / 1,5 vá");
+    tra = reduce(tra, scoopAction(tra, "thach_q"));
+    expect(scoopText(tra, "thach_q")).toBe("1,5 / 1,5 vá");
+    // part của thach_q không cộng sang món khác.
+    expect(scoopText(tra, "hat_e")).toBe("0 vá");
+
+    let chanh = withCup("fx-chanh-gio", { ...M, size: "L" }, [0], "de");
+    expect(scoopText(chanh, "lat_chanh")).toBe("0 / 3 lát");
+    chanh = reduce(chanh, scoopAction(chanh, "lat_chanh"));
+    expect(scoopText(chanh, "lat_chanh")).toBe("1 / 3 lát");
+
+    const noCup = { ...withCup("fx-sua-may", M), selectedCupId: undefined };
+    expect(scoopText(noCup, "hat_e")).toBe("0 vá");
+  });
+
+  it("Khó (inputMode free) chỉ hiện số đã góp, không hiện đích", () => {
+    let s = withCup("fx-sua-may", M, [0], "kho");
+    expect(scoopText(s, "hat_e")).toBe("0 vá");
+    s = reduce(s, { type: "door", door: "nap_khay_7", open: true });
+    s = reduce(s, scoopAction(s, "hat_e"));
+    expect(scoopText(s, "hat_e")).toBe("1 vá");
+
+    let chanh = withCup("fx-chanh-gio", { ...M, size: "L" }, [0], "kho");
+    expect(scoopText(chanh, "lat_chanh")).toBe("0 lát");
+    chanh = reduce(chanh, { type: "door", door: "cua_tu_lanh", open: true });
+    chanh = reduce(chanh, scoopAction(chanh, "lat_chanh"));
+    expect(scoopText(chanh, "lat_chanh")).toBe("1 lát");
   });
 });

@@ -8,7 +8,14 @@ import type {
   ToppingDose,
 } from "../../recipes/types";
 import { DIFFICULTY, LEAVE_ANIM_MS, POINTS } from "./config";
-import { createGame, doorFor, nextStep, reduce, shiftResult } from "./game";
+import {
+  createGame,
+  doorFor,
+  nextStep,
+  reduce,
+  settle,
+  shiftResult,
+} from "./game";
 import { makeOptions } from "./orders";
 import { makeRng } from "./rng";
 import type {
@@ -897,3 +904,619 @@ describe.each(["de", "vua", "kho"] as const)(
     });
   }
 );
+
+describe("lượng góp dần (part)", () => {
+  it("2 lần part 1 vá rồi bước kế → chấm một lần đủ 2 vá, không phạt", () => {
+    const { s: s0 } = withCup();
+    const q0 = s0.cups[0].quality!;
+    const scoop1 = {
+      type: "topping" as const,
+      item: "hat_e" as const,
+      amount: { n: 1, unit: "va" as const },
+      part: true as const,
+    };
+    const s1 = run(s0, scoop1);
+    expect(s1.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+    });
+    expect(s1.cups[0].done).toHaveLength(1);
+    expect(s1.cups[0].matched).toEqual([0]);
+    expect(s1.cups[0].quality).toBe(q0);
+    expect(s1.events).toEqual([{ type: "sfx", name: "scoop" }]);
+    expect(penalties(s1)).toEqual([]);
+
+    const s2 = run(s1, scoop1);
+    expect(s2.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 2, unit: "va" },
+    });
+    expect(s2.cups[0].done).toHaveLength(1);
+    expect(s2.events).toEqual([{ type: "sfx", name: "scoop" }]);
+    expect(penalties(s2)).toEqual([]);
+
+    const s3 = run(s2, GOOD[1]);
+    expect(s3.cups[0].part).toBeUndefined();
+    expect(s3.cups[0].done.map((p) => p.kind)).toEqual([
+      "cup",
+      "topping",
+      "pour",
+    ]);
+    expect(s3.cups[0].done[1].amount).toEqual({ n: 2, unit: "va" });
+    expect(s3.cups[0].quality).toBe(q0 + 2 * POINTS.stepOk);
+    expect(penalties(s3)).toEqual([]);
+    expect(s3.events).toEqual([
+      { type: "sfx", name: "scoop" },
+      { type: "sfx", name: "pour" },
+    ]);
+  });
+
+  it("cộng 1 + 0,5 vá và add góp dần nhiều lần", () => {
+    const R_HALF: Recipe = {
+      ...R,
+      id: "t-half",
+      steps: [
+        { kind: "cup" },
+        { kind: "topping", item: "hat_e", amount: { n: 1.5, unit: "va" } },
+        { kind: "add", item: "lat_chanh", amount: { n: 2, unit: "lat" } },
+        { kind: "seal" },
+      ],
+    };
+    const { s: s0 } = withCup({}, { recipes: [R_HALF] });
+    const q0 = s0.cups[0].quality!;
+    const s1 = run(
+      s0,
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        part: true,
+      },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 0.5, unit: "va" },
+        part: true,
+      }
+    );
+    expect(s1.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1.5, unit: "va" },
+    });
+
+    // Đổi sang add part → chốt hat_e rồi bắt đầu part lat_chanh
+    const s2 = run(
+      s1,
+      {
+        type: "add",
+        item: "lat_chanh",
+        amount: { n: 1, unit: "lat" },
+        part: true,
+      },
+      {
+        type: "add",
+        item: "lat_chanh",
+        amount: { n: 1, unit: "lat" },
+        part: true,
+      }
+    );
+    expect(s2.events).toEqual([{ type: "sfx", name: "tap" }]);
+    expect(s2.cups[0].part).toMatchObject({
+      kind: "add",
+      item: "lat_chanh",
+      amount: { n: 2, unit: "lat" },
+    });
+
+    const s3 = run(s2, { type: "seal" });
+    expect(penalties(s3)).toEqual([]);
+    expect(s3.cups[0].part).toBeUndefined();
+    expect(s3.cups[0].quality).toBe(q0 + 3 * POINTS.stepOk);
+  });
+
+  it("thiếu vá → phạt amount_off đúng lúc sang bước kế, không phải lúc múc", () => {
+    const { s: s0 } = withCup();
+    const s1 = run(s0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(penalties(s1)).toEqual([]);
+    expect(s1.mistakes).toBe(0);
+    expect(s1.score).toBe(0);
+
+    const s2 = run(s1, GOOD[1]);
+    expect(penalties(s2)).toEqual(["amount_off"]);
+    expect(s2.mistakes).toBe(1);
+    expect(s2.cups[0].part).toBeUndefined();
+    expect(s2.cups[0].done[1]).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+    });
+    // Event của việc chốt đứng trước event của bước kế
+    const penaltyIdx = s2.events.findIndex(
+      (e) => e.type === "penalty" && e.reason === "amount_off"
+    );
+    const pourIdx = s2.events.findIndex(
+      (e) => e.type === "sfx" && e.name === "pour"
+    );
+    expect(penaltyIdx).toBeGreaterThanOrEqual(0);
+    expect(pourIdx).toBeGreaterThan(penaltyIdx);
+  });
+
+  it("đổi topping khác thì chốt cái trước", () => {
+    const R_TWO_TOP: Recipe = {
+      ...R,
+      id: "t-2top",
+      steps: [
+        { kind: "cup" },
+        { kind: "topping", item: "hat_e", amount: { n: 2, unit: "va" } },
+        { kind: "topping", item: "thach_q", amount: { n: 1, unit: "va" } },
+        { kind: "seal" },
+      ],
+    };
+    const { s: s0 } = withCup({}, { recipes: [R_TWO_TOP] });
+    const s1 = run(s0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 2, unit: "va" },
+      part: true,
+    });
+    const s2 = run(s1, {
+      type: "topping",
+      item: "thach_q",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(penalties(s2)).toEqual([]);
+    expect(s2.cups[0].done.map((p) => p.item)).toEqual([undefined, "hat_e"]);
+    expect(s2.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "thach_q",
+      amount: { n: 1, unit: "va" },
+    });
+    expect(s2.events).toEqual([
+      { type: "sfx", name: "scoop" },
+      { type: "sfx", name: "scoop" },
+    ]);
+  });
+
+  it("giao ly, chọn ly khác, seal và takeCup đều chốt part", () => {
+    // 1) serve chốt part
+    const R_LID: Recipe = {
+      ...R,
+      id: "t-lid",
+      steps: [
+        { kind: "cup" },
+        { kind: "lid", lid: "bang" },
+        { kind: "topping", item: "hat_e", amount: { n: 2, unit: "va" } },
+      ],
+    };
+    const a = withCup({}, { recipes: [R_LID] });
+    const aServed = run(
+      a.s,
+      { type: "lid", lid: "bang" },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 2, unit: "va" },
+        part: true,
+      },
+      { type: "serve", cupId: a.cupId, customerId: a.x.id }
+    );
+    expect(penalties(aServed)).toEqual([]);
+    expect(aServed.served).toBe(1);
+    const scoopA = aServed.events.findIndex(
+      (e) => e.type === "sfx" && e.name === "scoop"
+    );
+    const serveA = aServed.events.findIndex(
+      (e) => e.type === "sfx" && e.name === "serve"
+    );
+    expect(scoopA).toBeGreaterThanOrEqual(0);
+    expect(serveA).toBeGreaterThan(scoopA);
+
+    // 2) seal chốt part
+    const R_SEAL: Recipe = {
+      ...R,
+      id: "t-seal",
+      steps: [
+        { kind: "cup" },
+        { kind: "topping", item: "hat_e", amount: { n: 2, unit: "va" } },
+        { kind: "seal" },
+      ],
+    };
+    const b = withCup({}, { recipes: [R_SEAL] });
+    const bSealed = run(
+      b.s,
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 2, unit: "va" },
+        part: true,
+      },
+      { type: "seal" }
+    );
+    expect(penalties(bSealed)).toEqual([]);
+    expect(bSealed.cups[0].part).toBeUndefined();
+    expect(bSealed.cups[0].sealed).toBe(true);
+    expect(bSealed.cups[0].done.map((p) => p.kind)).toEqual([
+      "cup",
+      "topping",
+      "seal",
+    ]);
+    expect(bSealed.events).toEqual([
+      { type: "sfx", name: "scoop" },
+      { type: "sfx", name: "seal" },
+    ]);
+
+    // 3) takeCup và selectCup sang ly khác đều chốt part của ly đang chọn
+    const c = withCup({ maxCustomers: 2, maxCups: 2 });
+    let sc = run(c.s, { type: "tick", ms: 9000 });
+    const x2 = sc.customers.find((k) => k.state === "ordering")!;
+    const o2 = sc.orders.find((k) => k.customerId === x2.id)!;
+    sc = run(
+      sc,
+      { type: "takeOrder", customerId: x2.id },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 2, unit: "va" },
+        part: true,
+      },
+      { type: "takeCup", size: o2.options.size, orderId: o2.id }
+    );
+    const cup1 = sc.cups.find((k) => k.id === c.cupId)!;
+    const cup2Id = sc.selectedCupId!;
+    expect(cup2Id).not.toBe(c.cupId);
+    expect(cup1.part).toBeUndefined();
+    expect(cup1.done.map((p) => p.kind)).toEqual(["cup", "topping"]);
+    expect(sc.events).toEqual([
+      { type: "sfx", name: "scoop" },
+      { type: "sfx", name: "stick" },
+    ]);
+
+    // selectCup sang cup1 không chốt (cup2 chưa có part), thêm part lên cup2 rồi selectCup sang cup1
+    sc = run(
+      sc,
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 2, unit: "va" },
+        part: true,
+      },
+      { type: "selectCup", cupId: c.cupId }
+    );
+    const cup2 = sc.cups.find((k) => k.id === cup2Id)!;
+    expect(sc.selectedCupId).toBe(c.cupId);
+    expect(cup2.part).toBeUndefined();
+    expect(cup2.done.map((p) => p.kind)).toEqual(["cup", "topping"]);
+    expect(sc.events).toEqual([{ type: "sfx", name: "scoop" }]);
+  });
+
+  it("takeCup sai cỡ, hết chỗ và giao nhầm khách không chốt part, múc tiếp vẫn đúng", () => {
+    const scoop1: GameAction = {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    };
+    const { s: s0, cupId } = withCup({ maxCustomers: 2, maxCups: 2 });
+    let s = run(s0, { type: "tick", ms: 9000 });
+    const x2 = s.customers.find((k) => k.state === "ordering")!;
+    const o2 = s.orders.find((k) => k.customerId === x2.id)!;
+    const wrongSize = o2.options.size === "M" ? "L" : "M";
+    s = run(s, { type: "takeOrder", customerId: x2.id }, scoop1);
+    const full: GameState = { ...s, config: { ...s.config, maxCups: 1 } };
+
+    for (const [from, bad, reasons] of [
+      [s, { type: "takeCup", size: wrongSize, orderId: o2.id }, ["wrong_size"]],
+      [full, { type: "takeCup", size: o2.options.size, orderId: o2.id }, []],
+      [s, { type: "serve", cupId, customerId: x2.id }, ["wrong_customer"]],
+    ] as [GameState, GameAction, PenaltyReason[]][]) {
+      const after = run(from, bad);
+      expect(penalties(after)).toEqual(reasons);
+      expect(after.cups[0].part?.amount).toEqual({ n: 1, unit: "va" });
+      const more = run(after, scoop1);
+      expect(penalties(more)).toEqual([]);
+      expect(more.cups[0].part?.amount).toEqual({ n: 2, unit: "va" });
+    }
+  });
+
+  it("tick, door và selectCup chính ly đó không chốt part", () => {
+    const {
+      s: s0,
+      cupId,
+      order,
+    } = withCup({
+      ...DIFFICULTY.kho,
+      addonRate: 0,
+      specialEvery: 1000,
+    });
+    let s = run(
+      s0,
+      { type: "door", door: "nap_khay_7", open: true },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        part: true,
+      }
+    );
+    expect(s.cups[0].part).toBeDefined();
+
+    s = run(
+      s,
+      { type: "tick", ms: 500 },
+      { type: "door", door: "nap_khay_7", open: false },
+      { type: "selectCup", cupId },
+      { type: "peek", orderId: order.id },
+      { type: "pause" },
+      { type: "resume" }
+    );
+    expect(s.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+    });
+    expect(s.cups[0].done).toHaveLength(1);
+    expect(s.mistakes).toBe(0); // xem thẻ trừ điểm nhưng không tính lỗi
+  });
+
+  it("Khó: khép nắp sau khi múc rồi làm bước khác không bị chặn cửa", () => {
+    const { s: s0 } = withCup({
+      ...DIFFICULTY.kho,
+      addonRate: 0,
+      specialEvery: 1000,
+    });
+    const s1 = run(
+      s0,
+      { type: "door", door: "nap_khay_7", open: true },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 2, unit: "va" },
+        part: true,
+      }
+    );
+    expect(s1.cups[0].part).toBeDefined();
+
+    const s2 = run(s1, { type: "door", door: "nap_khay_7", open: false });
+    expect(s2.cups[0].part).toBeDefined();
+
+    const s3 = run(
+      s2,
+      { type: "door", door: "cua_ngan_sot", open: true },
+      GOOD[1]
+    );
+    expect(penalties(s3)).toEqual([]);
+    expect(s3.cups[0].part).toBeUndefined();
+    expect(s3.cups[0].done.map((p) => p.kind)).toEqual([
+      "cup",
+      "topping",
+      "pour",
+    ]);
+  });
+
+  it("nắp đóng hoặc ly đã ép bị chặn khi gửi part, không đổi ly và không chốt part cũ", () => {
+    const { s: s0 } = withCup({
+      ...DIFFICULTY.kho,
+      addonRate: 0,
+      specialEvery: 1000,
+    });
+    const blockedNoPart = run(s0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(blockedNoPart.events).toEqual([
+      { type: "sfx", name: "door" },
+      { type: "vibrate" },
+    ]);
+    expect(blockedNoPart.cups[0].part).toBeUndefined();
+    expect(blockedNoPart.cups[0].done).toHaveLength(1);
+
+    const withPart = run(
+      s0,
+      { type: "door", door: "nap_khay_7", open: true },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        part: true,
+      }
+    );
+    expect(withPart.cups[0].part).toBeDefined();
+
+    // Cửa thùng đá đóng → ice part bị chặn, giữ nguyên part hat_e
+    const blockedWithPart = run(withPart, {
+      type: "ice",
+      amount: { mark: 200 },
+      part: true,
+    });
+    expect(blockedWithPart.events).toEqual([
+      { type: "sfx", name: "door" },
+      { type: "vibrate" },
+    ]);
+    expect(blockedWithPart.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+    });
+    expect(blockedWithPart.cups[0].done).toHaveLength(1);
+    expect(penalties(blockedWithPart)).toEqual([]);
+
+    // Ly đã ép → sfx wrong
+    const de = withCup();
+    const sealed = run(de.s, ...GOOD.slice(0, 7), {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(sealed.events).toEqual([{ type: "sfx", name: "wrong" }]);
+    expect(sealed.cups[0].part).toBeUndefined();
+  });
+
+  it("sai nguyên liệu phạt ngay và không để lại part", () => {
+    const { s: s0 } = withCup();
+    const wrongDirect = run(s0, {
+      type: "topping",
+      item: "thach_q",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(penalties(wrongDirect)).toEqual(["wrong_item"]);
+    expect(wrongDirect.cups[0].part).toBeUndefined();
+    expect(wrongDirect.cups[0].done.at(-1)).toMatchObject({ item: "thach_q" });
+
+    // Đang có part đúng rồi chọn sai nguyên liệu → chốt part cũ trước, sai phạt ngay, không giữ part
+    const withOld = run(s0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    const wrongAfter = run(withOld, {
+      type: "topping",
+      item: "thach_q",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    expect(penalties(wrongAfter)).toEqual(["amount_off", "wrong_item"]);
+    expect(wrongAfter.cups[0].part).toBeUndefined();
+    expect(wrongAfter.cups[0].done.map((p) => p.item)).toEqual([
+      undefined,
+      "hat_e",
+      "thach_q",
+    ]);
+  });
+
+  it("đá góp mark 200 rồi 400 → chấm 400; full thay thế mark", () => {
+    const R_ICE: Recipe = {
+      ...R,
+      id: "t-ice",
+      steps: [
+        { kind: "cup" },
+        { kind: "ice", amount: { mark: 400 } },
+        { kind: "seal" },
+      ],
+    };
+    const { s: s0 } = withCup({}, { recipes: [R_ICE] });
+    const q0 = s0.cups[0].quality!;
+    const s1 = run(s0, { type: "ice", amount: { mark: 200 }, part: true });
+    expect(s1.cups[0].part).toMatchObject({
+      kind: "ice",
+      item: "da",
+      amount: { mark: 200 },
+    });
+    expect(s1.events).toEqual([{ type: "sfx", name: "ice" }]);
+    expect(penalties(s1)).toEqual([]);
+
+    const s2 = run(s1, { type: "ice", amount: { mark: 400 }, part: true });
+    expect(s2.cups[0].part).toMatchObject({
+      kind: "ice",
+      item: "da",
+      amount: { mark: 400 },
+    });
+    expect(s2.events).toEqual([{ type: "sfx", name: "ice" }]);
+    expect(penalties(s2)).toEqual([]);
+
+    const s3 = run(s2, { type: "seal" });
+    expect(penalties(s3)).toEqual([]);
+    expect(s3.cups[0].part).toBeUndefined();
+    expect(s3.cups[0].done[1].amount).toEqual({ mark: 400 });
+    expect(s3.cups[0].quality).toBe(q0 + 2 * POINTS.stepOk);
+
+    // full thay thế mark
+    const R_ICE_FULL: Recipe = {
+      ...R_ICE,
+      id: "t-ice-full",
+      steps: [
+        { kind: "cup" },
+        { kind: "ice", amount: { full: true } },
+        { kind: "seal" },
+      ],
+    };
+    const f0 = withCup({}, { recipes: [R_ICE_FULL] }).s;
+    const f1 = run(
+      f0,
+      { type: "ice", amount: { mark: 300 }, part: true },
+      { type: "ice", amount: { full: true }, part: true }
+    );
+    expect(f1.cups[0].part?.amount).toEqual({ full: true });
+  });
+
+  it("discard ly có part chỉ trừ discard; bỏ ly khác giữ nguyên part ly đang chọn", () => {
+    const { s: s0, cupId } = withCup();
+    const s1 = run(s0, {
+      type: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    });
+    const s2 = run(s1, { type: "discard", cupId });
+    expect(penalties(s2)).toEqual(["discard"]);
+    expect(s2.mistakes).toBe(1);
+    expect(s2.score).toBe(-POINTS.penalty.discard);
+    expect(s2.cups).toEqual([]);
+
+    // 2 ly: bỏ ly 2 không đụng part của ly 1 đang chọn
+    const c = withCup({ maxCustomers: 2, maxCups: 2 });
+    let sc = run(c.s, { type: "tick", ms: 9000 });
+    const x2 = sc.customers.find((k) => k.state === "ordering")!;
+    const o2 = sc.orders.find((k) => k.customerId === x2.id)!;
+    sc = run(
+      sc,
+      { type: "takeOrder", customerId: x2.id },
+      { type: "takeCup", size: o2.options.size, orderId: o2.id }
+    );
+    const cup2Id = sc.selectedCupId!;
+    sc = run(
+      sc,
+      { type: "selectCup", cupId: c.cupId },
+      {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        part: true,
+      },
+      { type: "discard", cupId: cup2Id }
+    );
+    expect(penalties(sc)).toEqual(["discard"]);
+    expect(sc.selectedCupId).toBe(c.cupId);
+    expect(sc.cups).toHaveLength(1);
+    expect(sc.cups[0].part).toMatchObject({
+      kind: "topping",
+      item: "hat_e",
+      amount: { n: 1, unit: "va" },
+    });
+  });
+
+  it("settle trả chính state nếu không có part, và chốt mà không sửa state gốc khi có part", () => {
+    const { s: s0 } = withCup();
+    expect(settle(s0)).toBe(s0);
+
+    const s1 = deepFreeze(
+      run(s0, {
+        type: "topping",
+        item: "hat_e",
+        amount: { n: 1, unit: "va" },
+        part: true,
+      })
+    );
+    const settled = settle(s1);
+    expect(settled).not.toBe(s1);
+    expect(settled.events).toEqual([]);
+    expect(settled.cups[0].part).toBeUndefined();
+    expect(settled.cups[0].done.map((p) => p.kind)).toEqual(["cup", "topping"]);
+    expect(settled.mistakes).toBe(1);
+    expect(settled.score).toBe(-POINTS.penalty.amount_off);
+    expect(s1.cups[0].part).toBeDefined();
+    expect(s1.mistakes).toBe(0);
+  });
+});

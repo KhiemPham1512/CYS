@@ -88,6 +88,7 @@ export type ToppingDose = {
   item: IngredientId;
   amount: Amount;
   coat?: boolean;
+  grams?: number; // cả liều `amount` nặng chừng này gram
 };
 
 export type DrinkOptions = {

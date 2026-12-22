@@ -289,9 +289,26 @@ export type Database = {
         Relationships: [];
       };
       recipe_toppings: {
-        Row: { item: string; amount: Json; coat: boolean; sort: number };
-        Insert: { item: string; amount: Json; coat?: boolean; sort?: number };
-        Update: { amount?: Json; coat?: boolean; sort?: number };
+        Row: {
+          item: string;
+          amount: Json;
+          coat: boolean;
+          grams: number | null;
+          sort: number;
+        };
+        Insert: {
+          item: string;
+          amount: Json;
+          coat?: boolean;
+          grams?: number | null;
+          sort?: number;
+        };
+        Update: {
+          amount?: Json;
+          coat?: boolean;
+          grams?: number | null;
+          sort?: number;
+        };
         Relationships: [];
       };
       shift_messages: {

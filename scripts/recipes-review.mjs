@@ -194,9 +194,10 @@ on conflict (name) do update set group_name = excluded.group_name, sort = exclud
   sugars = excluded.sugars, ices = excluded.ices, addons = excluded.addons, steps = excluded.steps, notes = excluded.notes;
 ${
   toppings.length
-    ? `insert into public.recipe_toppings (item, amount, coat, sort) values
-${toppings.map((d, i) => `  (${q(d.item)}, ${q(JSON.stringify(d.amount))}::jsonb, ${Boolean(d.coat)}, ${d.sort ?? i + 1})`).join(",\n")}
-on conflict (item) do update set amount = excluded.amount, coat = excluded.coat, sort = excluded.sort;`
+    ? `insert into public.recipe_toppings (item, amount, coat, sort, grams) values
+${toppings.map((d, i) => `  (${q(d.item)}, ${q(JSON.stringify(d.amount))}::jsonb, ${Boolean(d.coat)}, ${d.sort ?? i + 1}, ${d.grams ?? "null"})`).join(",\n")}
+on conflict (item) do update set amount = excluded.amount, coat = excluded.coat, sort = excluded.sort,
+  grams = excluded.grams;`
     : ""
 }
 commit;

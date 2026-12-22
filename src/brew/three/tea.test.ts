@@ -7,13 +7,12 @@ import { TEA_ZONE, ZONE_X } from "./rig";
 import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
 
 describe("teaLayout", () => {
-  it("9 thùng trong tủ + bình nước lọc ngoài tủ = đủ món tu_tra", () => {
-    const { buckets, water } = teaLayout();
-    const all = [...buckets.map((b) => b.item), water.item];
+  it("9 thùng trong tủ = đủ món tu_tra", () => {
+    const { buckets } = teaLayout();
+    const all = buckets.map((b) => b.item);
     expect(all).toHaveLength(itemsAt("tu_tra").length);
     expect(new Set(all)).toEqual(new Set<IngredientId>(itemsAt("tu_tra")));
-    expect(water.item).toBe("nuoc_loc");
-    for (const b of [...buckets, water]) {
+    for (const b of buckets) {
       expect(INGREDIENTS[b.item].station).toBe("tu_tra");
     }
   });
@@ -56,20 +55,18 @@ describe("teaLayout", () => {
     }
   });
 
-  it("ly, ca trà, máy ép, nước lọc trên quầy bên phải tủ, không đè nhau", () => {
-    const { chest, pitcher, sealer, water } = teaLayout();
+  it("ly, ca trà, máy ép trên quầy bên phải tủ, không đè nhau", () => {
+    const { chest, pitcher, sealer } = teaLayout();
     const cupX = ZONE_X[TEA_ZONE] + TEA_CUP_OFFSET_X;
     const cupR = 0.175; // miệng ly L
     const chestRight = chest.x + chest.width / 2;
-    for (const o of [pitcher, sealer, water]) expect(o.y).toBe(COUNTER_Y);
+    for (const o of [pitcher, sealer]) expect(o.y).toBe(COUNTER_Y);
     expect(cupX - cupR).toBeGreaterThan(chestRight);
-    // Ca trà trước mặt ly (vẫn trên quầy); máy ép và nước lọc ở hàng sau, sau lưng ly.
+    // Ca trà trước mặt ly (vẫn trên quầy); máy ép ở hàng sau, sau lưng ly.
     const { counter } = teaLayout();
     expect(pitcher.z - pitcher.r).toBeGreaterThan(TEA_CUP_Z + cupR);
     expect(pitcher.z + pitcher.r).toBeLessThan(counter.z + counter.depth / 2);
     expect(sealer.z + sealer.d / 2).toBeLessThan(TEA_CUP_Z - cupR + 0.02);
-    expect(water.z + water.r).toBeLessThan(TEA_CUP_Z - cupR + 0.02);
-    expect(sealer.x + sealer.w / 2).toBeLessThan(water.x - water.r);
   });
 });
 

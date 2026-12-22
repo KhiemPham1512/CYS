@@ -5,7 +5,7 @@ import {
   type IngredientId,
   type StationId,
 } from "../../recipes/ingredients";
-import type { ResolvedStep } from "../../recipes/types";
+import type { Amount, ResolvedStep } from "../../recipes/types";
 import { FIRST_ARRIVAL_MS, POINTS } from "./config";
 import { emit, newId, penalize, removeCup, type Ctx } from "./ctx";
 import { tickCustomers } from "./customers";
@@ -114,6 +114,7 @@ function apply(c: Ctx, a: GameAction) {
       if (s.cups.length >= s.config.maxCups)
         return emit(c, { type: "sfx", name: "wrong" });
       if (a.size !== o.options.size) return penalize(c, "wrong_size");
+      settleSelected(c);
       const id = newId(c, "k");
       const hasCupStep = o.steps[0]?.kind === "cup";
       s.cups.push({
@@ -132,7 +133,9 @@ function apply(c: Ctx, a: GameAction) {
       return;
     }
     case "selectCup":
-      if (s.cups.some((k) => k.id === a.cupId)) s.selectedCupId = a.cupId;
+      if (!s.cups.some((k) => k.id === a.cupId)) return;
+      if (a.cupId !== s.selectedCupId) settleSelected(c);
+      s.selectedCupId = a.cupId;
       return;
     case "serve":
       return serve(c, a.cupId, a.customerId);
@@ -162,6 +165,12 @@ function apply(c: Ctx, a: GameAction) {
         penalize(c, "peek");
       return;
     default:
+      if (
+        (a.type === "topping" || a.type === "add" || a.type === "ice") &&
+        a.part
+      )
+        return doPartStep(c, a);
+      settleSelected(c);
       return doStep(c, performed(a, s.now));
   }
 }
@@ -262,8 +271,94 @@ export function doorFor(s: GameState, item: IngredientId): DoorId | undefined {
   return slot < 0 ? undefined : `nap_khay_${slot}`;
 }
 
+function sameAmountUnit(a: Amount | undefined, b: Amount | undefined): boolean {
+  if (!a || !b) return false;
+  if ("n" in a) return "n" in b && a.unit === b.unit;
+  return !("n" in b);
+}
+
+/** Chốt phần đang góp của ly đang chọn thành bước thật; bỏ qua kiểm cửa vì nắp có thể đã khép sau khi múc. */
+function settleSelected(c: Ctx) {
+  const ci = c.s.cups.findIndex((k) => k.id === c.s.selectedCupId);
+  const cup = c.s.cups[ci];
+  if (!cup?.part) return;
+  const part = cup.part;
+  const { part: _, ...rest } = cup;
+  c.s.cups[ci] = rest;
+  doStep(c, part, true);
+}
+
+/** Trạng thái coi như phần đang góp của ly đang chọn đã chốt (không sửa state gốc). */
+export function settle(s: GameState): GameState {
+  const cup = s.cups.find((k) => k.id === s.selectedCupId);
+  if (!cup?.part) return s;
+  const c: Ctx = {
+    s: {
+      ...s,
+      customers: [...s.customers],
+      orders: [...s.orders],
+      cups: [...s.cups],
+      openDoors: { ...s.openDoors },
+      events: [],
+    },
+    rng: makeRng(s.seed),
+  };
+  settleSelected(c);
+  c.s.events = [];
+  return c.s;
+}
+
+function doPartStep(
+  c: Ctx,
+  a: Extract<GameAction, { type: "topping" | "add" | "ice" }>
+) {
+  const s = c.s;
+  const p = performed(a, s.now);
+  const ci = s.cups.findIndex((k) => k.id === s.selectedCupId);
+  const cup = s.cups[ci];
+  const order = cup && s.orders.find((o) => o.id === cup.orderId);
+  if (!cup || !order || cup.sealed)
+    return emit(c, { type: "sfx", name: "wrong" });
+  if (s.config.manualDoors && p.item) {
+    const door = doorFor(s, p.item);
+    if (door && s.openDoors[door] === undefined)
+      return emit(c, { type: "sfx", name: "door" }, { type: "vibrate" });
+  }
+
+  const prev = cup.part;
+  if (
+    prev &&
+    prev.kind === p.kind &&
+    prev.item === p.item &&
+    sameAmountUnit(prev.amount, p.amount)
+  ) {
+    const amount =
+      p.kind !== "ice" &&
+      prev.amount &&
+      p.amount &&
+      "n" in prev.amount &&
+      "n" in p.amount
+        ? { n: prev.amount.n + p.amount.n, unit: p.amount.unit }
+        : p.amount;
+    s.cups[ci] = { ...cup, part: { ...p, amount } };
+    return emit(c, { type: "sfx", name: STEP_SFX[p.kind] });
+  }
+
+  settleSelected(c);
+  const nextCup = s.cups[ci];
+  const matched = nextCup.matched ?? [];
+  const hasMatch = order.steps.some(
+    (e, i) => !matched.includes(i) && stepMatches(e, p)
+  );
+  if (hasMatch) {
+    s.cups[ci] = { ...nextCup, part: p };
+    return emit(c, { type: "sfx", name: STEP_SFX[p.kind] });
+  }
+  return doStep(c, p);
+}
+
 /** Thao tác lên ly đang chọn: so với bước kế, chấm, rồi vẫn ghi vào ly (spec §5.5). */
-function doStep(c: Ctx, p: PerformedStep) {
+function doStep(c: Ctx, p: PerformedStep, skipDoorCheck = false) {
   const s = c.s;
   const ci = s.cups.findIndex((k) => k.id === s.selectedCupId);
   const cup = s.cups[ci];
@@ -272,9 +367,10 @@ function doStep(c: Ctx, p: PerformedStep) {
     return emit(c, { type: "sfx", name: "wrong" });
   // Trà đã múc qua cửa tủ trước đó, lúc rót không bắt mở cửa lại.
   const skipDoor =
-    p.kind === "pour" &&
-    p.item !== undefined &&
-    INGREDIENTS[p.item].kind === "tea";
+    skipDoorCheck ||
+    (p.kind === "pour" &&
+      p.item !== undefined &&
+      INGREDIENTS[p.item].kind === "tea");
   if (s.config.manualDoors && p.item && !skipDoor) {
     const door = doorFor(s, p.item);
     if (door && s.openDoors[door] === undefined)
@@ -337,19 +433,21 @@ function doStep(c: Ctx, p: PerformedStep) {
 
 function serve(c: Ctx, cupId: string, customerId: string) {
   const s = c.s;
-  const cup = s.cups.find((k) => k.id === cupId);
+  const taken = s.cups.find((k) => k.id === cupId);
   const ci = s.customers.findIndex(
     (x) => x.id === customerId && x.state === "waiting"
   );
   const x = s.customers[ci];
-  const order = cup && s.orders.find((o) => o.id === cup.orderId);
-  if (!cup || !x || !order) return;
+  const order = taken && s.orders.find((o) => o.id === taken.orderId);
+  if (!taken || !x || !order) return;
   if (order.customerId !== x.id) {
-    penalize(c, "wrong_customer", cup.id);
+    penalize(c, "wrong_customer", taken.id);
     s.customers[ci] = { ...x, mood: "huh" };
     emit(c, { type: "say", customerId: x.id, situation: "wrong" });
     return;
   }
+  if (cupId === s.selectedCupId) settleSelected(c);
+  const cup = s.cups.find((k) => k.id === cupId) ?? taken;
   const matched = cup.matched ?? [];
   let missing = !cup.sealed && !order.steps.some((st) => st.kind === "lid");
   let missed = 0;
