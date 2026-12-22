@@ -6,6 +6,7 @@ import {
   type IngredientId,
 } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
+import { doorFor, TEA_DOOR_PAIR, type TeaDoor } from "../engine/game";
 import type { DoorId, GameAction, GameState } from "../engine/types";
 import type { Panel } from "../play/zones/ItemSheet";
 import { itemsAt, slotItems, STATION_DOORS } from "../play/zones/logic";
@@ -19,17 +20,28 @@ export type PickTarget =
   | { kind: "cupStack"; size: Size }
   | { kind: "socola" }
   | { kind: "door"; station: ColdStation } // cửa tủ lạnh / nắp tủ đông
-  | { kind: "item"; item: IngredientId }; // món trên kệ tủ
+  | { kind: "teaDoor"; door: TeaDoor } // cánh kính kéo của tủ trà
+  | { kind: "item"; item: IngredientId } // món trên kệ tủ, bình trà
+  | { kind: "pitcher" } // ca trà: khuấy ca, đổ vào ly
+  | { kind: "sealer" }; // máy ép miệng ly
 
 export type ColdStation = "tu_lanh" | "tu_dong";
+export type { TeaDoor };
+const isTeaDoor = (d?: DoorId): d is TeaDoor =>
+  d === "cua_tu_tra_trai" || d === "cua_tu_tra_phai";
 
 export type PickResult = {
   actions: GameAction[];
   panel?: Panel & { key: string };
   needTem?: true;
-  toggle?: ColdStation; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
+  toggle?: ColdStation | TeaDoor; // Dễ/Vừa: cửa mở cục bộ ở Counter3D, không qua lõi
+  openLocal?: TeaDoor; // Dễ/Vừa: chạm thùng trà thì mở cục bộ cánh của nó
+  shut?: TeaDoor; // Dễ/Vừa: khép cục bộ cánh kia khi toggle/openLocal làm cánh này mở
   lift?: IngredientId; // món nhấc lên + tên hiện ~1 giây
 };
+
+/** Bảng ca trà (Counter3D vẽ PitcherSheet thay cho ItemSheet). */
+export const PITCHER_PANEL_KEY = "ca_tra";
 
 const STATION_TITLE: Record<"ngan_sot" | "thung_da", string> = {
   ngan_sot: "Ngăn sốt",
@@ -50,7 +62,7 @@ function targetDoor(t: PickTarget): { key: string; door?: DoorId } | undefined {
 function doorActions(state: GameState, door?: DoorId): GameAction[] {
   // Chỉ tự gửi action mở khi độ khó bắt quản lý cửa và cửa đang đóng.
   if (!door || !state.config.manualDoors || isOpen(state, door)) return [];
-  return [{ type: "door", door, open: true }];
+  return [{ type: "door", door, open: true }]; // lõi tự khép cánh kia của tủ trà
 }
 
 export function pickAction(
@@ -71,9 +83,22 @@ export function pickAction(
     }
     return { actions: [{ type: "door", door, open: !isOpen(state, door) }] };
   }
+  if (t.kind === "teaDoor") {
+    if (!state.config.manualDoors) {
+      return { actions: [], toggle: t.door, shut: TEA_DOOR_PAIR[t.door] };
+    }
+    return isOpen(state, t.door)
+      ? { actions: [{ type: "door", door: t.door, open: false }] }
+      : { actions: doorActions(state, t.door) };
+  }
   if (t.kind === "item") {
-    const door = STATION_DOORS[INGREDIENTS[t.item].station];
+    const door = doorFor(state, t.item);
+    const local =
+      isTeaDoor(door) && !state.config.manualDoors
+        ? { openLocal: door, shut: TEA_DOOR_PAIR[door] }
+        : {};
     return {
+      ...local,
       actions: doorActions(state, door),
       panel: {
         key: `mon_${t.item}`,
@@ -84,6 +109,13 @@ export function pickAction(
       lift: t.item,
     };
   }
+  if (t.kind === "pitcher") {
+    return {
+      actions: [],
+      panel: { key: PITCHER_PANEL_KEY, title: "Ca trà", items: [] },
+    };
+  }
+  if (t.kind === "sealer") return { actions: [{ type: "seal" }] };
   if (t.kind === "socola") {
     return {
       actions: [],
@@ -121,6 +153,18 @@ export function pickAction(
 }
 
 /** Nắp/cửa đang mở để vẽ góc mở 3D: theo openDoors khi manualDoors; tự động thì theo panel đang mở (khay, ngăn) hoặc localOpen (cửa tủ). */
+/**
+ * Cánh mà một lần chạm vào tấm kính đóng nhắm tới. Cánh đã mở thì trượt chồng lên cánh này,
+ * nên chạm vào chồng kính là khép cánh đang mở lại (user 22/12: mở được mà không đóng được).
+ */
+export function glassTapDoor(
+  door: TeaDoor,
+  isOpen: (d: TeaDoor) => boolean
+): TeaDoor {
+  const other = TEA_DOOR_PAIR[door];
+  return isOpen(other) ? other : door;
+}
+
 export function isTargetOpen(
   t: PickTarget,
   state: GameState,
@@ -128,6 +172,11 @@ export function isTargetOpen(
   localOpen?: ReadonlySet<string>
 ): boolean {
   if (t.kind === "item") return false;
+  if (t.kind === "teaDoor") {
+    return state.config.manualDoors
+      ? isOpen(state, t.door)
+      : localOpen?.has(t.door) === true;
+  }
   if (t.kind === "door") {
     const door = STATION_DOORS[t.station];
     return state.config.manualDoors

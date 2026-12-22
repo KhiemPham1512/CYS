@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber/native";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
@@ -503,20 +503,17 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
   }
 }
 
-function ColdItem({
-  slot,
+/** Món được chạm nhấc lên + nhích về phía camera (khu lạnh, tủ trà). */
+export function Lift({
   lifted,
   reduceMotion,
+  children,
 }: {
-  slot: ColdSlot;
   lifted: boolean;
   reduceMotion: boolean;
+  children: ReactNode;
 }) {
   const liftRef = useRef<THREE.Group>(null);
-  const pick = useMemo<PickTarget>(
-    () => ({ kind: "item", item: slot.item }),
-    [slot.item]
-  );
 
   useFrame((_, dt) => {
     if (!liftRef.current) return;
@@ -541,12 +538,29 @@ function ColdItem({
     );
   });
 
+  // Tách group động riêng để React re-render không đặt lại vị trí đang nhấc
+  return <group ref={liftRef}>{children}</group>;
+}
+
+function ColdItem({
+  slot,
+  lifted,
+  reduceMotion,
+}: {
+  slot: ColdSlot;
+  lifted: boolean;
+  reduceMotion: boolean;
+}) {
+  const pick = useMemo<PickTarget>(
+    () => ({ kind: "item", item: slot.item }),
+    [slot.item]
+  );
+
   return (
     <group position={[slot.x, slot.y, slot.z]} userData={{ pick }}>
-      {/* Tách group động riêng để React re-render không đặt lại vị trí đang nhấc */}
-      <group ref={liftRef}>
+      <Lift lifted={lifted} reduceMotion={reduceMotion}>
         <ColdShapeMesh slot={slot} />
-      </group>
+      </Lift>
       {/* Vùng chạm vô hình cả ô kệ (raycast vẫn trúng mesh ẩn), món nhỏ vẫn chạm được bằng ngón tay */}
       <mesh position={[0, slot.hit.h / 2, 0]} visible={false}>
         <boxGeometry args={[slot.hit.w, slot.hit.h, slot.hit.d]} />

@@ -11,14 +11,14 @@ import {
   type ZoneId,
 } from "../../../recipes/ingredients";
 import { IngredientIcon, StationArt, ZoneBackdrop } from "../../art";
-import type { DoorId, GameState } from "../../engine/types";
+import type { DoorId } from "../../engine/types";
 import type { ZoneProps } from "../types";
 import { isOpen } from "./DoorControl";
 import { HoldButton } from "./HoldButton";
 import { ItemSheet, quickAdd, type Panel } from "./ItemSheet";
 import {
-  amountLabel,
   itemsAt,
+  pitcherText,
   selectedCup,
   slotItems,
   STATION_DOORS,
@@ -345,19 +345,6 @@ export const IceCounterZone = (p: ZoneProps) => {
     </ZoneFrame>
   );
 };
-
-/** Những gì đang trong ca trà của ly đang chọn. */
-function pitcherText(s: GameState): string {
-  const cup = selectedCup(s);
-  if (!cup || cup.pitcher.length === 0) return "Ca trà trống";
-  return cup.pitcher
-    .filter((x) => x.item)
-    .map(
-      (x) =>
-        `${INGREDIENTS[x.item!].name}${x.amount ? ` ${amountLabel(x.amount)}` : ""}`
-    )
-    .join(", ");
-}
 
 export const TeaZone = (p: ZoneProps) => {
   const [panel, setPanel] = usePanel();

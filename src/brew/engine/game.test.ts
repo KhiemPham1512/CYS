@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FIXTURE_DOSES, FIXTURE_RECIPES } from "../../recipes/fixtures";
 import type { Recipe, ResolvedStep, ToppingDose } from "../../recipes/types";
 import { DIFFICULTY, LEAVE_ANIM_MS, POINTS } from "./config";
-import { createGame, nextStep, reduce, shiftResult } from "./game";
+import { createGame, doorFor, nextStep, reduce, shiftResult } from "./game";
 import { makeOptions, orderSteps } from "./orders";
 import { makeRng } from "./rng";
 import type {
@@ -334,6 +334,33 @@ describe("mỗi lỗi bị trừ đúng lý do", () => {
     expect(penalties(s)).toEqual([]);
   });
 
+  it("tủ trà cửa kéo 2 cánh: thùng nửa trái/phải lấy qua cánh đó, nước lọc để ngoài tủ", () => {
+    const { s } = withCup(DIFFICULTY.kho);
+    for (const id of [
+      "hong_tra_co",
+      "tra_xanh_co",
+      "hong_tra_khong",
+      "tra_xanh_khong",
+      "olong_khong",
+    ] as const) {
+      expect(doorFor(s, id)).toBe("cua_tu_tra_trai");
+    }
+    for (const id of ["xi_muoi", "vai_thieu", "olong_co", "bi_dao"] as const) {
+      expect(doorFor(s, id)).toBe("cua_tu_tra_phai");
+    }
+    expect(doorFor(s, "nuoc_loc")).toBeUndefined();
+    expect(doorFor(s, "sua_tuoi")).toBe("cua_tu_lanh");
+  });
+
+  it("tủ trà hai cánh chung ray: mở cánh này thì cánh kia tự khép (Khó)", () => {
+    const { s: s0 } = withCup(DIFFICULTY.kho);
+    let s = run(s0, { type: "door", door: "cua_tu_tra_trai", open: true });
+    expect(s.openDoors.cua_tu_tra_trai).toBeDefined();
+    s = run(s, { type: "door", door: "cua_tu_tra_phai", open: true });
+    expect(s.openDoors.cua_tu_tra_phai).toBeDefined();
+    expect(s.openDoors.cua_tu_tra_trai).toBeUndefined();
+  });
+
   it("vị trí khay theo toppingLayout của Chi nhánh", () => {
     const layout = [
       "hat_e",
@@ -542,6 +569,8 @@ const DOORS = [
   "cua_ngan_sot",
   "cua_tu_lanh",
   "cua_tu_dong",
+  "cua_tu_tra_trai",
+  "cua_tu_tra_phai",
   ...Array.from({ length: 9 }, (_, i) => `nap_khay_${i}` as const),
 ] as const;
 
@@ -577,6 +606,10 @@ describe.each(["de", "vua", "kho"] as const)(
           );
           const cupId = s.selectedCupId!;
           for (let st = nextStep(s, cupId); st; st = nextStep(s, cupId)) {
+            // Tủ trà hai cánh chung ray: mở đúng cánh của món ngay trước khi lấy.
+            const door = st.item && doorFor(s, st.item);
+            if (s.config.manualDoors && door)
+              s = run(s, { type: "door", door, open: true });
             s = run(s, actionFor(st));
             expect(penalties(s), `${o.recipeId} ${st.kind}`).toEqual([]);
           }

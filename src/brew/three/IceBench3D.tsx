@@ -417,20 +417,6 @@ export function IceBench3D({
 export function PlaceholderZones() {
   return (
     <group>
-      {/* Khu Tủ trà ở x = 3.6 */}
-      <group position={[3.6, 0, 0]}>
-        <mesh position={[0, 0.45, 0]}>
-          <boxGeometry args={[2.2, 0.9, 1.1]} />
-          <meshStandardMaterial color="#D8C8B8" roughness={0.6} />
-        </mesh>
-        {[-0.6, 0, 0.6].map((bx) => (
-          <mesh key={bx} position={[bx, 1.15, -0.15]}>
-            <cylinderGeometry args={[0.18, 0.18, 0.5, 16]} />
-            <meshStandardMaterial color="#C9A27E" roughness={0.45} />
-          </mesh>
-        ))}
-      </group>
-
       {/* Bàn trân châu phía sau ở z = 3.2 */}
       <group position={[0, 0, 3.2]}>
         <mesh position={[0, 0.45, 0]}>

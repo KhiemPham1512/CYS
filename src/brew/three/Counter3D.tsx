@@ -1,5 +1,5 @@
-// Màn quầy 3D: Canvas phủ kín (không nhận chạm), CaptureView raycast ở Bàn đá và khu lạnh,
-// PanResponder capture vuốt ngang đổi khu, và phủ giao diện 2D tạm cho các khu chưa dựng 3D.
+// Màn quầy 3D: Canvas phủ kín (không nhận chạm), CaptureView raycast ở 3 khu mặt trước,
+// PanResponder capture vuốt ngang đổi khu, và phủ giao diện 2D tạm cho bàn trân châu (chưa dựng 3D).
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import {
   useCallback,
@@ -18,18 +18,19 @@ import { Text } from "../../ui/Text";
 import type { GameAction, GameState } from "../engine/types";
 import { idleHint } from "../play/feed";
 import { GAME, GAME_FONT } from "../play/gameTheme";
-import { PearlTable, TeaZone } from "../play/zones";
+import { PearlTable } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
+import { PitcherSheet } from "../play/zones/PitcherSheet";
 import { Cold3D } from "./Cold3D";
 import { COLD_CUP_OFFSET_X } from "./cold";
 import { Cup3D } from "./Cup3D";
 import { IceBench3D, PlaceholderZones } from "./IceBench3D";
 import {
-  type ColdStation,
   isTargetOpen,
   pickAction,
   pickFromHits,
   type PickTarget,
+  PITCHER_PANEL_KEY,
 } from "./pick";
 import {
   BENCH_ZONE,
@@ -40,8 +41,11 @@ import {
   isSwipeUp,
   isTap,
   nextZone,
+  TEA_ZONE,
   ZONE_X,
 } from "./rig";
+import { TEA_CUP_OFFSET_X, TEA_CUP_Z } from "./tea";
+import { Tea3D } from "./Tea3D";
 
 // Ly đứng trước tủ đá (bên phải), không che lưới khay topping ở giữa.
 const CUP_OFFSET_X = 0.7;
@@ -207,7 +211,8 @@ export function Counter3D({
 }: Counter3DProps) {
   const reduceMotion = useReduceMotion();
   const [panel, setPanel] = useState<OpenPanel | null>(null);
-  const [coldOpen, setColdOpen] = useState<Set<ColdStation>>(() => new Set());
+  // Cửa mở cục bộ ở Dễ/Vừa (tủ lạnh, tủ đông, cánh kéo tủ trà); Khó theo openDoors của lõi.
+  const [coldOpen, setColdOpen] = useState<Set<string>>(() => new Set());
   const [lifted, setLifted] = useState<LiftedItem | null>(null);
   const [needTem, setNeedTem] = useState(false);
   const [fps, setFps] = useState(0);
@@ -225,7 +230,7 @@ export function Counter3D({
     undefined
   );
 
-  // Đóng bảng nguyên liệu và khép cửa tủ lạnh/tủ đông khi đổi khu hoặc quay lưng.
+  // Đóng bảng nguyên liệu và khép cửa tủ (Dễ/Vừa) khi đổi khu hoặc quay lưng.
   useEffect(() => {
     setPanel(null);
     setColdOpen(new Set());
@@ -277,12 +282,16 @@ export function Counter3D({
   const handlePick = (target: PickTarget, x: number, y: number) => {
     const res = pickAction(target, state, toppingLayout, temOrderId);
     for (const a of res.actions) dispatch(a);
-    if (res.toggle) {
-      const station = res.toggle;
+    const { toggle, openLocal, shut } = res;
+    if (toggle || openLocal) {
       setColdOpen((prev) => {
         const next = new Set(prev);
-        if (next.has(station)) next.delete(station);
-        else next.add(station);
+        const key = (toggle ?? openLocal)!;
+        if (toggle && next.has(key)) next.delete(key);
+        else {
+          next.add(key);
+          if (shut) next.delete(shut); // hai cánh kéo chung ray
+        }
         return next;
       });
     }
@@ -320,8 +329,7 @@ export function Counter3D({
     })
   ).current;
 
-  const canTap =
-    (zone === BENCH_ZONE || zone === COLD_ZONE) && !back && panel === null;
+  const canTap = !back && panel === null;
   const selectedCup = state.cups.find((c) => c.id === state.selectedCupId);
   const mutableLayout = useMemo(() => [...toppingLayout], [toppingLayout]);
   const zp = {
@@ -376,14 +384,25 @@ export function Counter3D({
             lifted={lifted?.item}
             reduceMotion={reduceMotion}
           />
+          <Tea3D
+            isOpen={(t) => isTargetOpen(t, state, panel?.key, coldOpen)}
+            lifted={lifted?.item}
+            pitcher={selectedCup?.pitcher ?? []}
+            reduceMotion={reduceMotion}
+          />
           <PlaceholderZones />
           {selectedCup ? (
             <Cup3D
               cup={selectedCup}
               x={
                 (ZONE_X[zone] ?? 0) +
-                (zone === COLD_ZONE ? COLD_CUP_OFFSET_X : CUP_OFFSET_X)
+                (zone === COLD_ZONE
+                  ? COLD_CUP_OFFSET_X
+                  : zone === TEA_ZONE
+                    ? TEA_CUP_OFFSET_X
+                    : CUP_OFFSET_X)
               }
+              z={zone === TEA_ZONE ? TEA_CUP_Z : undefined}
             />
           ) : null}
           <PickBridge onReady={setPickFn} />
@@ -391,7 +410,7 @@ export function Counter3D({
         </Canvas>
       </View>
 
-      {/* CaptureView trong suốt bắt chạm chọn vật trên Bàn đá và khu lạnh.
+      {/* CaptureView trong suốt bắt chạm chọn vật ở 3 khu mặt trước.
           shortcut: vật 3D không có nút cho trình đọc màn hình (TalkBack không chọn được khay/ngăn/chồng ly), thêm danh sách nút ẩn khi có người cần. */}
       <View
         style={StyleSheet.absoluteFill}
@@ -418,14 +437,10 @@ export function Counter3D({
         }}
       />
 
-      {/* Phủ giao diện 2D cũ khi camera quay tới khu chưa dựng 3D. */}
+      {/* Phủ giao diện 2D cũ khi quay ra bàn trân châu (chưa dựng 3D). */}
       {back ? (
         <View style={StyleSheet.absoluteFill}>
           <PearlTable {...zp} />
-        </View>
-      ) : zone === 2 ? (
-        <View style={StyleSheet.absoluteFill}>
-          <TeaZone {...zp} />
         </View>
       ) : null}
 
@@ -465,7 +480,13 @@ export function Counter3D({
         </View>
       ) : null}
 
-      {panel ? (
+      {panel?.key === PITCHER_PANEL_KEY ? (
+        <PitcherSheet
+          state={state}
+          dispatch={dispatch}
+          onClose={() => setPanel(null)}
+        />
+      ) : panel ? (
         <ItemSheet
           key={panel.key}
           state={state}

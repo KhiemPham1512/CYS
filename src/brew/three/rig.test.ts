@@ -75,9 +75,13 @@ describe("cameraFor", () => {
     expect(da.position).toEqual([0, 2.2, 1.5]);
     expect(da.lookAt).toEqual([0, 0.95, 0]);
 
+    // Khu trà: camera riêng cao, nhìn gần thẳng xuống tủ mát nằm, lệch ngang ít (nhãn kiểm ở tea.test.ts).
     const tra = cameraFor(1.6, 2, false);
-    expect(tra.position).toEqual([3.6, 2.2, 1.5]);
-    expect(tra.lookAt).toEqual([3.6, 0.95, 0]);
+    expect(Math.abs(tra.position[0] - 3.6)).toBeLessThan(0.3);
+    expect(tra.lookAt[0]).toBe(tra.position[0]);
+    expect(tra.position[1]).toBeGreaterThan(da.position[1]);
+    const drop = tra.position[1] - tra.lookAt[1];
+    expect(drop).toBeGreaterThan(2 * (tra.position[2] - tra.lookAt[2]));
   });
 
   it("khu lạnh: camera ngang tầm kệ (thấp hơn Bàn đá), khung hẹp hơn để món trên kệ đủ to để chạm", () => {

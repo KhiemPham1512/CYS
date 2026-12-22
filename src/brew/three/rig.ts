@@ -4,6 +4,7 @@ export const ZONE_X = [-3.6, 0, 3.6] as const;
 
 export const COLD_ZONE = 0;
 export const BENCH_ZONE = 1;
+export const TEA_ZONE = 2;
 
 export type CameraPose = {
   position: [number, number, number];
@@ -62,6 +63,7 @@ type View = {
   halfWidth: number;
   halfHeight: number; // 0 = chỉ khớp bề ngang
   minFov: number;
+  dx?: number; // lệch ngang khỏi tâm khu khi cảnh không cân hai bên
 };
 
 const DEFAULT_VIEW: View = {
@@ -86,15 +88,35 @@ const COLD_VIEW: View = {
   minFov: 20,
 };
 
+// Khu trà: tủ mát nằm (nhìn vào qua mặt kính) + quầy nhỏ bên phải; camera gần như nhìn thẳng xuống,
+// lệch trái vì tủ rộng hơn quầy phải. Khớp bề ngang (khung Dễ ~390 × 209 thì bề cao cũng vừa khít).
+const TEA_VIEW: View = {
+  camY: 2.9,
+  camZ: 0.9,
+  lookY: 0.95,
+  lookZ: 0.05,
+  halfWidth: 1.26,
+  halfHeight: 0.68,
+  minFov: 20,
+  dx: -0.1,
+};
+
 export function cameraFor(
   aspect: number,
   zone: number,
   back: boolean
 ): CameraPose {
   const zoneIndex = clamp(Math.round(zone), 0, ZONE_X.length - 1);
-  const x = ZONE_X[zoneIndex] ?? 0;
-  const v = !back && zoneIndex === 0 ? COLD_VIEW : DEFAULT_VIEW;
+  const zoneX = ZONE_X[zoneIndex] ?? 0;
+  const v = back
+    ? DEFAULT_VIEW
+    : zoneIndex === COLD_ZONE
+      ? COLD_VIEW
+      : zoneIndex === TEA_ZONE
+        ? TEA_VIEW
+        : DEFAULT_VIEW;
   const lookZ = back ? LOOK_Z_BACK : v.lookZ;
+  const x = zoneX + (v.dx ?? 0);
 
   const dist = Math.hypot(v.camY - v.lookY, v.camZ - lookZ);
   const hfov = 2 * Math.atan(v.halfWidth / dist);
