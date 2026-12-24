@@ -654,7 +654,7 @@ describe("rót trà thẳng từ ca đong (direct)", () => {
     expect(nextStep(s, cupId)).toMatchObject({ kind: "transfer" });
   });
 
-  it("chế độ Khó đóng hết cửa: rót trà thẳng được nhận, rót sốt vẫn bị chặn", () => {
+  it("chế độ Khó đóng hết cửa: đồ đã lấy sẵn (trà trong ca, sốt trong cúp) rót được, không cần mở lại cửa", () => {
     const R_DOOR: Recipe = {
       ...R_DIRECT,
       steps: [
@@ -683,8 +683,8 @@ describe("rót trà thẳng từ ca đong (direct)", () => {
       amount: { n: 30, unit: "cc" },
       into: "cup",
     });
-    expect(sSauce.cups[0].done).toHaveLength(2);
-    expect(sSauce.events).toContainEqual({ type: "sfx", name: "door" });
+    expect(sSauce.cups[0].done).toHaveLength(3);
+    expect(sSauce.events).not.toContainEqual({ type: "sfx", name: "door" });
   });
 });
 

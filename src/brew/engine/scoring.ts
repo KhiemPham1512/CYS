@@ -17,7 +17,6 @@ function level(a: Exclude<Amount, { n: number }>, size: Size): number {
   return "full" in a ? CUP_FULL_MARK[size] : a.mark;
 }
 
-/** Lệch ≤ tolerance: ok; ≤ 2×tolerance: off (trừ bớt); hơn, hoặc khác loại/đơn vị: wrong. */
 export function compareAmount(
   expected: Amount | undefined,
   actual: Amount | undefined,
@@ -37,10 +36,25 @@ export function compareAmount(
     e = level(expected, size);
     a = level(actual, size);
   }
-  if (e <= 0) return a === e ? "ok" : "wrong";
-  const off = Math.abs(a - e) / e;
-  if (off <= tolerance + EPS) return "ok";
-  return off <= 2 * tolerance + EPS ? "off" : "wrong";
+  let verdict: AmountVerdict;
+  if (e <= 0) verdict = a === e ? "ok" : "wrong";
+  else {
+    const off = Math.abs(a - e) / e;
+    verdict =
+      off <= tolerance + EPS
+        ? "ok"
+        : off <= 2 * tolerance + EPS
+          ? "off"
+          : "wrong";
+  }
+  if (
+    verdict === "wrong" &&
+    "n" in expected &&
+    expected.unit === "cc" &&
+    Math.abs(a - e) <= 2 + EPS
+  )
+    return "off";
+  return verdict;
 }
 
 /** Thao tác có phải là bước này không (không xét lượng). Bước không ghi nguyên liệu (vd. đá) nhận mọi thứ. */

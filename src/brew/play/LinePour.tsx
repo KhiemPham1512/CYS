@@ -1,30 +1,22 @@
 // Màn rót trà theo Vạch ly (đơn đá nhiều / bình thường), phủ cả màn chơi, đồng hồ ca dừng: ly đã có đá ở giữa,
 // ca coi như đầy trà (ca và ly vẽ 2D để đọc được vạch). Kéo ca tới ly thì trà chảy, nhấc ra thì ngừng; kéo ca vào dấu X (hoặc chạm X) là xong.
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Animated,
-  BackHandler,
-  PanResponder,
-  StyleSheet,
-  View,
-} from "react-native";
-import Svg, { Line } from "react-native-svg";
+import { Animated, StyleSheet } from "react-native";
 import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import type { Amount } from "../../recipes/types";
 import { useReduceMotion } from "../../ui/motion";
-import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { CUP_FULL_MARK, type Cup } from "../engine/types";
-import { ACTION, GAME, GAME_FONT } from "./gameTheme";
+import { DropX } from "./DropX";
+import { GAME, GAME_FONT } from "./gameTheme";
 import { Jug, JUG_H, JUG_W } from "./Jug";
 import { lineStart } from "./pour";
 import { RiseText, useRise } from "./useRise";
 import { RisingCup } from "./RisingCup";
+import { useDragPour, X_SIZE } from "./useDragPour";
 
 // shortcut: rót bằng cử chỉ kéo nên TalkBack chỉ bấm được dấu X, thêm nút rót khi có người cần.
-const X_SIZE = 72;
-
 export function LinePour({
   cup,
   item,
@@ -50,7 +42,6 @@ export function LinePour({
   const full = CUP_FULL_MARK[cup.size];
   const start = useMemo(() => lineStart(cup, target), [cup, target]);
   const rise = useRise(rate, full, start);
-  const [pouring, setPouring] = useState(false);
 
   // Ly CupArt trong khung 100×150, chừa chỗ cho tên trà ở trên và dấu X ở dưới.
   const cupW = Math.min(W * 0.52, (H - 260) / 1.5, 240);
@@ -60,7 +51,6 @@ export function LinePour({
   const home = { x: 16, y: Math.max(96, cupY - 30) };
   const xBox = { x: W / 2 - X_SIZE / 2, y: H - X_SIZE - 40 };
 
-  const pos = useRef(new Animated.ValueXY(home)).current;
   const intro = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   useEffect(() => {
     Animated.timing(intro, {
@@ -70,71 +60,23 @@ export function LinePour({
     }).start();
   }, [intro, reduceMotion]);
 
-  const stop = () => {
-    rise.stop();
-    setPouring(false);
-  };
-  const pour = () => {
-    rise.start();
-    setPouring(true);
-  };
-
-  const finish = () => {
-    stop();
-    const level = rise.now();
-    const q = Math.round(level / 10) * 10;
-    if (level <= start) onDone();
-    else onDone(q >= full ? { full: true } : { mark: q });
-  };
-
-  // PanResponder tạo một lần nên đọc hàm mới nhất qua ref.
-  const live = useRef({ pour, stop, finish, home, cupX, cupY, xBox });
-  live.current = { pour, stop, finish, home, cupX, cupY, xBox };
-  // Quay lại (Android) cũng là đặt ca xuống: trà đã rót thì không lấy lại được.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      live.current.finish();
-      return true;
-    });
-    return () => sub.remove();
-  }, []);
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => {
-        const l = live.current;
-        const x = l.home.x + g.dx;
-        const y = l.home.y + g.dy;
-        pos.setValue({ x, y });
-        // Ca rót khi thân ca sát mép trái ly và còn ở nửa trên ly (kéo xuống dấu X thì ngừng).
-        const near =
-          x + JUG_W > l.cupX - 12 &&
-          x < l.cupX + cupW * 0.7 &&
-          y + JUG_H / 2 < l.cupY + cupH * 0.75;
-        if (near) l.pour();
-        else l.stop();
-      },
-      onPanResponderRelease: (_, g) => {
-        const l = live.current;
-        l.stop();
-        const cx = l.home.x + g.dx + JUG_W / 2;
-        const cy = l.home.y + g.dy + JUG_H / 2;
-        const inX =
-          Math.abs(cx - (l.xBox.x + X_SIZE / 2)) < X_SIZE &&
-          Math.abs(cy - (l.xBox.y + X_SIZE / 2)) < X_SIZE;
-        if (inX) return l.finish();
-        Animated.spring(pos, {
-          toValue: l.home,
-          useNativeDriver: false,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        live.current.stop();
-        pos.setValue(live.current.home);
-      },
-    })
-  ).current;
+  const { pos, panHandlers, pouring, done } = useDragPour({
+    home,
+    size: { w: JUG_W, h: JUG_H },
+    xBox,
+    isNear: (x, y) =>
+      x + JUG_W > cupX - 12 &&
+      x < cupX + cupW * 0.7 &&
+      y + JUG_H / 2 < cupY + cupH * 0.75,
+    start: rise.start,
+    stop: rise.stop,
+    finish: () => {
+      const level = rise.now();
+      const q = Math.round(level / 10) * 10;
+      if (level <= start) onDone();
+      else onDone(q >= full ? { full: true } : { mark: q });
+    },
+  });
 
   return (
     <Animated.View
@@ -182,32 +124,14 @@ export function LinePour({
           style={[s.number, { left: cupX, top: cupY - 34, width: cupW }]}
         />
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Đặt ca xuống, xong"
-        onPress={finish}
-        style={[s.x, { left: xBox.x, top: xBox.y }]}
-      >
-        <Svg width={32} height={32} viewBox="0 0 24 24">
-          {[
-            [5, 19],
-            [19, 5],
-          ].map(([a, b]) => (
-            <Line
-              key={a}
-              x1={a}
-              y1={5}
-              x2={b}
-              y2={19}
-              stroke={GAME.surface}
-              strokeWidth={3.2}
-              strokeLinecap="round"
-            />
-          ))}
-        </Svg>
-      </Pressable>
+      <DropX
+        label="Đặt ca xuống, xong"
+        left={xBox.x}
+        top={xBox.y}
+        onPress={done}
+      />
       <Animated.View
-        {...pan.panHandlers}
+        {...panHandlers}
         accessible
         accessibilityLabel={`Ca ${INGREDIENTS[item].name}`}
         style={{
@@ -251,16 +175,5 @@ const s = StyleSheet.create({
     fontSize: 20,
     lineHeight: 28,
     color: GAME.surface,
-  },
-  x: {
-    position: "absolute",
-    width: X_SIZE,
-    height: X_SIZE,
-    borderRadius: X_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: ACTION.discard,
-    borderWidth: 3,
-    borderColor: GAME.surface,
   },
 });

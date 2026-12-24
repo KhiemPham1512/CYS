@@ -15,6 +15,7 @@ import {
   type TraySlot,
 } from "./bench";
 import type { PerformedStep } from "../engine/types";
+import { MeasureCup3D } from "./MeasureCup3D";
 import { Pitcher3D } from "./Pitcher3D";
 import type { PickTarget } from "./pick";
 
@@ -37,6 +38,12 @@ const SAUCE_TARGET: PickTarget = { kind: "station", station: "ngan_sot" };
 const ICE_TARGET: PickTarget = { kind: "station", station: "thung_da" };
 const ICE_LID_TARGET: PickTarget = { kind: "iceLid" };
 const SOCOLA_TARGET: PickTarget = { kind: "socola" };
+const CUP_RACK_TARGET: PickTarget = { kind: "cupRack" };
+const RACK_CUPS = [
+  { x: -0.12, r: 0.034, h: 0.11 },
+  { x: -0.025, r: 0.044, h: 0.15 },
+  { x: 0.1, r: 0.056, h: 0.2 },
+];
 const WATER_TARGET: PickTarget = { kind: "item", item: "nuoc_loc" };
 const CUP_STACK_TARGETS: Record<Size, PickTarget> = {
   M: { kind: "cupStack", size: "M" },
@@ -210,34 +217,40 @@ function SauceDrawerMesh({
     <group position={[x, COUNTER_Y, 0.05]} userData={{ pick: SAUCE_TARGET }}>
       <group ref={drawerRef}>
         <mesh position={[0, 0.012, 0]}>
-          <boxGeometry args={[0.42, 0.024, 0.36]} />
+          <boxGeometry args={[0.62, 0.024, 0.62]} />
           <meshStandardMaterial color="#E6DDD0" roughness={0.5} />
         </mesh>
-        <mesh position={[0, 0.03, 0.15]}>
+        <mesh position={[0, 0.03, 0.28]}>
           <boxGeometry args={[0.16, 0.02, 0.03]} />
           <meshStandardMaterial color="#6D7A88" roughness={0.3} />
         </mesh>
       </group>
-      <group position={[0, -0.18, 0]}>
+      <group position={[0, -0.21, 0]}>
         <group ref={bottlesRef}>
-          {sauces.map((id, i) => {
-            const offsetX = (i - (sauces.length - 1) / 2) * 0.09;
-            return (
-              <group key={id} position={[offsetX, 0, 0]}>
-                <mesh position={[0, 0.08, 0]}>
-                  <cylinderGeometry args={[0.032, 0.034, 0.16, 16]} />
-                  <meshStandardMaterial
-                    color={INGREDIENT_COLOR[id]}
-                    roughness={0.45}
-                  />
+          {sauces.map((id, i) => (
+            <group
+              key={id}
+              position={[((i % 2) - 0.5) * 0.28, 0, i < 2 ? -0.13 : 0.17]}
+              userData={open ? { pick: { kind: "item", item: id } } : {}}
+            >
+              <mesh position={[0, 0.09, 0]}>
+                <cylinderGeometry args={[0.05, 0.054, 0.18, 16]} />
+                <meshStandardMaterial
+                  color={INGREDIENT_COLOR[id]}
+                  roughness={0.45}
+                />
+              </mesh>
+              <mesh position={[0, 0.2, 0]}>
+                <cylinderGeometry args={[0.012, 0.024, 0.045, 16]} />
+                <meshStandardMaterial color="#FFFFFF" roughness={0.3} />
+              </mesh>
+              {open ? (
+                <mesh position={[0, 0.11, 0]} visible={false}>
+                  <boxGeometry args={[0.26, 0.24, 0.26]} />
                 </mesh>
-                <mesh position={[0, 0.175, 0]}>
-                  <cylinderGeometry args={[0.008, 0.016, 0.035, 16]} />
-                  <meshStandardMaterial color="#FFFFFF" roughness={0.3} />
-                </mesh>
-              </group>
-            );
-          })}
+              ) : null}
+            </group>
+          ))}
         </group>
       </group>
     </group>
@@ -463,6 +476,20 @@ export function IceBench3D({
         closable={closable}
         reduceMotion={reduceMotion}
       />
+
+      <group
+        position={[layout.cupRack.x, layout.cupRack.y, layout.cupRack.z]}
+        userData={{ pick: CUP_RACK_TARGET }}
+      >
+        {RACK_CUPS.map((c) => (
+          <group key={c.r} position={[c.x, 0, 0]}>
+            <MeasureCup3D r={c.r} h={c.h} />
+          </group>
+        ))}
+        <mesh position={[0, 0.09, 0]} visible={false}>
+          <boxGeometry args={[0.36, 0.22, 0.24]} />
+        </mesh>
+      </group>
 
       {/* Ngăn trên: kệ + trụ đỡ + chồng ly M/L, chai sốt socola, ca trà, bình nước lọc */}
       <mesh position={[layout.shelf.x, layout.shelf.y, layout.shelf.z]}>

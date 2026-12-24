@@ -22,6 +22,9 @@ import { CustomerRow } from "./CustomerRow";
 import { GAME } from "./gameTheme";
 import { Hud, HUD_H } from "./Hud";
 import { playHeights } from "./layout";
+import type { FilledCups } from "./MeasuredCups";
+import { bottleFor, MEASURE_SECONDS, type CupCc } from "./measure";
+import { MeasurePour } from "./MeasurePour";
 import { LinePour } from "./LinePour";
 import { FILL_RATE, shownTarget, teaPlan } from "./pour";
 import { RecipeCard } from "./RecipeCard";
@@ -105,10 +108,15 @@ function Shift({
 }) {
   const reduceMotion = useReduceMotion();
   const [lineTea, setLineTea] = useState<IngredientId>(); // đang mở màn rót theo Vạch ly
+  const [measuring, setMeasuring] = useState<{
+    item: IngredientId;
+    size: CupCc;
+  }>();
+  const [filled, setFilled] = useState<FilledCups>({});
   const { state, dispatch, bubbles, flash } = useGame(setup, {
     onEnd,
     onVibrate,
-    frozen: lineTea !== undefined,
+    frozen: lineTea !== undefined || measuring !== undefined,
   });
   const cfg = state.config;
   // Nút quay lại Android giữa ca: tạm dừng (thanh tab đã ẩn, khỏi thoát nhầm); đang dừng thì để App xử lý.
@@ -116,12 +124,12 @@ function Shift({
   useEffect(() => {
     if (!running) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (lineTea) return false; // LinePour tự xử lý: Quay lại = đặt ca xuống
+      if (lineTea || measuring) return false;
       dispatch({ type: "pause" });
       return true;
     });
     return () => sub.remove();
-  }, [running, dispatch, lineTea]);
+  }, [running, dispatch, lineTea, measuring]);
 
   const [zone, setZone] = useState(BENCH_ZONE);
   const [back, setBack] = useState(false); // quay lưng: bàn trân châu
@@ -200,6 +208,8 @@ function Shift({
   const lineCup = lineTea && state.cups.find((k) => k.id === sel);
   const linePlan = lineTea && teaPlan(state, lineTea);
 
+  const bottle = measuring && bottleFor(state, measuring.item);
+
   const recipeOverlay =
     !easy && peekCup && peekCup === sel ? (
       <RecipeCard
@@ -248,6 +258,11 @@ function Shift({
           onZone={onZone}
           onBack={setBack}
           onLine={setLineTea}
+          filled={filled}
+          onMeasure={(item, size) => setMeasuring({ item, size })}
+          onEmpty={(size) =>
+            setFilled((prev) => ({ ...prev, [size]: undefined }))
+          }
           temOrderId={effectiveTemId}
           glowSize={glowSize}
           showFps={showFps}
@@ -292,6 +307,30 @@ function Shift({
             if (amount)
               dispatch({ type: "pour", item: lineTea, amount, into: "cup" });
             setLineTea(undefined);
+          }}
+        />
+      )}
+
+      {measuring && bottle && (
+        <MeasurePour
+          item={measuring.item}
+          size={measuring.size}
+          unit={bottle.unit}
+          target={cfg.inputMode === "free" ? undefined : bottle.target}
+          rate={measuring.size / MEASURE_SECONDS[cfg.difficulty]}
+          showNumber={easy}
+          width={W}
+          height={H}
+          onDone={(n) => {
+            if (n > 0)
+              setFilled((prev) => ({
+                ...prev,
+                [measuring.size]: {
+                  item: measuring.item,
+                  amount: { n, unit: bottle.unit },
+                },
+              }));
+            setMeasuring(undefined);
           }}
         />
       )}

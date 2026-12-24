@@ -46,6 +46,18 @@ import {
 } from "../play/pour";
 import { SCOOP_H, SCOOP_W, ScoopPill } from "../play/ScoopPill";
 import { useRise } from "../play/useRise";
+import {
+  CupDock,
+  CupRack,
+  DragCup,
+  type FilledCups,
+} from "../play/MeasuredCups";
+import {
+  bottleFor,
+  measureRefusal,
+  dropCup,
+  type CupCc,
+} from "../play/measure";
 import { PearlTable } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
 import { pitcherText, scoopAction, scoopText } from "../play/zones/logic";
@@ -97,6 +109,9 @@ export type Counter3DProps = {
   onZone: (i: number) => void;
   onBack: (b: boolean) => void;
   onLine: (item: IngredientId) => void; // trà đong theo Vạch ly: mở màn rót
+  filled: FilledCups;
+  onMeasure: (item: IngredientId, size: CupCc) => void;
+  onEmpty: (size: CupCc) => void;
   temOrderId?: string;
   glowSize?: Size;
   showFps?: boolean;
@@ -110,7 +125,16 @@ type LiftedItem = { item: IngredientId; x: number; y: number };
 type Scooping = { item: IngredientId; left: number; top: number };
 /** Một lần chạm: chạm/giữ/múc/kéo. `dx, dy` đổi tọa độ trang sang tọa độ trong cảnh. */
 type Press = {
-  phase: "press" | "name" | "fill" | "ice" | "drag" | "mixPress" | "mixDrag";
+  phase:
+    | "press"
+    | "name"
+    | "fill"
+    | "ice"
+    | "drag"
+    | "mixPress"
+    | "mixDrag"
+    | "cupDrag";
+  size?: CupCc;
   target?: PickTarget;
   x: number;
   y: number;
@@ -265,6 +289,9 @@ export function Counter3D({
   onZone,
   onBack,
   onLine,
+  filled,
+  onMeasure,
+  onEmpty,
   temOrderId,
   glowSize,
   showFps = false,
@@ -279,7 +306,11 @@ export function Counter3D({
   const [hand, setHand] = useState<IngredientId>(); // ca riêng của loại trà đang cầm
   const [scooping, setScooping] = useState<Scooping>();
   const [icing, setIcing] = useState(false);
-  const [dragging, setDragging] = useState<"tea" | "mix">();
+  const [dragging, setDragging] = useState<"tea" | "mix" | "cup">();
+  const [held, setHeld] = useState<{ bottle?: IngredientId; cup?: CupCc }>();
+  const [dragCup, setDragCup] = useState<CupCc>();
+  const [shownCup, setShownCup] = useState<CupCc>();
+  const cupRef = useRef<HandHandle>(null);
   const [fps, setFps] = useState(0);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const sceneAt = useRef({ x: 0, y: 0 }); // góc trái trên của cảnh trên màn
@@ -310,6 +341,7 @@ export function Counter3D({
   useEffect(() => {
     setPanel(null);
     setScooping(undefined);
+    setShownCup(undefined);
     setLocalOpen((prev) => new Set([...prev].filter(isLidKey)));
     if (liftTimer.current !== undefined) {
       clearTimeout(liftTimer.current);
@@ -348,7 +380,15 @@ export function Counter3D({
   }, []);
 
   const handlePick = (target: PickTarget, x: number, y: number) => {
-    const res = pickAction(target, state, toppingLayout, temOrderId, localOpen);
+    setShownCup(undefined);
+    const res = pickAction(
+      target,
+      state,
+      toppingLayout,
+      temOrderId,
+      localOpen,
+      held?.cup
+    );
     for (const a of res.actions) dispatch(a);
     const { toggle, openLocal, shut } = res;
     if (toggle || openLocal) {
@@ -374,6 +414,40 @@ export function Counter3D({
     if (res.needTem) showToast("Chọn tem trước");
     if (res.pitcher) showToast(pitcherText(state));
     if (res.tea) takeTea(res.tea);
+    if (res.bottle) takeBottle(res.bottle);
+    if (res.rack) openRack();
+  };
+
+  const openRack = () => {
+    if (!hasCup) return showToast("Chưa có ly để pha");
+    setScooping(undefined);
+    setHeld((prev) =>
+      prev && !prev.cup ? undefined : { bottle: prev?.bottle }
+    );
+  };
+
+  const takeBottle = (item: IngredientId) => {
+    if (!hasCup) return showToast("Chưa có ly để pha");
+    if ((handRef.current?.ml() ?? 0) < 10) setHand(undefined);
+    setScooping(undefined);
+    if (held?.cup) return measure(item, held.cup);
+    setHeld({ bottle: item });
+  };
+
+  const pickCup = (size: CupCc) => {
+    if (held?.bottle) return measure(held.bottle, size);
+    setHeld({ cup: size });
+    showToast(`Cúp ${size}: chạm chai để đong`);
+  };
+
+  const measure = (item: IngredientId, size: CupCc) => {
+    const refusal = measureRefusal(state, item, size, filled);
+    if (refusal) {
+      setHeld({ bottle: item });
+      return showToast(refusal);
+    }
+    setHeld(undefined);
+    onMeasure(item, size);
   };
 
   /** Nhãn khay nằm ở dải trống trên lưới khay (không che khay nào); món tủ lạnh thì ngay trên món. */
@@ -418,6 +492,7 @@ export function Counter3D({
       return onLine(item);
     }
     const how = `nhấn giữ ${item === "nuoc_loc" ? "bình" : "thùng"} để múc`;
+    setHeld(undefined);
     setHand(item);
     showToast(`${INGREDIENTS[item].name}: ${how}`);
   };
@@ -498,12 +573,17 @@ export function Counter3D({
     return near(x, y, { top: at(p.y + p.h), bottom: at(p.y) }, 30);
   };
 
+  const dropTarget = (x: number, y: number) =>
+    overCup(x, y) ? "cup" : overPitcher(x, y) ? "pitcher" : undefined;
+
   const clearEdge = () => {
     clearTimeout(edgeTimer.current);
     edgeTimer.current = undefined;
   };
   const dragTo = (x: number, y: number) => {
-    const jug = press.current?.phase === "mixDrag" ? mixRef : handRef;
+    const phase = press.current?.phase;
+    const jug =
+      phase === "mixDrag" ? mixRef : phase === "cupDrag" ? cupRef : handRef;
     jug.current?.move(x, y);
     const side = x < EDGE_PX ? 1 : x > width - EDGE_PX ? -1 : 0;
     if (side === 0) {
@@ -522,11 +602,7 @@ export function Counter3D({
 
   /** Thả ca riêng: lên ly hoặc ca chung thì đổ (pour.ts quyết), còn lại ca nằm chờ ở góc. */
   const pourHand = (x: number, y: number) => {
-    const over = overCup(x, y)
-      ? "cup"
-      : overPitcher(x, y)
-        ? "pitcher"
-        : undefined;
+    const over = dropTarget(x, y);
     const actions = hand
       ? dropTea(state, hand, handRef.current?.ml() ?? 0, over)
       : [];
@@ -535,6 +611,20 @@ export function Counter3D({
     setHand(undefined);
     if (teaPlan(state, hand!)?.mix && actions.length === 1)
       showToast("Đã đổ vào ca chung");
+  };
+
+  const pourCup = (size: CupCc, x: number, y: number) => {
+    const cup = filled[size];
+    const over = dropTarget(x, y);
+    if (!cup || !over) return;
+    const actions = dropCup(state, cup, over);
+    if (!actions.length) return showToast("Không đổ vào đây được");
+    setScooping(undefined);
+    actions.forEach(dispatch);
+    onEmpty(size);
+    const first = actions[0];
+    if (actions.length === 1 && first.type === "pour" && !first.direct)
+      if (first.into === "pitcher") showToast("Đã đổ vào ca chung");
   };
 
   const ice = icePlan(state);
@@ -623,6 +713,12 @@ export function Counter3D({
     const x = e.nativeEvent.pageX + p.dx;
     const y = e.nativeEvent.pageY + p.dy;
     if (p.phase === "drag" || p.phase === "mixDrag") return dragTo(x, y);
+    if (p.phase === "cupDrag") {
+      if (dragging !== "cup" && isTap(x - p.x, y - p.y)) return;
+      setDragging("cup");
+      setDragCup(p.size);
+      return dragTo(x, y);
+    }
     const far = Math.hypot(x - p.x, y - p.y);
     if (p.phase === "press" && !isTap(x - p.x, y - p.y))
       clearTimeout(holdTimer.current);
@@ -645,6 +741,7 @@ export function Counter3D({
     clearEdge();
     edgeUsed.current = false;
     setDragging(undefined);
+    setDragCup(undefined);
     if (!p) return;
     const x = e ? e.nativeEvent.pageX + p.dx : -1;
     const y = e ? e.nativeEvent.pageY + p.dy : -1;
@@ -676,6 +773,10 @@ export function Counter3D({
       case "mixDrag":
         if (e && mix.item && overCup(x, y)) dispatch({ type: "transfer" });
         return;
+      case "cupDrag":
+        if (!e) return;
+        if (isTap(x - p.x, y - p.y)) return setShownCup(p.size);
+        return pourCup(p.size!, x, y);
     }
   };
 
@@ -685,6 +786,8 @@ export function Counter3D({
   useEffect(() => {
     endLive.current();
     setHand(undefined);
+    setHeld(undefined);
+    setShownCup(undefined);
   }, [state.selectedCupId, hasCup, back]);
 
   // Sang ly khác: khép các nắp (Dễ/Vừa) để ly nào cũng bắt đầu như nhau. Lấy ly đầu tiên thì nắp vừa mở vẫn giữ.
@@ -716,6 +819,7 @@ export function Counter3D({
         dx: -o.x,
         dy: -o.y,
       };
+      edgeUsed.current = true;
       setDragging("tea");
     },
     onMove: movePress,
@@ -733,6 +837,26 @@ export function Counter3D({
     onTerminate: () => endPress(),
   };
 
+  const grabCup = (size: CupCc) => ({
+    onGrant: (e: GestureResponderEvent) => {
+      const { pageX, pageY } = e.nativeEvent;
+      const o = sceneAt.current;
+      press.current = {
+        phase: "cupDrag",
+        size,
+        x: pageX - o.x,
+        y: pageY - o.y,
+        dx: -o.x,
+        dy: -o.y,
+      };
+      edgeUsed.current = true;
+      setShownCup(undefined);
+    },
+    onMove: movePress,
+    onRelease: endPress,
+    onTerminate: () => endPress(),
+  });
+
   const pending = pendingAction(state);
   const bubbleAt = () => {
     if (back) return { left: width - BUBBLE_W - 8, top: 8 };
@@ -745,18 +869,6 @@ export function Counter3D({
 
   const scoopButton = () => {
     const item = scooping!.item;
-    if (item === "dao_mieng")
-      // shortcut: nước đào còn dùng bảng cũ, thay ở phần cúp đong (G16-3).
-      return {
-        label: "Nước đào",
-        a11y: "Lấy nước đào",
-        onPress: () =>
-          setPanel({
-            key: "nuoc_dao",
-            title: INGREDIENTS.nuoc_dao.name,
-            items: ["nuoc_dao" as const],
-          }),
-      };
     const half = scoopAction(state, item, true);
     if (!hasCup || !("amount" in half) || !("n" in half.amount)) return;
     if (half.amount.unit !== "va") return;
@@ -827,19 +939,19 @@ export function Counter3D({
           <CameraRig zone={zone} back={back} reduceMotion={reduceMotion} />
           <IceBench3D
             toppingLayout={toppingLayout}
-            isOpen={(t) => isTargetOpen(t, state, panel?.key, localOpen)}
+            isOpen={(t) => isTargetOpen(t, state, localOpen)}
             closable={state.config.manualDoors}
             glowSize={glowSize}
             pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
           />
           <Cold3D
-            isOpen={(t) => isTargetOpen(t, state, panel?.key, localOpen)}
+            isOpen={(t) => isTargetOpen(t, state, localOpen)}
             lifted={scooping?.item ?? lifted?.item}
             reduceMotion={reduceMotion}
           />
           <Tea3D
-            isOpen={(t) => isTargetOpen(t, state, panel?.key, localOpen)}
+            isOpen={(t) => isTargetOpen(t, state, localOpen)}
             lifted={lifted?.item}
             pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
@@ -850,7 +962,12 @@ export function Counter3D({
               cup={selectedCup}
               x={cupX}
               z={cupZ}
-              glow={(dragging !== undefined || hand !== undefined) && hasCup}
+              glow={
+                (dragging !== undefined ||
+                  hand !== undefined ||
+                  held?.cup !== undefined) &&
+                hasCup
+              }
             />
           ) : null}
           <PickBridge onReady={setPickFn} />
@@ -932,6 +1049,52 @@ export function Counter3D({
           grab={grab}
         />
       ) : null}
+      {!back && !panel && !(held && !held.cup) ? (
+        <CupDock
+          filled={filled}
+          hidden={dragCup}
+          grab={grabCup}
+          holding={held?.cup}
+          showNumber={state.config.hint === "always"}
+          onPutBack={() => setHeld(undefined)}
+        />
+      ) : null}
+      {dragCup && filled[dragCup] ? (
+        <DragCup ref={cupRef} size={dragCup} cup={filled[dragCup]} />
+      ) : null}
+      {held && !held.cup && !back ? (
+        <CupRack
+          required={
+            held.bottle ? bottleFor(state, held.bottle)?.cup : undefined
+          }
+          filled={filled}
+          sceneHeight={height}
+          onPick={pickCup}
+          onClose={() => setHeld(undefined)}
+        />
+      ) : null}
+      {shownCup && filled[shownCup] && !back ? (
+        <ScoopPill
+          name={INGREDIENTS[filled[shownCup].item].name}
+          count={
+            state.config.hint === "always"
+              ? `${filled[shownCup].amount.n} ${filled[shownCup].amount.unit}`
+              : `Cúp ${shownCup}`
+          }
+          button={{
+            label: "Đổ",
+            a11y: `Đổ cúp ${shownCup} đi`,
+            onPress: () => {
+              onEmpty(shownCup);
+              setShownCup(undefined);
+            },
+          }}
+          left={Math.max(4, width - SCOOP_W - 62)}
+          top={4}
+          align="flex-end"
+        />
+      ) : null}
+
       {dragging === "mix" ? (
         <HandPitcher
           ref={mixRef}
@@ -939,7 +1102,7 @@ export function Counter3D({
           rate={0}
           fixedMl={mix.fill * 1000}
           showNumber={false}
-          label="trà chung"
+          label="ca chung"
           width={width}
           height={height}
         />
