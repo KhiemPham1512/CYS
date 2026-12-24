@@ -52,12 +52,13 @@ export function useRise(rate: number, max: number, initial = 0): Rise {
 export function RiseText({
   rise,
   target,
+  step = 10,
   ...text
-}: { rise: Rise; target?: number } & Omit<
+}: { rise: Rise; target?: number; step?: number } & Omit<
   ComponentProps<typeof Text>,
   "children"
 >) {
-  const read = () => Math.round(rise.now() / 10) * 10;
+  const read = () => Math.round(rise.now() / step) * step;
   const [shown, setShown] = useState(read);
   const live = useRef(read);
   live.current = read;

@@ -365,12 +365,7 @@ function doStep(c: Ctx, p: PerformedStep, skipDoorCheck = false) {
   const order = cup && s.orders.find((o) => o.id === cup.orderId);
   if (!cup || !order || (cup.sealed && p.kind !== "shake"))
     return emit(c, { type: "sfx", name: "wrong" });
-  // Trà đã múc qua cửa tủ trước đó, lúc rót không bắt mở cửa lại.
-  const skipDoor =
-    skipDoorCheck ||
-    (p.kind === "pour" &&
-      p.item !== undefined &&
-      INGREDIENTS[p.item].kind === "tea");
+  const skipDoor = skipDoorCheck || p.kind === "pour";
   if (s.config.manualDoors && p.item && !skipDoor) {
     const door = doorFor(s, p.item);
     if (door && s.openDoors[door] === undefined)

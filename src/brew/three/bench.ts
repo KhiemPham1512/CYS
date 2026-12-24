@@ -31,6 +31,7 @@ export type BenchLayout = {
   socola: { x: number; y: number; z: number };
   pitcher: { x: number; y: number; z: number; r: number; h: number };
   water: { x: number; y: number; z: number; r: number; h: number };
+  cupRack: { x: number; y: number; z: number };
 };
 
 export type CupSegmentKind = "topping" | "liquid" | "ice" | "extra";
@@ -71,8 +72,8 @@ export function benchLayout(): BenchLayout {
       x: -1.05,
       y: COUNTER_Y,
       z: 0,
-      openDz: 0.25,
-      bottleLiftY: 0.15,
+      openDz: 0.42,
+      bottleLiftY: 0.18,
     },
     iceBin: { x: 1.05, y: COUNTER_Y, z: 0 },
     shelf: { x: 0, y: 1.35, z: -0.55, width: 2.4 },
@@ -83,6 +84,7 @@ export function benchLayout(): BenchLayout {
     socola: { x: 0.2, y: 1.35, z: -0.55 },
     pitcher: { x: 0.55, y: 1.35, z: -0.55, r: 0.065, h: 0.2 },
     water: { x: 0.9, y: 1.35, z: -0.55, r: 0.075, h: 0.3 },
+    cupRack: { x: 0.98, y: COUNTER_Y, z: 0.38 },
   };
 }
 

@@ -13,12 +13,14 @@ export function ScoopPill({
   button,
   left,
   top,
+  align = "center",
 }: {
   name: string;
   count: string;
   button?: { label: string; a11y: string; onPress: () => void };
   left: number;
   top: number;
+  align?: "center" | "flex-end";
 }) {
   return (
     <View
@@ -29,7 +31,7 @@ export function ScoopPill({
         top,
         width: SCOOP_W,
         height: SCOOP_H,
-        alignItems: "center",
+        alignItems: align,
       }}
     >
       <View

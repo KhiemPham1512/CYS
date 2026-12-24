@@ -28,6 +28,24 @@ describe("compareAmount", () => {
     expect(compareAmount(e, { n: 79, unit: "ml" }, tol, "M")).toBe("wrong");
   });
 
+  it("cc lệch ≤ 2 là off thay vì wrong; đơn vị khác không đổi", () => {
+    expect(
+      compareAmount({ n: 5, unit: "cc" }, { n: 7, unit: "cc" }, tol, "M")
+    ).toBe("off");
+    expect(
+      compareAmount({ n: 20, unit: "cc" }, { n: 21, unit: "cc" }, 0.05, "M")
+    ).toBe("ok");
+    expect(
+      compareAmount({ n: 20, unit: "cc" }, { n: 22, unit: "cc" }, 0.05, "M")
+    ).toBe("off");
+    expect(
+      compareAmount({ n: 20, unit: "cc" }, { n: 23, unit: "cc" }, 0.05, "M")
+    ).toBe("wrong");
+    expect(
+      compareAmount({ n: 5, unit: "ml" }, { n: 7, unit: "ml" }, tol, "M")
+    ).toBe("wrong");
+  });
+
   it("khác đơn vị hoặc khác loại là wrong", () => {
     expect(
       compareAmount({ n: 30, unit: "cc" }, { n: 30, unit: "ml" }, tol, "M")

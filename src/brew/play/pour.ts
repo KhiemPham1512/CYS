@@ -1,7 +1,7 @@
 // Người chơi đong trà thế nào cho ly đang chọn: múc theo ml bằng ca, hay rót theo Vạch ly; và bước tay đang chờ.
 // TS thuần để test được; cử chỉ nằm ở Counter3D, HandPitcher, LinePour.
 import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
-import type { Amount, Size } from "../../recipes/types";
+import type { Amount, ResolvedStep, Size } from "../../recipes/types";
 import { amountMl } from "../art/cupLayers";
 import {
   CUP_FULL_MARK,
@@ -38,7 +38,7 @@ export type TeaPlan = {
   target?: Amount;
 };
 
-function openSteps(s: GameState) {
+export function openSteps(s: GameState) {
   const cup = selectedCup(s);
   const order = cup && s.orders.find((o) => o.id === cup.orderId);
   if (!cup || !order) return undefined;
@@ -46,6 +46,41 @@ function openSteps(s: GameState) {
     cup,
     steps: order.steps.filter((_, i) => !cup.matched?.includes(i)),
   };
+}
+
+export function pitcherNeedsMix(
+  cup: Cup,
+  steps: ResolvedStep[],
+  stepIndex: number
+): boolean {
+  if (cup.pitcher.length > 0) return true;
+  if (stepIndex < 0) return false;
+  const rest = steps.slice(stepIndex + 1);
+  const end = rest.findIndex((t) => t.kind === "transfer");
+  return rest
+    .slice(0, end < 0 ? undefined : end)
+    .some((t) => t.kind === "stir" && t.into === "pitcher");
+}
+
+export function pourDropActions(
+  s: GameState,
+  item: IngredientId,
+  amount: Amount,
+  into: "cup" | "pitcher",
+  mix: boolean,
+  over: "cup" | "pitcher"
+): GameAction[] {
+  const direct = into === "pitcher" && !mix && over === "cup";
+  const pour: GameAction = {
+    type: "pour",
+    item,
+    amount,
+    into,
+    ...(direct ? { direct: true } : {}),
+  };
+  if (!mix || over === "pitcher") return [pour];
+  const next = openSteps(reduce(s, pour))?.steps[0];
+  return next?.kind === "transfer" ? [pour, { type: "transfer" }] : [pour];
 }
 
 export function teaPlan(s: GameState, item: IngredientId): TeaPlan | undefined {
@@ -65,15 +100,10 @@ export function teaPlan(s: GameState, item: IngredientId): TeaPlan | undefined {
     return { mode: "line", into: "cup", mix: false, ...target };
 
   const into = ref ? (ref.into ?? "cup") : "pitcher";
-  const rest = own < 0 ? [] : steps.slice(own + 1);
-  const end = rest.findIndex((t) => t.kind === "transfer");
-  const stirred = rest
-    .slice(0, end < 0 ? undefined : end)
-    .some((t) => t.kind === "stir" && t.into === "pitcher");
   return {
     mode: "ml",
     into,
-    mix: into === "pitcher" && (cup.pitcher.length > 0 || stirred),
+    mix: into === "pitcher" && pitcherNeedsMix(cup, steps, own),
     ...target,
   };
 }
@@ -89,17 +119,7 @@ export function dropTea(
   const n = Math.round(ml / 10) * 10;
   if (plan?.mode !== "ml" || n <= 0 || !over) return [];
   if (over === "pitcher" && !plan.mix) return [];
-  const pour: GameAction = {
-    type: "pour",
-    item,
-    amount: { n, unit: "ml" },
-    into: plan.into,
-    ...(plan.into === "pitcher" && !plan.mix ? { direct: true } : {}),
-  };
-  if (!plan.mix || over === "pitcher") return [pour];
-  // Trà trộn thả lên ly: chỉ đổ luôn ca chung khi không còn gì phải làm trong ca.
-  const next = openSteps(reduce(s, pour))?.steps[0];
-  return next?.kind === "transfer" ? [pour, { type: "transfer" }] : [pour];
+  return pourDropActions(s, item, { n, unit: "ml" }, plan.into, plan.mix, over);
 }
 
 export function targetValue(

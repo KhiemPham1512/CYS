@@ -1,7 +1,9 @@
 // Ca trà chung (chỗ trộn sốt với trà): cùng một ca, vẽ ở quầy tủ trà và ở ngăn trên Bàn đá.
 import * as THREE from "three";
+import { INGREDIENTS } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import type { PerformedStep } from "../engine/types";
+import { MeasureCup3D } from "./MeasureCup3D";
 import type { PickTarget } from "./pick";
 import { pitcherFill } from "./tea";
 
@@ -25,6 +27,31 @@ export function Pitcher3D({
 }) {
   const { fill, item } = pitcherFill(steps);
   const liquidH = p.h * 0.95 * fill;
+  const kinds = steps.map((st) => st.item && INGREDIENTS[st.item].kind);
+  const inCup =
+    item !== undefined &&
+    !kinds.includes("tea") &&
+    steps.some(
+      (st, i) =>
+        (kinds[i] === "milk" || kinds[i] === "coffee") &&
+        st.amount !== undefined &&
+        "n" in st.amount &&
+        st.amount.unit === "ml"
+    );
+  if (inCup)
+    return (
+      <group position={[p.x, p.y, p.z]} userData={{ pick: PITCHER_TARGET }}>
+        <MeasureCup3D
+          r={p.r * 1.15}
+          h={p.h * 0.85}
+          fill={Math.min(1, fill * 2)}
+          color={INGREDIENT_COLOR[item]}
+        />
+        <mesh position={[0, 0.16, 0]} visible={false}>
+          <boxGeometry args={[0.22, 0.32, 0.26]} />
+        </mesh>
+      </group>
+    );
   return (
     <group position={[p.x, p.y, p.z]} userData={{ pick: PITCHER_TARGET }}>
       {item && liquidH > 0.002 ? (
