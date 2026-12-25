@@ -1,5 +1,3 @@
-// Màn chờ: tên game như tem dán ly, từng chữ rơi xuống dán vào một lần (không lặp). Chạm để bắt đầu:
-// mở khóa âm thanh (web chặn tự phát) rồi bật nhạc màn chờ.
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,7 +7,7 @@ import { fontFamily, useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
 import { CupStackArt } from "../art";
-import { playMusic, unlockAudio } from "../audio";
+import { unlockAudio } from "../audio";
 
 const WORDS = ["Pha", "Lẹ", "Kẻo", "Trễ"];
 const TILT = [-6, 4, -3, 5]; // độ nghiêng của từng chữ khi dán xong
@@ -38,7 +36,6 @@ export function Splash({ onStart }: { onStart: () => void }) {
 
   const start = () => {
     unlockAudio();
-    playMusic("splash");
     onStart();
   };
 

@@ -35,7 +35,7 @@ Chốt với user 22/12/2026 (grilling 2 vòng). Thay phần nhập lượng và
 4. Kem vani, khoai môn, kem cheese.
 5. Bàn trân châu 3D, cập nhật Hướng dẫn.
 
-Xong cả 5 phần ngày 25/12/2026, game mở cho mọi người trong bảng Chức năng.
+Xong cả 5 phần ngày 25/12/2026, game mở cho mọi người trong bảng Chức năng, mang nhãn Beta (ô Mini game và dưới tên game ở màn chọn độ khó).
 
 ## Bản sau
 

@@ -100,7 +100,7 @@ Món rút từ bộ bài xáo (mọi món ra một lượt rồi mới lặp); s
 ### 5.7 Âm thanh
 
 - Hiệu ứng: ZzFX (MIT, chép hàm tạo mẫu kèm ghi chú giấy phép) tạo lúc chạy, phát qua `react-native-audio-api` (web: Web Audio của trình duyệt).
-- Nhạc: tự sáng tác theo phong cách (không chép giai điệu bài có bản quyền), khoảng 8 bài: màn chờ (Jingle Bells, đã hết bản quyền), V-pop/rap sôi động, lofi, fantasy đồng quê / phương Đông / Nhật, synth-pop vũ trụ, đoạn kết ca. Viết nốt bằng script, phát bằng soundfont nhạc cụ thật (spessasynth_core + FluidR3/MuseScore General, MIT) thành file, nén bằng ffmpeg, đóng gói trong app. Mỗi ca đổi bài ngẫu nhiên.
+- Nhạc: tự sáng tác theo phong cách (không chép giai điệu bài có bản quyền), khoảng 8 bài: màn chờ (Jingle Bells, đã hết bản quyền), V-pop/rap sôi động, lofi, fantasy đồng quê / phương Đông / Nhật, synth-pop vũ trụ, đoạn kết ca. Viết nốt bằng script, phát bằng soundfont nhạc cụ thật (spessasynth_core + FluidR3/MuseScore General, MIT) thành file, nén bằng ffmpeg, đóng gói trong app. Mỗi lần nhạc đổi (vào game, bắt đầu ca, về màn chọn độ khó) lấy ngẫu nhiên một bài khác bài vừa phát, kể cả bài màn chờ (user chốt 25/12/2026); đoạn kết ca giữ cố định.
 
 ### 5.8 Cài đặt (nhớ trên máy)
 

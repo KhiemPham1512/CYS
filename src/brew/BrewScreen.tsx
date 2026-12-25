@@ -11,7 +11,12 @@ import type { IngredientId } from "../recipes/ingredients";
 import type { Recipe, ToppingDose } from "../recipes/types";
 import { useTheme } from "../theme/ThemeContext";
 import { playMusic, setAudioSettings, stopMusic } from "./audio";
-import type { Difficulty, GameSetup, ShiftResult } from "./engine/types";
+import type {
+  Difficulty,
+  GameSetup,
+  MusicTrack,
+  ShiftResult,
+} from "./engine/types";
 import { setVibrateEnabled, vibrate } from "./feedback";
 import { PlayScreen } from "./play/PlayScreen";
 import { Help } from "./shell/Help";
@@ -51,6 +56,12 @@ type Phase =
 const applySettings = (s: BrewSettings) => {
   setAudioSettings({ music: s.music, sfx: s.sfx, volume: s.volume });
   setVibrateEnabled(s.vibrate);
+};
+
+let lastTrack: MusicTrack | null = null;
+const playRandomMusic = () => {
+  lastTrack = pickTrack(lastTrack);
+  playMusic(lastTrack);
 };
 
 export function BrewScreen({
@@ -112,7 +123,7 @@ export function BrewScreen({
   };
 
   const toMenu = () => {
-    if (phase.at === "play" || phase.at === "result") playMusic("splash");
+    if (phase.at === "play" || phase.at === "result") playRandomMusic();
     setPhase({ at: "menu" });
   };
 
@@ -130,7 +141,7 @@ export function BrewScreen({
   const play = () => {
     if (data.status !== "ready") return;
     const seed = Date.now() % 2 ** 31;
-    playMusic(pickTrack(seed));
+    playRandomMusic();
     setPhase({
       at: "play",
       setup: buildSetup(prefs.difficulty, data.data, data.data.layout, seed),
@@ -152,7 +163,14 @@ export function BrewScreen({
   const body = (() => {
     switch (phase.at) {
       case "splash":
-        return <Splash onStart={() => setPhase({ at: "menu" })} />;
+        return (
+          <Splash
+            onStart={() => {
+              playRandomMusic();
+              setPhase({ at: "menu" });
+            }}
+          />
+        );
       case "menu":
         return (
           <Menu

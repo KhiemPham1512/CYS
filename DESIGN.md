@@ -51,7 +51,7 @@ Màn mới: mờ dần + trượt nhẹ 180–220ms; giảm chuyển động th�
 
 ## Dấu nhận diện
 
-Logo lục giác có dải hồng và chiếc nơ cạnh logo ở chủ đề Hồng nơ (màn đăng nhập, Menu). Nhãn vai trò dạng ô chữ nền `accentSoft` bo 6.
+Logo lục giác có dải hồng và chiếc nơ cạnh logo ở chủ đề Hồng nơ (màn đăng nhập, Menu). Nhãn vai trò dạng ô chữ nền `accentSoft` bo 6. Nhãn Beta (chỉ ô Mini game trong bảng Chức năng) đè lên góc ô, nền `accentDeep`, chữ `onAccent`, bo 6, để không làm ô cao thêm.
 
 ## Chủ đề game Pha Lẹ Kẻo Trễ
 
