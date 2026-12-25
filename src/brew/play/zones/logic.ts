@@ -13,10 +13,10 @@ import {
 
 export type PlanUnit = Unit | "mark"; // "mark" gồm cả đầy ly
 export type PlanKind = "topping" | "pour" | "ice" | "add";
-export type Into = "cup" | "pitcher";
+type Into = "cup" | "pitcher";
 
 /** Thao tác sắp làm với một nguyên liệu: lấy từ bước chưa làm của ly đang chọn, không có thì mặc định. */
-export type Plan = {
+type Plan = {
   kind: PlanKind;
   unit: PlanUnit;
   into: Into;
@@ -33,7 +33,7 @@ const EXTRA_UNIT: Partial<Record<IngredientId, Unit>> = {
   pudding_suong_sao: "cai",
 };
 
-export const DISCRETE: readonly PlanUnit[] = [
+const DISCRETE: readonly PlanUnit[] = [
   "va",
   "mieng",
   "lat",

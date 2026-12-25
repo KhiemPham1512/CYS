@@ -15,6 +15,7 @@ import {
   type TraySlot,
 } from "./bench";
 import type { PerformedStep } from "../engine/types";
+import { lidData, useLidSwing } from "./lid";
 import { MeasureCup3D } from "./MeasureCup3D";
 import { Pitcher3D } from "./Pitcher3D";
 import type { PickTarget } from "./pick";
@@ -31,7 +32,6 @@ export type IceBench3DProps = {
 const COUNTER_TOP_COLOR = "#F4EFE8";
 const COUNTER_BODY_COLOR = "#B8E4D6";
 const METAL_COLOR = "#CFD6DE";
-const LID_OPEN_RAD = -1.9;
 const DAMP_LAMBDA = 10;
 
 const SAUCE_TARGET: PickTarget = { kind: "station", station: "ngan_sot" };
@@ -76,14 +76,6 @@ const LID_RIM = (() => {
     .translate(0, -0.009, d / 2);
 })();
 
-/** Nắp đóng: chạm nắp là chạm vật bên dưới. Nắp mở dựng che hàng sau: chỉ Khó mới bắt chạm (để khép). */
-export const lidData = (
-  open: boolean,
-  closable: boolean,
-  below: PickTarget,
-  lid: PickTarget
-) => (open ? (closable ? { pick: lid } : {}) : { pick: below });
-
 function TrayMesh({
   slot,
   item,
@@ -97,7 +89,7 @@ function TrayMesh({
   closable: boolean;
   reduceMotion: boolean;
 }) {
-  const lidRef = useRef<THREE.Group>(null);
+  const lidRef = useLidSwing(open, reduceMotion);
   const pick = useMemo<PickTarget>(
     () => ({ kind: "tray", index: slot.index }),
     [slot.index]
@@ -106,21 +98,6 @@ function TrayMesh({
     () => ({ kind: "trayLid", index: slot.index }),
     [slot.index]
   );
-
-  useFrame((_, dt) => {
-    if (!lidRef.current) return;
-    const target = open ? LID_OPEN_RAD : 0;
-    if (reduceMotion) {
-      lidRef.current.rotation.x = target;
-      return;
-    }
-    lidRef.current.rotation.x = THREE.MathUtils.damp(
-      lidRef.current.rotation.x,
-      target,
-      DAMP_LAMBDA,
-      dt
-    );
-  });
 
   return (
     <group position={[slot.x, COUNTER_Y, slot.z]}>
@@ -270,22 +247,7 @@ function IceBinMesh({
   closable: boolean;
   reduceMotion: boolean;
 }) {
-  const lidRef = useRef<THREE.Group>(null);
-
-  useFrame((_, dt) => {
-    if (!lidRef.current) return;
-    const target = open ? LID_OPEN_RAD : 0;
-    if (reduceMotion) {
-      lidRef.current.rotation.x = target;
-      return;
-    }
-    lidRef.current.rotation.x = THREE.MathUtils.damp(
-      lidRef.current.rotation.x,
-      target,
-      DAMP_LAMBDA,
-      dt
-    );
-  });
+  const lidRef = useLidSwing(open, reduceMotion);
 
   return (
     <group position={[x, COUNTER_Y, z]}>

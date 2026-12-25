@@ -535,7 +535,7 @@ export function Counter3D({
     y > Math.min(top.y, bottom.y) - pad &&
     y < Math.max(top.y, bottom.y) + pad;
   const overCup = (x: number, y: number) =>
-    hasCup && !back && near(x, y, cupOnScreen(), 44);
+    hasCup && near(x, y, cupOnScreen(), 44);
   /** Trên ca chung (Tủ trà: trước mặt ly; Bàn đá: ngăn trên). */
   const overPitcher = (x: number, y: number) => {
     const p = PITCHER_AT[zone];
@@ -1008,7 +1008,7 @@ export function Counter3D({
           grab={grab}
         />
       ) : null}
-      {!back && !(held && !held.cup) ? (
+      {!(held && !held.cup) ? (
         <CupDock
           filled={filled}
           hidden={dragCup}
@@ -1032,7 +1032,7 @@ export function Counter3D({
           onClose={() => setHeld(undefined)}
         />
       ) : null}
-      {shownCup && filled[shownCup] && !back ? (
+      {shownCup && filled[shownCup] ? (
         <ScoopPill
           name={INGREDIENTS[filled[shownCup].item].name}
           count={

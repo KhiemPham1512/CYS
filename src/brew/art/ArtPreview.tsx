@@ -1,4 +1,3 @@
-// Bản xem thử của phiên G6 (mở bằng ?brewdev=art trên web khi phát triển): mọi hình của quầy, ly, nguyên liệu.
 import { View } from "react-native";
 import { Text } from "../../ui/Text";
 import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";

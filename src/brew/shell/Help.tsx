@@ -61,7 +61,7 @@ const PAGES: Page[] = [
   {
     title: "Trà",
     caption:
-      "Nhấn thùng trà để cầm ca, nhấn giữ thùng để múc, rồi kéo ca thả vào ly. Nếu Công thức ghi theo vạch ly thì màn rót mở ra: kéo ca lại gần ly, tới vạch thì buông.",
+      "Nhấn thùng trà để cầm ca. Giữ ngón trên thùng để múc, đủ thì kéo thẳng ca vào ly; buông tay khi còn trên thùng là trà đổ lại. Nếu Công thức ghi theo vạch ly thì màn rót mở ra: kéo ca lại gần ly, tới vạch thì buông.",
     art: shot(require("../../../assets/brew/help/tra.webp")),
   },
   {

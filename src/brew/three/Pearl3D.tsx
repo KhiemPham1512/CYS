@@ -1,10 +1,8 @@
-import { useFrame } from "@react-three/fiber/native";
-import { useMemo, useRef } from "react";
-import * as THREE from "three";
+import { useMemo } from "react";
 import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { COUNTER_Y } from "./bench";
-import { lidData } from "./IceBench3D";
+import { lidData, useLidSwing } from "./lid";
 import { MeasureCup3D } from "./MeasureCup3D";
 import { pearlLayout, type PearlSlot } from "./pearl";
 import type { PickTarget } from "./pick";
@@ -17,8 +15,6 @@ const NAVY = "#2F4A7A";
 const NAVY_LIGHT = "#8FA6C9";
 const TABLE_BODY = "#AEB8C1";
 const TABLE_TOP = "#B4C3CE";
-const LID_OPEN_RAD = -1.9;
-const DAMP_LAMBDA = 10;
 
 const FIVE_COLORS = ["#E86FA0", "#F2C14E", "#7DBE6A", "#5AA9D6", "#F4F0E6"];
 const pieceColor = (item: IngredientId, i: number) =>
@@ -88,7 +84,7 @@ type SlotProps = {
 };
 
 function PearlSlotMesh({ slot, open, closable, reduceMotion }: SlotProps) {
-  const lidRef = useRef<THREE.Group>(null);
+  const lidRef = useLidSwing(open, reduceMotion);
   const { item, w, h, d } = slot;
   const pot = slot.shape === "pot";
   const lidY = pot ? 0.2 : 0.085;
@@ -99,19 +95,6 @@ function PearlSlotMesh({ slot, open, closable, reduceMotion }: SlotProps) {
     ],
     [item]
   );
-
-  useFrame((_, dt) => {
-    if (!lidRef.current) return;
-    const target = open ? LID_OPEN_RAD : 0;
-    lidRef.current.rotation.x = reduceMotion
-      ? target
-      : THREE.MathUtils.damp(
-          lidRef.current.rotation.x,
-          target,
-          DAMP_LAMBDA,
-          dt
-        );
-  });
 
   return (
     <group position={[slot.x, COUNTER_Y, slot.z]}>
