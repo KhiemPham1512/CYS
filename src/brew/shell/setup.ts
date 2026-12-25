@@ -34,8 +34,8 @@ export function swapTiles(
   return out;
 }
 
-/** Bài phát trong ca (spec §5.7: mỗi ca đổi bài ngẫu nhiên). */
 export const PLAY_TRACKS: MusicTrack[] = [
+  "splash",
   "lofi",
   "vpop",
   "fantasyMeadow",
@@ -49,5 +49,10 @@ export const PLAY_TRACKS: MusicTrack[] = [
   "vpopBolero",
   "vpopChill",
 ];
-export const pickTrack = (seed: number): MusicTrack =>
-  PLAY_TRACKS[Math.abs(Math.trunc(seed)) % PLAY_TRACKS.length];
+export function pickTrack(
+  last: MusicTrack | null,
+  random: () => number = Math.random
+): MusicTrack {
+  const others = PLAY_TRACKS.filter((t) => t !== last);
+  return others[Math.floor(random() * others.length)];
+}

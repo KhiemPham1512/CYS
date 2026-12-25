@@ -43,12 +43,21 @@ describe("đổi chỗ hai khay", () => {
   });
 });
 
-describe("nhạc mỗi ca", () => {
-  it("chọn một bài chơi theo seed, không dùng bài màn chờ/kết quả", () => {
-    for (const seed of [0, 1, 7, 123456, 2 ** 31 - 1]) {
-      expect(PLAY_TRACKS).toContain(pickTrack(seed));
+describe("nhạc nền đổi ngẫu nhiên", () => {
+  const rolls = Array.from({ length: 200 }, (_, i) => i / 200);
+
+  it("không bao giờ lặp lại bài vừa phát", () => {
+    for (const last of PLAY_TRACKS) {
+      const picked = new Set(rolls.map((r) => pickTrack(last, () => r)));
+      expect(picked.has(last)).toBe(false);
+      expect(picked.size).toBe(PLAY_TRACKS.length - 1);
     }
-    expect(PLAY_TRACKS).not.toContain("splash");
+  });
+
+  it("lần đầu bài nào cũng có thể ra, trừ đoạn kết ca", () => {
+    const picked = new Set(rolls.map((r) => pickTrack(null, () => r)));
+    expect(picked.size).toBe(PLAY_TRACKS.length);
+    expect(PLAY_TRACKS).toContain("splash");
     expect(PLAY_TRACKS).not.toContain("result");
   });
 });
