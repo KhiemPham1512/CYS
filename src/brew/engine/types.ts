@@ -46,7 +46,8 @@ export type DoorId =
   | "cua_tu_dong"
   | "cua_tu_tra_trai" // tủ trà mát nằm, 2 cánh kính kéo trên mặt
   | "cua_tu_tra_phai"
-  | `nap_khay_${number}`; // nắp khay topping theo ô 0..8
+  | `nap_khay_${number}`
+  | `nap_ban_${IngredientId}`;
 
 export type CustomerState = "ordering" | "waiting" | "served" | "left";
 export type Mood = "calm" | "happy" | "impatient" | "angry" | "huh" | "crying";

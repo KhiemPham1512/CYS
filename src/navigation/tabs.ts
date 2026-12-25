@@ -1,5 +1,3 @@
-// Điều hướng điện thoại: thanh tab dưới chỉ icon + Hub (bảng chức năng) + Menu.
-// Nhật ký, Người dùng, Sửa hàng loạt không còn ở đây: chuyển sang web admin.
 export type IconKey =
   | "stock"
   | "use"
@@ -29,7 +27,7 @@ export type HubKey =
   | "game";
 
 export const MAIN_TABS: { key: MainTabKey; label: string }[] = [
-  { key: "stock", label: "Tồn kho" }, // trang chủ
+  { key: "stock", label: "Tồn kho" },
   { key: "use", label: "Ghi dùng" },
   { key: "hub", label: "Chức năng" },
   { key: "catalog", label: "Danh mục" },
@@ -38,7 +36,7 @@ export const MAIN_TABS: { key: MainTabKey; label: string }[] = [
 
 export const HUB_SECTIONS: {
   title: string;
-  items: { key: HubKey; label: string; soon?: boolean }[];
+  items: { key: HubKey; label: string }[];
 }[] = [
   {
     title: "Đơn hàng",
@@ -61,7 +59,7 @@ export const HUB_SECTIONS: {
     title: "Học",
     items: [
       { key: "recipes", label: "Công thức" },
-      { key: "game", label: "Mini game", soon: true },
+      { key: "game", label: "Mini game" },
     ],
   },
 ];

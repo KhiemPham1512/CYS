@@ -6,6 +6,8 @@ export const COLD_ZONE = 0;
 export const BENCH_ZONE = 1;
 export const TEA_ZONE = 2;
 
+export const PEARL_Z = 3.2;
+
 export type CameraPose = {
   position: [number, number, number];
   lookAt: [number, number, number];
@@ -20,7 +22,6 @@ const CAM_Y = 2.2; // màn dọc: nhìn chếch xuống để Bàn đá chiếm 
 const CAM_Z = 1.5;
 const LOOK_Y = 0.95;
 const LOOK_Z_FRONT = 0;
-const LOOK_Z_BACK = 3.2;
 
 // Nửa bề rộng Bàn đá cần lọt khung ngang (2.6 m + chừa mép trước quầy gần camera nên trông rộng hơn)
 const BENCH_HALF_WIDTH = 1.5;
@@ -101,6 +102,16 @@ const TEA_VIEW: View = {
   dx: -0.1,
 };
 
+const PEARL_VIEW: View = {
+  camY: 2.75,
+  camZ: PEARL_Z - 1.15,
+  lookY: 0.95,
+  lookZ: PEARL_Z - 0.02,
+  halfWidth: 1.1,
+  halfHeight: 0.62,
+  minFov: 20,
+};
+
 // Bàn đá trong khung thấp: ngẩng camera vừa đủ để chồng ly ở kệ trên (y 1.85, z -0.55) không bị cắt đỉnh,
 // mà đáy khung vẫn thấy ly đang làm.
 const BENCH_TOP: readonly [y: number, z: number] = [1.85, -0.55];
@@ -114,14 +125,14 @@ export function cameraFor(
   const zoneIndex = clamp(Math.round(zone), 0, ZONE_X.length - 1);
   const zoneX = ZONE_X[zoneIndex] ?? 0;
   const v = back
-    ? DEFAULT_VIEW
+    ? PEARL_VIEW
     : zoneIndex === COLD_ZONE
       ? COLD_VIEW
       : zoneIndex === TEA_ZONE
         ? TEA_VIEW
         : DEFAULT_VIEW;
-  const lookZ = back ? LOOK_Z_BACK : v.lookZ;
-  const x = zoneX + (v.dx ?? 0);
+  const { lookZ } = v;
+  const x = back ? 0 : zoneX + (v.dx ?? 0);
 
   const dist = Math.hypot(v.camY - v.lookY, v.camZ - lookZ);
   const hfov = 2 * Math.atan(v.halfWidth / dist);

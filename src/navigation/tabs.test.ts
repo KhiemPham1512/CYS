@@ -46,9 +46,9 @@ describe("Hub", () => {
     expect(recipes).toEqual({ key: "recipes", label: "Công thức" });
   });
 
-  it("chỉ Mini game là 'sắp phát hành' (chưa mở được), mục khác đều dùng được", () => {
-    const items = HUB_SECTIONS.flatMap((s) => s.items);
-    expect(items.filter((i) => i.soon).map((i) => i.key)).toEqual(["game"]);
+  it("Mini game mở được như mọi mục khác", () => {
+    const game = HUB_SECTIONS[2].items.find((i) => i.key === "game");
+    expect(game).toEqual({ key: "game", label: "Mini game" });
   });
 
   it("điện thoại không còn mục quản trị (Nhật ký, Người dùng, Sửa hàng loạt)", () => {

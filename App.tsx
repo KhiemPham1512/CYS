@@ -99,7 +99,7 @@ const GUIDE_SEEN_KEY = "cys.guide-seen";
 const NO_ACCESS_MESSAGE =
   "Bạn không còn ở Chi nhánh này (bị khóa, bị gỡ hoặc đã chuyển quán). Đăng nhập lại hoặc liên hệ Quản trị.";
 
-// Chỉ khi phát triển trên web: ?brewdev=art|chars|zones|play|book|audio|shell xem thử phần game, không cần đăng nhập.
+// Chỉ khi phát triển trên web: ?brewdev=art|chars|play|book|audio|shell xem thử phần game, không cần đăng nhập.
 const BREW_DEV =
   __DEV__ && Platform.OS === "web" && typeof location !== "undefined"
     ? new URLSearchParams(location.search).get("brewdev")

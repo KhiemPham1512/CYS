@@ -365,6 +365,24 @@ describe("mỗi lỗi bị trừ đúng lý do", () => {
     expect(doorFor(s, "sua_tuoi")).toBe("cua_tu_lanh");
   });
 
+  it("bàn trân châu: mỗi nồi, mỗi khay một nắp riêng, Khó phải mở mới múc được", () => {
+    const { s } = withCup(DIFFICULTY.kho);
+    expect(doorFor(s, "banh_vuong")).toBe("nap_ban_banh_vuong");
+    const scoop: GameAction = {
+      type: "topping",
+      item: "tc_duong_den",
+      amount: { n: 1, unit: "va" },
+      part: true,
+    };
+    expect(run(s, scoop).cups).toEqual(s.cups);
+    const open = run(s, {
+      type: "door",
+      door: "nap_ban_tc_duong_den",
+      open: true,
+    });
+    expect(run(open, scoop).cups).not.toEqual(open.cups);
+  });
+
   it("tủ trà hai cánh chung ray: mở cánh này thì cánh kia tự khép (Khó)", () => {
     const { s: s0 } = withCup(DIFFICULTY.kho);
     let s = run(s0, { type: "door", door: "cua_tu_tra_trai", open: true });
@@ -848,6 +866,7 @@ const DOORS = [
   "cua_tu_tra_trai",
   "cua_tu_tra_phai",
   ...Array.from({ length: 9 }, (_, i) => `nap_khay_${i}` as const),
+  "nap_ban_tc_duong_den",
 ] as const;
 
 describe.each(["de", "vua", "kho"] as const)(

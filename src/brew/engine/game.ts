@@ -264,6 +264,7 @@ export const TEA_DOOR_PAIR: Record<TeaDoor, TeaDoor> = {
 export function doorFor(s: GameState, item: IngredientId): DoorId | undefined {
   const station: StationId = INGREDIENTS[item].station;
   if (station === "tu_tra") return TEA_DOORS[item];
+  if (station === "ban_tran_chau") return `nap_ban_${item}`;
   if (station !== "khay_topping") return STATION_DOOR[station];
   // Nước đào lấy từ khay đào miếng.
   const tray = item === "nuoc_dao" ? "dao_mieng" : item;

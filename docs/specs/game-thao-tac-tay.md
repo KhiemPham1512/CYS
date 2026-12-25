@@ -23,6 +23,8 @@ Chốt với user 22/12/2026 (grilling 2 vòng). Thay phần nhập lượng và
 - **Đồng hồ:** dừng cả ca ở các màn phóng to (rót theo vạch ly, đong sốt, kem vani, kem cheese, khoai môn); múc trà theo ml, topping, đá thì vẫn chạy.
 - **Bình nước lọc:** ngăn trên bên phải Bàn đá (bỏ khỏi quầy máy ép).
 - **Bàn trân châu 3D:** 2 nồi ủ nắp xanh (trái trân châu củ năng, phải trân châu đường đen), 3 khay inox có nắp (khoai môn, ngũ sắc, bánh vuông mini).
+- **Chi tiết bàn trân châu (phần 5):** thao tác giống khay topping: nhấn đầu mở nắp, từ nhấn sau mỗi nhấn một vá, nút ½ nằm ở dải trống dưới khay. Khó phải tự đóng nắp, để mở quá 8 giây bị trừ điểm như cửa tủ. Tem trên nồi và khay là chấm màu, không có chữ; nhấn giữ để xem tên. Quay lưng từ khu nào cũng ra cùng một góc nhìn, ly đang làm đứng bên phải bàn. Bảng chọn lượng cũ đã bỏ hết khỏi mã.
+- **Hướng dẫn (phần 5):** 10 trang, 8 trang đầu là ảnh chụp từ game với món hư cấu (`assets/brew/help/`). Đổi giao diện quầy thì phải chụp lại.
 - **Vừa màn hình:** chừa vùng camera và thanh điều hướng theo số đo của từng máy, game nằm giữa phần còn lại.
 
 ## Thứ tự làm (mỗi phần một phiên, có APK thử)
@@ -33,7 +35,7 @@ Chốt với user 22/12/2026 (grilling 2 vòng). Thay phần nhập lượng và
 4. Kem vani, khoai môn, kem cheese.
 5. Bàn trân châu 3D, cập nhật Hướng dẫn.
 
-Phần chưa tới giữ bảng cũ để game luôn chơi được; game ẩn (`soon`) tới khi xong cả 5.
+Xong cả 5 phần ngày 25/12/2026, game mở cho mọi người trong bảng Chức năng.
 
 ## Bản sau
 

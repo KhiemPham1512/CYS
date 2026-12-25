@@ -55,7 +55,7 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 - **Nút Dụng cụ** cố định góc dưới phải, bung vòng nút to: Nắp bằng, Nắp cheese, Tấm lót, Hộp riêng; chưa làm được thì mờ. Chạm trực tiếp vật 3D: máy ép, ca trà (kéo vào ly để đổ).
 - **Ly đang chọn** đứng 3D trên mặt quầy trước camera, đi theo camera, thấy từng lớp dâng lên; dải dưới có hình nhỏ các ly để đổi.
 - **Dải dưới 2D:** máy in tem (chỗ cũ, vẽ có khối 3D) + tem, các ly đang làm, Đổ bỏ, thẻ công thức, giờ, điểm, tạm dừng; cùng một kiểu nút tròn to (biểu tượng + 1–2 chữ), màu theo loại (lấy xanh lá, bỏ đỏ, xem xám, dụng cụ vàng).
-- **Nhập lượng:** giữ cách theo độ khó, tấm nhỏ ở đáy màn, nút to. Đồ rót (ca trà, ly, ca cà phê, bình kem cheese, bình sữa) có **vạch ml ghi số** (~100 ml một vạch); Dễ/Vừa thêm vạch đích màu, Khó chỉ vạch số. Bình nghiêng 3D khi rót.
+- **Nhập lượng:** làm bằng thao tác tay, không có bảng chọn (`game-thao-tac-tay.md`). Đồ rót (ca trà, ly, ca cà phê, bình kem cheese, bình sữa) có **vạch ml ghi số** (~100 ml một vạch); Dễ/Vừa thêm vạch đích màu, Khó chỉ vạch số. Bình nghiêng 3D khi rót.
 - **Khó:** chạm lại cửa/nắp đang mở để đóng (cánh kéo tủ trà: chạm vào chồng kính nơi cánh đã trượt tới); tủ trà mở cánh này thì cánh kia tự khép (chung ray); mở lâu có vòng đếm giờ đổi màu trên cửa.
 - **Máy yếu:** tự giảm tải khi < 25 khung/giây (native không hạ được độ phân giải: giảm vật/vật liệu, tắt hiệu ứng).
 - **Chủ đề riêng của game** (mọi màn game, không theo chủ đề hồng/xanh của app): kiểu kẹo ngọt game di động nhưng **trong, sạch** (nền sáng, màu tươi vừa phải: bạc hà, vàng xoài, tím nho), tên game là bảng hiệu treo trên quầy, chữ dày có viền + bóng nhiều lớp (lớp 2D), các chữ rơi xuống. Font **Baloo 2** (OFL, có tiếng Việt) cho tên game, nút to, điểm; chữ nhỏ giữ Be Vietnam Pro. Ô "Mini game" ở trang Chức năng hiện bảng tên game thu nhỏ.
@@ -64,16 +64,16 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 
 ### 5.3 Độ khó (cùng thực đơn, đủ size, đủ lựa chọn đường/đá ở mọi độ khó)
 
-|                                               | Dễ                          | Vừa                                    | Khó                              |
-| --------------------------------------------- | --------------------------- | -------------------------------------- | -------------------------------- |
-| Nhập lượng                                    | chọn số bằng nút            | chạm từng vá; giữ để rót, có vạch đích | giữ để rót, chỉ vạch chia của ly |
-| Sai số                                        | rộng                        | vừa                                    | hẹp                              |
-| Thẻ công thức                                 | luôn hiện, bước kế sáng lên | chạm để xem, trừ ít điểm               | chạm để xem, trừ nhiều điểm      |
-| Khách cùng lúc / ly song song                 | 1 / 1                       | 2–3 / 2                                | 3–5 / 3                          |
-| Kiên nhẫn khách                               | dài                         | vừa                                    | ngắn                             |
-| Cửa tủ, nắp khay                              | tự đóng                     | tự đóng                                | phải tự đóng, mở lâu bị trừ      |
-| Ca đặc biệt (vd. không đá → kem để hộp riêng) | không                       | không                                  | có                               |
-| Độ dài ca                                     | 3 phút                      | 4 phút                                 | 5 phút                           |
+|                                               | Dễ                            | Vừa                              | Khó                         |
+| --------------------------------------------- | ----------------------------- | -------------------------------- | --------------------------- |
+| Nhập lượng                                    | thao tác tay, vạch đích có số | thao tác tay, vạch đích không số | thao tác tay, chỉ vạch chia |
+| Sai số                                        | rộng                          | vừa                              | hẹp                         |
+| Thẻ công thức                                 | luôn hiện, bước kế sáng lên   | chạm để xem, trừ ít điểm         | chạm để xem, trừ nhiều điểm |
+| Khách cùng lúc / ly song song                 | 1 / 1                         | 2–3 / 2                          | 3–5 / 3                     |
+| Kiên nhẫn khách                               | dài                           | vừa                              | ngắn                        |
+| Cửa tủ, nắp khay                              | tự đóng                       | tự đóng                          | phải tự đóng, mở lâu bị trừ |
+| Ca đặc biệt (vd. không đá → kem để hộp riêng) | không                         | không                            | có                          |
+| Độ dài ca                                     | 3 phút                        | 4 phút                           | 5 phút                      |
 
 Dễ/Vừa không ra mức đá phải dùng hộp riêng; các bước khác đổi theo đá/đường (vd. trà theo vạch hay theo ml) có ở mọi độ khó.
 
@@ -108,7 +108,7 @@ Nhạc bật/tắt, âm thanh bật/tắt, âm lượng, rung bật/tắt. Quả
 
 ### 5.9 Hướng dẫn
 
-Vài trang theo bố cục bảng Hướng dẫn của app (`DESIGN.md`): mục tiêu, cách nhận đơn, cách pha theo độ khó, chấm điểm.
+10 trang theo bố cục bảng Hướng dẫn của app (`DESIGN.md`), 8 trang đầu minh họa bằng ảnh chụp từ game: mục tiêu, nhận đơn, đi quanh quầy, topping, trà, đong sốt, đá và kem, khuấy/đậy nắp/giao, độ khó, chấm điểm.
 
 ## 6. Kỹ thuật
 

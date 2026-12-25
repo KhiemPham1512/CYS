@@ -98,10 +98,6 @@ describe("cameraFor", () => {
     expect(wide.fov).toBeLessThan(40);
     expect(wide.fov).toBeGreaterThan(cameraFor(3, 0, false).fov - 1e-9);
     expect(lanh.lookAt[0]).toBe(ZONE_X[0]);
-    // Quay lưng luôn dùng khung mặc định.
-    expect(cameraFor(1.1, 0, true).position).toEqual(
-      cameraFor(1.1, 1, true).position.map((v, i) => (i === 0 ? ZONE_X[0] : v))
-    );
   });
 
   it.each([360 / 165, 390 / 209, 360 / 260, 0.8])(
@@ -114,12 +110,6 @@ describe("cameraFor", () => {
       expect(at([0.65, 0.9, 0.35])).toBeLessThan(100);
     }
   );
-
-  it("khi back = true nhìn về z = 3.2", () => {
-    const backCam = cameraFor(1.6, 1, true);
-    expect(backCam.position).toEqual([0, 2.2, 1.5]);
-    expect(backCam.lookAt).toEqual([0, 0.95, 3.2]);
-  });
 
   it("màn dọc có fov lớn hơn màn ngang và luôn kẹp trong [40, 80]", () => {
     const portrait = cameraFor(0.5, 1, false);
@@ -189,11 +179,14 @@ describe("projectToScreen", () => {
     expect(higher.y).toBeLessThan(center.y);
   });
 
-  it("khớp THREE.PerspectiveCamera sai số dưới 0.01 px ở cả 3 khu", () => {
+  it("khớp THREE.PerspectiveCamera sai số dưới 0.01 px ở cả 3 khu và bàn trân châu", () => {
     const width = 390;
     const height = 420;
-    for (const zone of [COLD_ZONE, BENCH_ZONE, TEA_ZONE]) {
-      const pose = cameraFor(width / height, zone, false);
+    const poses = [COLD_ZONE, BENCH_ZONE, TEA_ZONE].map((zone) =>
+      cameraFor(width / height, zone, false)
+    );
+    poses.push(cameraFor(width / height, BENCH_ZONE, true));
+    for (const pose of poses) {
       const [lx, ly, lz] = pose.lookAt;
       const points: readonly [number, number, number][] = [
         [lx, ly, lz],

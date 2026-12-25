@@ -77,7 +77,7 @@ const LID_RIM = (() => {
 })();
 
 /** Nắp đóng: chạm nắp là chạm vật bên dưới. Nắp mở dựng che hàng sau: chỉ Khó mới bắt chạm (để khép). */
-const lidData = (
+export const lidData = (
   open: boolean,
   closable: boolean,
   below: PickTarget,
@@ -539,27 +539,6 @@ export function IceBench3D({
           <cylinderGeometry args={[0.01, 0.024, 0.05, 16]} />
           <meshStandardMaterial color="#3A1D10" roughness={0.4} />
         </mesh>
-      </group>
-    </group>
-  );
-}
-
-/** Khối giữ chỗ cho Tủ trà (x=3.6) và bàn trân châu (z=3.2). */
-export function PlaceholderZones() {
-  return (
-    <group>
-      {/* Bàn trân châu phía sau ở z = 3.2 */}
-      <group position={[0, 0, 3.2]}>
-        <mesh position={[0, 0.45, 0]}>
-          <boxGeometry args={[2.2, 0.9, 1.0]} />
-          <meshStandardMaterial color="#D8C3A8" roughness={0.6} />
-        </mesh>
-        {[-0.55, 0.55].map((px) => (
-          <mesh key={px} position={[px, 1.02, 0]}>
-            <cylinderGeometry args={[0.22, 0.2, 0.24, 16]} />
-            <meshStandardMaterial color="#6D7278" roughness={0.4} />
-          </mesh>
-        ))}
       </group>
     </group>
   );
