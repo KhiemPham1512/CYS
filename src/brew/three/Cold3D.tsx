@@ -13,6 +13,7 @@ export type Cold3DProps = {
 };
 
 const DAMP_LAMBDA = 10;
+const FREEZER_LIFT = 0.24;
 const FRIDGE_SHELL_COLOR = "#EAF4F8";
 const FRIDGE_TRIM_COLOR = "#CFD6DE";
 const FRIDGE_INNER_COLOR = "#F7FBFD";
@@ -506,10 +507,12 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
 /** Món được chạm nhấc lên + nhích về phía camera (khu lạnh, tủ trà). */
 export function Lift({
   lifted,
+  height = 0.08,
   reduceMotion,
   children,
 }: {
   lifted: boolean;
+  height?: number;
   reduceMotion: boolean;
   children: ReactNode;
 }) {
@@ -517,7 +520,7 @@ export function Lift({
 
   useFrame((_, dt) => {
     if (!liftRef.current) return;
-    const targetY = lifted ? 0.08 : 0;
+    const targetY = lifted ? height : 0;
     const targetZ = lifted ? 0.06 : 0;
     if (reduceMotion) {
       liftRef.current.position.y = targetY;
@@ -558,7 +561,11 @@ function ColdItem({
 
   return (
     <group position={[slot.x, slot.y, slot.z]} userData={{ pick }}>
-      <Lift lifted={lifted} reduceMotion={reduceMotion}>
+      <Lift
+        lifted={lifted}
+        height={slot.station === "tu_dong" ? FREEZER_LIFT : undefined}
+        reduceMotion={reduceMotion}
+      >
         <ColdShapeMesh slot={slot} />
       </Lift>
       {/* Vùng chạm vô hình cả ô kệ (raycast vẫn trúng mesh ẩn), món nhỏ vẫn chạm được bằng ngón tay */}
@@ -571,12 +578,13 @@ function ColdItem({
 
 export function Cold3D({ isOpen, lifted, reduceMotion }: Cold3DProps) {
   const layout = useMemo(() => coldLayout(), []);
+  const freezerOpen = isOpen(FREEZER_DOOR_TARGET);
 
   return (
     <group>
       <FreezerMesh
         freezer={layout.freezer}
-        open={isOpen(FREEZER_DOOR_TARGET)}
+        open={freezerOpen}
         reduceMotion={reduceMotion}
       />
       <FridgeMesh
@@ -589,7 +597,9 @@ export function Cold3D({ isOpen, lifted, reduceMotion }: Cold3DProps) {
         <ColdItem
           key={slot.item}
           slot={slot}
-          lifted={lifted === slot.item}
+          lifted={
+            lifted === slot.item || (slot.station === "tu_dong" && freezerOpen)
+          }
           reduceMotion={reduceMotion}
         />
       ))}

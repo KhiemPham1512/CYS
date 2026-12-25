@@ -451,32 +451,9 @@ describe("pickAction", () => {
     expect(rOpened.scoop).toEqual({ item: "hat_sen", ready: false });
   });
 
-  it("item kem_vani có door cua_tu_dong và giữ panel", () => {
+  it("itemsAt(tu_lanh) và itemsAt(tu_dong): isScoop trả scoop, kem/khoai môn mở màn phóng to, chất lỏng trả bottle", () => {
     const de = makeState("de");
-    const rDe = pickAction({ kind: "item", item: "kem_vani" }, de);
-    expect(rDe.actions).toEqual([]);
-    expect(rDe.panel).toEqual({
-      key: "mon_kem_vani",
-      title: INGREDIENTS.kem_vani.name,
-      items: ["kem_vani"],
-      door: "cua_tu_dong",
-    });
-    expect(rDe.lift).toBe("kem_vani");
-    expect(rDe.scoop).toBeUndefined();
-
-    const kho = makeState("kho");
-    const rKho = pickAction({ kind: "item", item: "kem_vani" }, kho);
-    expect(rKho.actions).toEqual([
-      { type: "door", door: "cua_tu_dong", open: true },
-    ]);
-    expect(rKho.panel?.door).toBe("cua_tu_dong");
-    expect(rKho.lift).toBe("kem_vani");
-    expect(rKho.scoop).toBeUndefined();
-  });
-
-  it("itemsAt(tu_lanh) và itemsAt(tu_dong): isScoop trả scoop, kem/khoai môn giữ panel, chất lỏng trả bottle", () => {
-    const de = makeState("de");
-    const panelItems = new Set<IngredientId>([
+    const zoomItems = new Set<IngredientId>([
       "khoai_mon",
       "kem_cheese",
       "kem_vani",
@@ -484,8 +461,6 @@ describe("pickAction", () => {
     for (const station of ["tu_lanh", "tu_dong"] as const) {
       const items = itemsAt(station);
       expect(items.length).toBeGreaterThan(0);
-      const expectedDoor =
-        station === "tu_lanh" ? "cua_tu_lanh" : "cua_tu_dong";
       for (const item of items) {
         const r = pickAction({ kind: "item", item }, de);
         expect(r.actions).toEqual([]);
@@ -494,15 +469,11 @@ describe("pickAction", () => {
           expect(r.panel).toBeUndefined();
           expect(r.bottle).toBeUndefined();
           expect(r.scoop).toEqual({ item, ready: false });
-        } else if (panelItems.has(item)) {
+        } else if (zoomItems.has(item)) {
           expect(r.scoop).toBeUndefined();
           expect(r.bottle).toBeUndefined();
-          expect(r.panel).toEqual({
-            key: `mon_${item}`,
-            title: INGREDIENTS[item].name,
-            items: [item],
-            door: expectedDoor,
-          });
+          expect(r.panel).toBeUndefined();
+          expect(r.zoom).toBe(item);
         } else {
           expect(r.scoop).toBeUndefined();
           expect(r.panel).toBeUndefined();
@@ -866,7 +837,7 @@ describe("pickAction", () => {
     ).toEqual({ actions: [], bottle: "nuoc_dao" });
   });
 
-  it("kem_cheese, khoai_mon, kem_vani giữ nguyên panel ở Dễ và Khó", () => {
+  it("kem_cheese, khoai_mon, kem_vani mở màn phóng to; Khó thì mở cửa tủ trước", () => {
     const de = makeState("de");
     const kho = makeState("kho");
     for (const [item, door] of [
@@ -876,22 +847,12 @@ describe("pickAction", () => {
     ] as const) {
       expect(pickAction({ kind: "item", item }, de)).toEqual({
         actions: [],
-        panel: {
-          key: `mon_${item}`,
-          title: INGREDIENTS[item].name,
-          items: [item],
-          door,
-        },
+        zoom: item,
         lift: item,
       });
       expect(pickAction({ kind: "item", item }, kho)).toEqual({
         actions: [{ type: "door", door, open: true }],
-        panel: {
-          key: `mon_${item}`,
-          title: INGREDIENTS[item].name,
-          items: [item],
-          door,
-        },
+        zoom: item,
         lift: item,
       });
     }

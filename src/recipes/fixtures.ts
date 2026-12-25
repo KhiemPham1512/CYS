@@ -252,6 +252,27 @@ export const FIXTURE_RECIPES: Recipe[] = [
     ],
     notes: [],
   },
+  {
+    id: "fx-khoai-may",
+    name: "Khoai Mây Thử",
+    group: "Sữa mẫu",
+    sort: 7,
+    sizes: ["M"],
+    sugars: [100],
+    ices: ["binhthuong"],
+    addons: false,
+    steps: [
+      { kind: "cup" },
+      {
+        kind: "topping",
+        item: "khoai_mon",
+        amount: { n: 1.5, unit: "va" },
+      },
+      { kind: "pour", item: "sua_tuoi", amount: { n: 150, unit: "ml" } },
+      { kind: "seal" },
+    ],
+    notes: [],
+  },
 ];
 
 export const FIXTURE_DOSES: ToppingDose[] = [

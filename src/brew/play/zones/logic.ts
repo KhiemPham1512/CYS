@@ -45,7 +45,6 @@ export const DISCRETE: readonly PlanUnit[] = [
   "cai",
 ];
 
-// khoai_mon làm ở phần sau; bàn trân châu cũng là topping nên cùng cơ chế múc từng phần.
 export const isScoop = (item: IngredientId): boolean =>
   (INGREDIENTS[item].kind === "topping" && item !== "khoai_mon") ||
   item === "lat_chanh";
@@ -53,17 +52,27 @@ export const isScoop = (item: IngredientId): boolean =>
 const scoopUnit = (plan: Plan): Unit =>
   DISCRETE.includes(plan.unit) ? (plan.unit as Unit) : "va";
 
+export function partAction(
+  s: GameState,
+  item: IngredientId,
+  n: number
+): GameAction {
+  const plan = planFor(s, item);
+  const type = plan.kind === "add" ? "add" : "topping";
+  return { type, item, amount: { n, unit: scoopUnit(plan) }, part: true };
+}
+
 export function scoopAction(
   s: GameState,
   item: IngredientId,
   half = false
 ): GameAction {
-  const plan = planFor(s, item);
-  const type = plan.kind === "add" ? "add" : "topping";
-  const unit = scoopUnit(plan);
-  const n = half && unit === "va" ? 0.5 : 1;
-  return { type, item, amount: { n, unit }, part: true };
+  const whole = scoopUnit(planFor(s, item)) !== "va";
+  return partAction(s, item, half && !whole ? 0.5 : 1);
 }
+
+export const scoopUnitText = (s: GameState, item: IngredientId): string =>
+  unitText(scoopUnit(planFor(s, item)));
 
 export function scoopText(s: GameState, item: IngredientId): string {
   const plan = planFor(s, item);
