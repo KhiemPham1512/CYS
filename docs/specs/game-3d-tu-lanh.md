@@ -1,5 +1,7 @@
 # Tủ lạnh đứng + tủ đông 3D (G15c lát 2, spec game-pha-che §5.2b)
 
+> Từ G16 (`game-thao-tac-tay.md`) `ItemSheet`, `ZonePreview` và `PlaceholderZones` đã xóa; chạm món là lấy thẳng, không mở bảng.
+
 Thay lớp 2D cũ (`ColdZone`) ở khu 0 (`ZONE_X[0] = -3.6`) bằng cảnh 3D: tủ lạnh đứng 2 cánh kính bản lề, tủ đông nằm nắp lật bên phải (gờ trước cho ly đứng). Chạm cửa/nắp để mở/đóng, chạm thẳng món trên kệ → món nhấc lên + tên hiện ~1 giây + mở `ItemSheet` một món (nhập lượng như cũ). Lõi `src/brew/engine/` KHÔNG đổi; mọi thao tác vẫn qua `dispatch(GameAction)`. Thiết kế chung (tọa độ, camera, chạm/vuốt): `docs/specs/game-3d-lat-dau.md`.
 
 **Vì sao tủ rộng, thấp tầng:** vùng cảnh 3D nằm giữa dải khách và dải dưới; ở Dễ (thêm làn bong bóng) nó chỉ ~390 × 209 px, khung nằm ngang. Bản đầu (tủ hẹp 0.9 m, 4 tầng, camera chung với Bàn đá) cho mỗi món ~30 px, không chạm nổi bằng ngón tay. Bản này: tủ 1.5 m, 3 tầng × 5 ô, chân máy nén cao 0.5 nên 3 tầng kệ ngang tầm camera, camera riêng khớp cả bề ngang lẫn bề cao kệ → mỗi ô ~50 px (đo trên web 22/12/2026).

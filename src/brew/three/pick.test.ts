@@ -76,7 +76,7 @@ function makeState(difficulty: Difficulty): GameState {
 }
 
 describe("pickAction", () => {
-  it("khay ở Dễ/Vừa: chưa mở trả openLocal và ready:false, đã mở trả ready:true, không panel", () => {
+  it("khay ở Dễ/Vừa: chưa mở trả openLocal và ready:false, đã mở trả ready:true", () => {
     for (const diff of ["de", "vua"] as const) {
       const s = makeState(diff);
       const r0Closed = pickAction(
@@ -87,7 +87,6 @@ describe("pickAction", () => {
       expect(r0Closed.actions).toEqual([]);
       expect(r0Closed.openLocal).toBe("khay0");
       expect(r0Closed.scoop).toEqual({ item: "thach_dua", ready: false });
-      expect(r0Closed.panel).toBeUndefined();
       expect(r0Closed.needTem).toBeUndefined();
 
       const r0Open = pickAction(
@@ -100,9 +99,7 @@ describe("pickAction", () => {
       expect(r0Open.actions).toEqual([]);
       expect(r0Open.openLocal).toBeUndefined();
       expect(r0Open.scoop).toEqual({ item: "thach_dua", ready: true });
-      expect(r0Open.panel).toBeUndefined();
 
-      // Ô 6 là đào miếng: cũng bỏ panel, chỉ trả scoop dao_mieng.
       const r6Closed = pickAction(
         { kind: "tray", index: 6 },
         s,
@@ -111,7 +108,6 @@ describe("pickAction", () => {
       expect(r6Closed.actions).toEqual([]);
       expect(r6Closed.openLocal).toBe("khay6");
       expect(r6Closed.scoop).toEqual({ item: "dao_mieng", ready: false });
-      expect(r6Closed.panel).toBeUndefined();
 
       const r6Open = pickAction(
         { kind: "tray", index: 6 },
@@ -123,11 +119,10 @@ describe("pickAction", () => {
       expect(r6Open.actions).toEqual([]);
       expect(r6Open.openLocal).toBeUndefined();
       expect(r6Open.scoop).toEqual({ item: "dao_mieng", ready: true });
-      expect(r6Open.panel).toBeUndefined();
     }
   });
 
-  it("khay ở Khó dùng toppingLayout truyền vào và không mở panel", () => {
+  it("khay ở Khó dùng toppingLayout truyền vào", () => {
     const customLayout: IngredientId[] = [
       "hat_e",
       ...DEFAULT_TOPPING_LAYOUT.slice(1),
@@ -139,7 +134,6 @@ describe("pickAction", () => {
     ]);
     expect(r.scoop).toEqual({ item: "hat_e", ready: false });
     expect(r.openLocal).toBeUndefined();
-    expect(r.panel).toBeUndefined();
   });
 
   it("khay ở Khó: cửa đóng → mở nắp & ready:false, cửa đã mở → actions rỗng & ready:true", () => {
@@ -154,7 +148,6 @@ describe("pickAction", () => {
     ]);
     expect(rClosed.scoop).toEqual({ item: "thach_q", ready: false });
     expect(rClosed.openLocal).toBeUndefined();
-    expect(rClosed.panel).toBeUndefined();
 
     const opened = reduce(closed, {
       type: "door",
@@ -169,10 +162,9 @@ describe("pickAction", () => {
     expect(rOpened.actions).toEqual([]);
     expect(rOpened.scoop).toEqual({ item: "thach_q", ready: true });
     expect(rOpened.openLocal).toBeUndefined();
-    expect(rOpened.panel).toBeUndefined();
   });
 
-  it("station ngan_sot đóng mở ngăn không panel; thung_da trả ice và không panel", () => {
+  it("station ngan_sot đóng mở ngăn; thung_da trả ice", () => {
     const de = makeState("de");
     const rSotDe = pickAction(
       { kind: "station", station: "ngan_sot" },
@@ -181,7 +173,6 @@ describe("pickAction", () => {
     );
     expect(rSotDe).toEqual({ actions: [], toggle: "ngan_sot" });
     expect(rSotDe.ice).toBeUndefined();
-    expect(rSotDe.panel).toBeUndefined();
 
     const rDaDeClosed = pickAction(
       { kind: "station", station: "thung_da" },
@@ -191,7 +182,6 @@ describe("pickAction", () => {
     expect(rDaDeClosed.actions).toEqual([]);
     expect(rDaDeClosed.openLocal).toBe("thung_da");
     expect(rDaDeClosed.ice).toEqual({ ready: false });
-    expect(rDaDeClosed.panel).toBeUndefined();
 
     const rDaDeOpen = pickAction(
       { kind: "station", station: "thung_da" },
@@ -203,7 +193,6 @@ describe("pickAction", () => {
     expect(rDaDeOpen.actions).toEqual([]);
     expect(rDaDeOpen.openLocal).toBeUndefined();
     expect(rDaDeOpen.ice).toEqual({ ready: true });
-    expect(rDaDeOpen.panel).toBeUndefined();
 
     const kho = makeState("kho");
     const rSotKho = pickAction(
@@ -214,7 +203,6 @@ describe("pickAction", () => {
     expect(rSotKho).toEqual({
       actions: [{ type: "door", door: "cua_ngan_sot", open: true }],
     });
-    expect(rSotKho.panel).toBeUndefined();
 
     const sotOpened = reduce(kho, {
       type: "door",
@@ -229,7 +217,6 @@ describe("pickAction", () => {
     expect(rSotKhoOpen).toEqual({
       actions: [{ type: "door", door: "cua_ngan_sot", open: false }],
     });
-    expect(rSotKhoOpen.panel).toBeUndefined();
 
     const rDaKho = pickAction(
       { kind: "station", station: "thung_da" },
@@ -241,7 +228,6 @@ describe("pickAction", () => {
     ]);
     expect(rDaKho.ice).toEqual({ ready: false });
     expect(rDaKho.openLocal).toBeUndefined();
-    expect(rDaKho.panel).toBeUndefined();
 
     const daOpened = reduce(kho, {
       type: "door",
@@ -255,7 +241,6 @@ describe("pickAction", () => {
     );
     expect(rDaKhoOpen.actions).toEqual([]);
     expect(rDaKhoOpen.ice).toEqual({ ready: true });
-    expect(rDaKhoOpen.panel).toBeUndefined();
   });
 
   it("trayLid và iceLid: Khó đóng nắp khi đang mở, còn lại rỗng", () => {
@@ -304,7 +289,7 @@ describe("pickAction", () => {
     });
   });
 
-  it("socola trả bottle sot_socola, không cửa và không panel", () => {
+  it("socola trả bottle sot_socola, không cửa", () => {
     for (const diff of ["de", "kho"] as const) {
       const r = pickAction(
         { kind: "socola" },
@@ -316,7 +301,6 @@ describe("pickAction", () => {
         bottle: "sot_socola",
         lift: "sot_socola",
       });
-      expect(r.panel).toBeUndefined();
     }
     expect(
       pickAction(
@@ -356,18 +340,16 @@ describe("pickAction", () => {
     expect(noTem).toEqual({ actions: [], needTem: true });
   });
 
-  it("door ở Dễ: actions rỗng, toggle đúng station, không panel", () => {
+  it("door ở Dễ: actions rỗng, toggle đúng station", () => {
     const de = makeState("de");
     const rLanh = pickAction({ kind: "door", station: "tu_lanh" }, de);
     expect(rLanh.actions).toEqual([]);
     expect(rLanh.toggle).toBe("tu_lanh");
-    expect(rLanh.panel).toBeUndefined();
     expect(rLanh.lift).toBeUndefined();
 
     const rDong = pickAction({ kind: "door", station: "tu_dong" }, de);
     expect(rDong.actions).toEqual([]);
     expect(rDong.toggle).toBe("tu_dong");
-    expect(rDong.panel).toBeUndefined();
     expect(rDong.lift).toBeUndefined();
   });
 
@@ -378,7 +360,6 @@ describe("pickAction", () => {
     expect(rLanhClosed.actions).toEqual([
       { type: "door", door: "cua_tu_lanh", open: true },
     ]);
-    expect(rLanhClosed.panel).toBeUndefined();
     expect(rLanhClosed.toggle).toBeUndefined();
 
     const lanhOpened = reduce(kho, {
@@ -393,14 +374,12 @@ describe("pickAction", () => {
     expect(rLanhOpened.actions).toEqual([
       { type: "door", door: "cua_tu_lanh", open: false },
     ]);
-    expect(rLanhOpened.panel).toBeUndefined();
     expect(rLanhOpened.toggle).toBeUndefined();
 
     const rDongClosed = pickAction({ kind: "door", station: "tu_dong" }, kho);
     expect(rDongClosed.actions).toEqual([
       { type: "door", door: "cua_tu_dong", open: true },
     ]);
-    expect(rDongClosed.panel).toBeUndefined();
     expect(rDongClosed.toggle).toBeUndefined();
 
     const dongOpened = reduce(kho, {
@@ -415,27 +394,24 @@ describe("pickAction", () => {
     expect(rDongOpened.actions).toEqual([
       { type: "door", door: "cua_tu_dong", open: false },
     ]);
-    expect(rDongOpened.panel).toBeUndefined();
     expect(rDongOpened.toggle).toBeUndefined();
   });
 
-  it("item topping tủ lạnh ở Dễ: actions rỗng, lift đúng item, trả scoop ready:false, không panel", () => {
+  it("item topping tủ lạnh ở Dễ: actions rỗng, lift đúng item, trả scoop ready:false", () => {
     const de = makeState("de");
     const r = pickAction({ kind: "item", item: "hat_sen" }, de);
     expect(r.actions).toEqual([]);
-    expect(r.panel).toBeUndefined();
     expect(r.lift).toBe("hat_sen");
     expect(r.scoop).toEqual({ item: "hat_sen", ready: false });
     expect(r.toggle).toBeUndefined();
   });
 
-  it("item topping tủ lạnh ở Khó: cửa đóng → action mở cua_tu_lanh; trả scoop ready:false, không panel", () => {
+  it("item topping tủ lạnh ở Khó: cửa đóng → action mở cua_tu_lanh; trả scoop ready:false", () => {
     const closed = makeState("kho");
     const rClosed = pickAction({ kind: "item", item: "hat_sen" }, closed);
     expect(rClosed.actions).toEqual([
       { type: "door", door: "cua_tu_lanh", open: true },
     ]);
-    expect(rClosed.panel).toBeUndefined();
     expect(rClosed.lift).toBe("hat_sen");
     expect(rClosed.scoop).toEqual({ item: "hat_sen", ready: false });
 
@@ -446,7 +422,6 @@ describe("pickAction", () => {
     });
     const rOpened = pickAction({ kind: "item", item: "hat_sen" }, opened);
     expect(rOpened.actions).toEqual([]);
-    expect(rOpened.panel).toBeUndefined();
     expect(rOpened.lift).toBe("hat_sen");
     expect(rOpened.scoop).toEqual({ item: "hat_sen", ready: false });
   });
@@ -466,17 +441,14 @@ describe("pickAction", () => {
         expect(r.actions).toEqual([]);
         expect(r.lift).toBe(item);
         if (station === "tu_lanh" && TU_LANH_SCOOPS.has(item)) {
-          expect(r.panel).toBeUndefined();
           expect(r.bottle).toBeUndefined();
           expect(r.scoop).toEqual({ item, ready: false });
         } else if (zoomItems.has(item)) {
           expect(r.scoop).toBeUndefined();
           expect(r.bottle).toBeUndefined();
-          expect(r.panel).toBeUndefined();
           expect(r.zoom).toBe(item);
         } else {
           expect(r.scoop).toBeUndefined();
-          expect(r.panel).toBeUndefined();
           expect(r.bottle).toBe(item);
         }
       }
@@ -490,15 +462,12 @@ describe("pickAction", () => {
     expect(r.tea).toBe("hong_tra_co");
     expect(r.openLocal).toBe("cua_tu_tra_trai");
     expect(r.shut).toBe("cua_tu_tra_phai");
-    expect(r.panel).toBeUndefined();
     expect(r.lift).toBeUndefined();
 
-    // Mọi bình trà ở tủ trà đều trả tea và không mở panel.
     for (const item of itemsAt("tu_tra")) {
       if (INGREDIENTS[item].kind !== "tea") continue;
       const res = pickAction({ kind: "item", item }, de);
       expect(res.tea).toBe(item);
-      expect(res.panel).toBeUndefined();
       expect(res.lift).toBeUndefined();
     }
 
@@ -545,7 +514,6 @@ describe("pickAction", () => {
       bottle: "nuoc_loc",
       lift: "nuoc_loc",
     });
-    expect(wCc.panel).toBeUndefined();
   });
 
   it("thùng tủ trà ở Khó: cánh đóng thì mở cánh này, trả tea; nuoc_loc theo cc/khác", () => {
@@ -558,14 +526,11 @@ describe("pickAction", () => {
     expect(r.tea).toBe("bi_dao");
     expect(r.openLocal).toBeUndefined();
     expect(r.shut).toBeUndefined();
-    expect(r.panel).toBeUndefined();
     expect(r.lift).toBeUndefined();
 
-    // Cánh đã mở: không gửi action cửa, vẫn trả tea và không panel/lift.
     const rOpen = pickAction({ kind: "item", item: "hong_tra_khong" }, s);
     expect(rOpen.actions).toEqual([]);
     expect(rOpen.tea).toBe("hong_tra_khong");
-    expect(rOpen.panel).toBeUndefined();
     expect(rOpen.lift).toBeUndefined();
 
     expect(pickAction({ kind: "item", item: "nuoc_loc" }, s)).toEqual({
@@ -581,7 +546,6 @@ describe("pickAction", () => {
       bottle: "nuoc_loc",
       lift: "nuoc_loc",
     });
-    expect(wCc.panel).toBeUndefined();
   });
 
   it("chạm cánh kính tủ trà: Dễ đổi cục bộ (khép cánh kia), Khó mở/đóng qua lõi", () => {
@@ -608,11 +572,10 @@ describe("pickAction", () => {
     ).toEqual([{ type: "door", door: "cua_tu_tra_trai", open: true }]);
   });
 
-  it("ca trà trả pitcher: true không panel ở Dễ và Khó; máy ép gửi action ép ly", () => {
+  it("ca trà trả pitcher: true ở Dễ và Khó; máy ép gửi action ép ly", () => {
     for (const diff of ["de", "kho"] as const) {
       const r = pickAction({ kind: "pitcher" }, makeState(diff));
       expect(r).toEqual({ actions: [], pitcher: true });
-      expect(r.panel).toBeUndefined();
     }
     expect(pickAction({ kind: "sealer" }, makeState("de"))).toEqual({
       actions: [{ type: "seal" }],
@@ -628,7 +591,7 @@ describe("pickAction", () => {
     }
   });
 
-  it("item trong ngan_sot trả bottle + lift không panel, Dễ mở cục bộ ngan_sot, Khó theo cua_ngan_sot", () => {
+  it("item trong ngan_sot trả bottle + lift, Dễ mở cục bộ ngan_sot, Khó theo cua_ngan_sot", () => {
     const de = makeState("de");
     const khoClosed = makeState("kho");
     const khoOpen = reduce(khoClosed, {
@@ -656,7 +619,7 @@ describe("pickAction", () => {
     }
   });
 
-  it("chất lỏng ở tu_lanh ở Khó: mở cua_tu_lanh khi đóng, trả bottle + lift không panel", () => {
+  it("chất lỏng ở tu_lanh ở Khó: mở cua_tu_lanh khi đóng, trả bottle + lift", () => {
     const khoClosed = makeState("kho");
     const khoOpen = reduce(khoClosed, {
       type: "door",
@@ -684,7 +647,7 @@ describe("pickAction", () => {
     }
   });
 
-  it("item sot_socola trả bottle + lift không panel", () => {
+  it("item sot_socola trả bottle + lift", () => {
     for (const diff of ["de", "kho"] as const) {
       expect(
         pickAction({ kind: "item", item: "sot_socola" }, makeState(diff))
@@ -856,6 +819,60 @@ describe("pickAction", () => {
         lift: item,
       });
     }
+  });
+});
+
+describe("bàn trân châu", () => {
+  const pot = { kind: "pearl", item: "tc_duong_den" } as const;
+  const lid = { kind: "pearlLid", item: "tc_duong_den" } as const;
+
+  it("Dễ/Vừa: chạm lần đầu mở nắp cục bộ, nắp mở rồi thì múc", () => {
+    for (const d of ["de", "vua"] as const) {
+      const s = makeState(d);
+      expect(pickAction(pot, s)).toEqual({
+        actions: [],
+        openLocal: "nap_ban_tc_duong_den",
+        scoop: { item: "tc_duong_den", ready: false },
+      });
+      const open = new Set(["nap_ban_tc_duong_den"]);
+      expect(isTargetOpen(pot, s, open)).toBe(true);
+      expect(isTargetOpen({ kind: "pearl", item: "banh_vuong" }, s, open)).toBe(
+        false
+      );
+      expect(pickAction(pot, s, undefined, undefined, open)).toEqual({
+        actions: [],
+        scoop: { item: "tc_duong_den", ready: true },
+      });
+      expect(pickAction(lid, s)).toEqual({ actions: [] });
+    }
+  });
+
+  it("Khó: nắp mở và đóng qua lõi", () => {
+    const s = makeState("kho");
+    const open = { type: "door", door: "nap_ban_tc_duong_den", open: true };
+    expect(pickAction(pot, s)).toEqual({
+      actions: [open],
+      scoop: { item: "tc_duong_den", ready: false },
+    });
+    const s1 = reduce(s, {
+      type: "door",
+      door: "nap_ban_tc_duong_den",
+      open: true,
+    });
+    expect(isTargetOpen(pot, s1)).toBe(true);
+    expect(pickAction(pot, s1)).toEqual({
+      actions: [],
+      scoop: { item: "tc_duong_den", ready: true },
+    });
+    expect(pickAction(lid, s1)).toEqual({
+      actions: [{ ...open, open: false }],
+    });
+    expect(pickAction(lid, s)).toEqual({ actions: [] });
+  });
+
+  it("giữ ngón tay thì biết tên món", () => {
+    expect(targetItem(pot)).toBe("tc_duong_den");
+    expect(targetItem(lid)).toBeUndefined();
   });
 });
 

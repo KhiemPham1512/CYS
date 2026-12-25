@@ -1,12 +1,12 @@
-// Hướng dẫn game theo bố cục bảng Hướng dẫn của app (DESIGN.md): nền `night`, khung minh họa 4:5 nền surface
-// có 4 góc viền màu nhấn, chú thích bên dưới, thanh trang (vạch + hình thoi) và mũi tên, trang cuối nút Xong.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Easing,
+  Image,
   ScrollView,
   useWindowDimensions,
   View,
+  type ImageSourcePropType,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themedStyles } from "../../theme/themedStyles";
@@ -16,71 +16,82 @@ import { Glyph } from "../../ui/icons";
 import { useReduceMotion } from "../../ui/motion";
 import { Pressable } from "../../ui/Pressable";
 import { Text } from "../../ui/Text";
-import type { IngredientId } from "../../recipes/ingredients";
-import { CupStackArt, IngredientIcon, LabelPrinterArt } from "../art";
-import { CustomerSprite } from "../characters/CustomerSprite";
-import { ROSTER } from "../characters/roster";
 import { Star } from "./ui";
 
 const INK = "#FFFFFF";
 const SOFT = "rgba(255, 255, 255, 0.8)";
 const FAINT = "rgba(255, 255, 255, 0.42)";
-const SHOWCASE: IngredientId[] = ["hong_tra_co", "tc_3q", "thach_dua", "aiyu"];
 
 type Page = { title: string; caption: string; art: (w: number) => ReactNode };
+
+const shot = (source: ImageSourcePropType) => (w: number) => (
+  <Image
+    source={source}
+    style={{ width: w, height: w * 1.25 }}
+    resizeMode="cover"
+    accessible={false}
+  />
+);
 
 const PAGES: Page[] = [
   {
     title: "Mục tiêu",
     caption:
-      "Một ca là vài phút đứng quầy một mình. Pha đúng Công thức, giao đúng khách; giao càng nhanh càng được nhiều điểm.",
-    art: (w) => (
-      <CustomerSprite characterId={ROSTER[0].id} mood="happy" size={w * 0.6} />
-    ),
+      "Một ca là vài phút đứng quầy một mình. Pha đúng Công thức rồi giao đúng khách. Giao càng sớm càng nhiều điểm.",
+    art: shot(require("../../../assets/brew/help/khach.webp")),
   },
   {
     title: "Nhận đơn",
     caption:
-      "Chạm khách để in tem. Chạm tem để lấy ly đúng size và dán tem; lấy sai size bị trừ điểm.",
-    art: (w) => (
-      <View style={{ alignItems: "center", gap: 12 }}>
-        <LabelPrinterArt width={w * 0.5} height={w * 0.32} printing />
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
-          <CupStackArt size="M" width={w * 0.18} />
-          <CupStackArt size="L" width={w * 0.22} />
-        </View>
-      </View>
-    ),
+      "Khách có dấu chấm than đang chờ gọi món, chạm vào khách để in tem. Sau đó chạm chồng ly sáng lên ở bàn đá để lấy ly và dán tem. Lấy sai size bị trừ điểm.",
+    art: shot(require("../../../assets/brew/help/don.webp")),
   },
   {
-    title: "Pha chế",
+    title: "Đi quanh quầy",
     caption:
-      "Làm từng bước theo thứ tự Công thức vào ly đang chọn. Vuốt ngang qua tủ lạnh, bàn đá, tủ trà; vuốt lên ở bàn đá để quay sang bàn trân châu, vuốt xuống để quay lại. Tới bước khuấy, lắc, dầm thì bấm bong bóng hiện cạnh ly. Ép nắp xong thì chạm khách để giao.",
-    art: (w) => (
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 12,
-          justifyContent: "center",
-        }}
-      >
-        {SHOWCASE.map((id) => (
-          <IngredientIcon key={id} id={id} size={w * 0.3} />
-        ))}
-      </View>
-    ),
+      "Vuốt ngang để sang tủ lạnh hoặc tủ trà. Ở bàn đá, vuốt lên để quay ra bàn trân châu, vuốt xuống để quay lại.",
+    art: shot(require("../../../assets/brew/help/khu.webp")),
+  },
+  {
+    title: "Topping",
+    caption:
+      "Nhấn lần đầu để mở nắp, từ lần sau mỗi lần nhấn là một vá. Nút ½ thêm nửa vá. Quên tên món thì nhấn giữ để xem.",
+    art: shot(require("../../../assets/brew/help/topping.webp")),
+  },
+  {
+    title: "Trà",
+    caption:
+      "Nhấn thùng trà để cầm ca. Giữ ngón trên thùng để múc, đủ thì kéo thẳng ca vào ly; buông tay khi còn trên thùng là trà đổ lại. Nếu Công thức ghi theo vạch ly thì màn rót mở ra: kéo ca lại gần ly, tới vạch thì buông.",
+    art: shot(require("../../../assets/brew/help/tra.webp")),
+  },
+  {
+    title: "Đong sốt, sữa",
+    caption:
+      "Chạm chai rồi chọn cúp 50, 100 hoặc 500 cc. Kéo chai lại gần cúp và giữ để rót, xong thì kéo chai vào dấu X. Cúp đã đong nằm ở góc trên, kéo vào ly để đổ.",
+    art: shot(require("../../../assets/brew/help/sot.webp")),
+  },
+  {
+    title: "Đá và kem",
+    caption:
+      "Nhấn giữ thùng đá thì đá dâng lên trong ly, buông tay là dừng. Kem vani và khoai môn: quẹt trên mặt hộp rồi kéo vào ly. Kem cheese: kéo bình lại gần ly và giữ để rót.",
+    art: shot(require("../../../assets/brew/help/kem.webp")),
+  },
+  {
+    title: "Khuấy, đậy nắp, giao",
+    caption:
+      "Tới bước khuấy, lắc hoặc dầm thì bấm bong bóng cạnh ly. Nắp, tấm lót, hộp riêng nằm trong nút Dụng cụ, máy ép đứng cạnh tủ trà. Xong ly thì chạm khách để giao.",
+    art: shot(require("../../../assets/brew/help/giao.webp")),
   },
   {
     title: "Theo độ khó",
     caption:
-      "Dễ: chọn lượng bằng nút, thẻ công thức luôn hiện. Vừa: chạm từng vá, giữ để rót tới vạch đích; xem thẻ bị trừ ít điểm. Khó: tự canh vạch chia của ly, tự đóng cửa tủ và nắp khay; xem thẻ bị trừ nhiều điểm.",
+      "Dễ: thẻ công thức luôn hiện, vạch đích có ghi số. Vừa: có vạch đích, xem thẻ bị trừ ít điểm. Khó: chỉ có vạch chia, phải tự đóng cửa tủ và nắp khay, xem thẻ bị trừ nhiều điểm.",
     art: () => <Levels />,
   },
   {
     title: "Chấm điểm",
     caption:
-      "Sai thứ tự, sai nguyên liệu hay lệch lượng nhiều bị trừ điểm, vẫn làm tiếp được. Đổ bỏ để làm lại ly (trừ nhẹ). Khách chờ quá lâu sẽ bỏ đi. Khách đặc biệt boa gấp đôi. Hết ca được 1 tới 3 sao.",
+      "Sai thứ tự, sai nguyên liệu hay lệch lượng nhiều bị trừ điểm, vẫn làm tiếp được. Đổ bỏ để làm lại ly (trừ nhẹ). Khách chờ quá lâu sẽ bỏ đi. Khách đặc biệt boa gấp đôi. Hết ca được tối đa 3 sao.",
     art: (w) => <Stars size={w * 0.22} />,
   },
 ];
@@ -132,7 +143,6 @@ export function Help({ onClose }: { onClose: () => void }) {
   const slide = useRef(new Animated.Value(1)).current;
   const last = page === PAGES.length - 1;
   const p = PAGES[page];
-  // Khung 4:5 vừa bề ngang và còn chỗ cho chú thích + thanh trang.
   const frameW = Math.min(width - 48, 420, (height - top - bottom - 260) * 0.8);
 
   useEffect(() => {
@@ -195,6 +205,7 @@ export function Help({ onClose }: { onClose: () => void }) {
         ]}
       >
         <View style={[styles.frame, { width: frameW, height: frameW * 1.25 }]}>
+          {p.art(frameW)}
           {(["tl", "tr", "bl", "br"] as const).map((k) => (
             <View
               key={k}
@@ -205,8 +216,6 @@ export function Help({ onClose }: { onClose: () => void }) {
               ]}
             />
           ))}
-          {p.art(frameW)}
-          {/* Chạm nửa trái/phải khung để lật trang. */}
           <View style={styles.halves}>
             <Pressable
               style={styles.half}
@@ -335,14 +344,15 @@ const styles = themedStyles((c: Palette) => ({
     paddingHorizontal: 12,
     minHeight: 56,
   },
-  ticks: { flexDirection: "row", alignItems: "center" },
+  ticks: { flex: 1, flexDirection: "row", justifyContent: "center" },
   tickHit: {
-    width: 36,
+    flex: 1,
+    maxWidth: 36,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-  tick: { width: 22, height: 3, borderRadius: 1.5, backgroundColor: FAINT },
+  tick: { width: "60%", height: 3, borderRadius: 1.5, backgroundColor: FAINT },
   diamond: { width: 12, height: 12, transform: [{ rotate: "45deg" }] },
   done: {
     minHeight: 44,

@@ -1,22 +1,8 @@
-// Bản xem thử của phiên G6 (mở bằng ?brewdev=art trên web khi phát triển): mọi hình của quầy, ly, nguyên liệu.
 import { View } from "react-native";
 import { Text } from "../../ui/Text";
-import {
-  DEFAULT_TOPPING_LAYOUT,
-  INGREDIENTS,
-  type IngredientId,
-  type StationId,
-  type ZoneId,
-} from "../../recipes/ingredients";
+import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import type { Cup, PerformedStep } from "../engine/types";
-import {
-  CupArt,
-  CupStackArt,
-  IngredientIcon,
-  LabelPrinterArt,
-  StationArt,
-  ZoneBackdrop,
-} from "./index";
+import { CupArt, CupStackArt, IngredientIcon, LabelPrinterArt } from "./index";
 
 const cup = (
   size: Cup["size"],
@@ -88,19 +74,6 @@ const CUPS: { title: string; cup: Cup; target?: number }[] = [
   },
 ];
 
-const STATIONS: StationId[] = [
-  "tu_lanh",
-  "tu_dong",
-  "ngan_sot",
-  "khay_topping",
-  "thung_da",
-  "ke_dung_cu",
-  "tu_tra",
-  "may_ep",
-  "ban_tran_chau",
-];
-const ZONES: ZoneId[] = ["lanh", "da", "tra", "tranchau"];
-
 const row = { flexDirection: "row", flexWrap: "wrap", gap: 12 } as const;
 const h = {
   fontSize: 18,
@@ -144,50 +117,6 @@ export function ArtPreview() {
           <LabelPrinterArt width={100} height={100} printing />
           <Text style={cap}>Máy in tem (chờ / đang in)</Text>
         </View>
-      </View>
-
-      <Text style={h}>Trạm (đóng / mở)</Text>
-      <View style={row}>
-        {STATIONS.map((s) => (
-          <View key={s} style={{ alignItems: "center" }}>
-            <View style={{ flexDirection: "row", gap: 4 }}>
-              <StationArt
-                station={s}
-                width={110}
-                height={110}
-                layout={DEFAULT_TOPPING_LAYOUT}
-              />
-              <StationArt
-                station={s}
-                open
-                width={110}
-                height={110}
-                layout={DEFAULT_TOPPING_LAYOUT}
-              />
-            </View>
-            <Text style={cap}>{s}</Text>
-          </View>
-        ))}
-        <View style={{ alignItems: "center" }}>
-          <StationArt
-            station="khay_topping"
-            width={110}
-            height={110}
-            layout={DEFAULT_TOPPING_LAYOUT}
-            openSlots={[0, 4, 8]}
-          />
-          <Text style={cap}>khay_topping, mở ô 0/4/8</Text>
-        </View>
-      </View>
-
-      <Text style={h}>Khu quầy</Text>
-      <View style={row}>
-        {ZONES.map((z) => (
-          <View key={z} style={{ alignItems: "center" }}>
-            <ZoneBackdrop zone={z} width={360} height={240} />
-            <Text style={cap}>{z}</Text>
-          </View>
-        ))}
       </View>
     </View>
   );

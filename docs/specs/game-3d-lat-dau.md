@@ -37,6 +37,8 @@ pickAction(t, state, toppingLayout, temOrderId?): PickResult
 isTargetOpen(t, state, panelKey?): boolean  // vẽ nắp/cửa mở
 ```
 
+> Từ G16 (`game-thao-tac-tay.md`) không còn bảng chọn lượng: `PickResult` bỏ `panel`, `ItemSheet` và `DoorControl` đã xóa. Các dòng dưới đây nhắc tới chúng chỉ còn giá trị lịch sử.
+
 - `tray i`: cửa `nap_khay_${i}`; Khó (`manualDoors`) và cửa đang đóng → `actions = [{ type: "door", door, open: true }]`; luôn có `panel = { key: "khay" + i, title: INGREDIENTS[layout[i]].name, items: slotItems(layout[i]), door }`.
 - `station`: cửa `STATION_DOORS[station]`, tên "Ngăn sốt" / "Ngăn đá", `items: itemsAt(station)`, luật cửa như trên, `key = station`.
 - `socola`: `panel = { key: "socola", title: INGREDIENTS.sot_socola.name, items: ["sot_socola"] }`, không cửa.

@@ -8,15 +8,11 @@ import { createGame, reduce } from "../../engine/game";
 import type { Difficulty, GameState } from "../../engine/types";
 import {
   amountLabel,
-  chipsFor,
-  holdAmount,
   isScoop,
   itemsAt,
   planFor,
   scoopAction,
   scoopText,
-  slotItems,
-  toAction,
 } from "./logic";
 
 /** Ván có một ly đang chọn của món `recipeId`, đã làm `matched` bước đầu. */
@@ -126,84 +122,6 @@ describe("planFor", () => {
   });
 });
 
-describe("chipsFor", () => {
-  it("luôn có lượng đích, xếp tăng dần, không trùng", () => {
-    const chips = chipsFor(
-      { kind: "pour", unit: "ml", into: "cup", target: { n: 320, unit: "ml" } },
-      "M"
-    );
-    const ns = chips.map((a) => ("n" in a ? a.n : -1));
-    expect(ns).toContain(320);
-    expect([...ns].sort((a, b) => a - b)).toEqual(ns);
-    expect(new Set(ns).size).toBe(ns.length);
-  });
-
-  it("vạch: tới dưới vạch đầy của size rồi Đầy ly", () => {
-    const chips = chipsFor({ kind: "ice", unit: "mark", into: "cup" }, "L");
-    expect(chips.at(-1)).toEqual({ full: true });
-    expect(chips.at(-2)).toEqual({ mark: 900 });
-    expect(
-      chipsFor(
-        { kind: "ice", unit: "mark", into: "cup", target: { mark: 550 } },
-        "M"
-      )
-    ).toContainEqual({ mark: 550 });
-  });
-
-  it("vá có nửa vá", () => {
-    const chips = chipsFor({ kind: "topping", unit: "va", into: "cup" }, "M");
-    expect(chips).toContainEqual({ n: 1.5, unit: "va" });
-  });
-});
-
-describe("holdAmount", () => {
-  it("làm tròn 10 với vạch/ml, 1 với cc; tới vạch đầy thành Đầy ly", () => {
-    const mark = { kind: "ice", unit: "mark", into: "cup" } as const;
-    expect(holdAmount(mark, 543, "M")).toEqual({ mark: 540 });
-    expect(holdAmount(mark, 702, "M")).toEqual({ full: true });
-    expect(
-      holdAmount({ kind: "pour", unit: "cc", into: "cup" }, 19.6, "M")
-    ).toEqual({ n: 20, unit: "cc" });
-    expect(
-      holdAmount({ kind: "pour", unit: "ml", into: "pitcher" }, 596, "M")
-    ).toEqual({ n: 600, unit: "ml" });
-  });
-});
-
-describe("toAction", () => {
-  it("dựng đúng action theo loại bước", () => {
-    const a = { n: 1, unit: "va" } as const;
-    expect(
-      toAction("hat_e", { kind: "topping", unit: "va", into: "cup" }, a)
-    ).toEqual({ type: "topping", item: "hat_e", amount: a });
-    expect(
-      toAction(
-        "hong_tra_co",
-        { kind: "pour", unit: "ml", into: "pitcher" },
-        { n: 300, unit: "ml" }
-      )
-    ).toEqual({
-      type: "pour",
-      item: "hong_tra_co",
-      amount: { n: 300, unit: "ml" },
-      into: "pitcher",
-    });
-    expect(
-      toAction("da", { kind: "ice", unit: "mark", into: "cup" }, { mark: 500 })
-    ).toEqual({ type: "ice", amount: { mark: 500 } });
-    expect(
-      toAction(
-        "tam_lot",
-        { kind: "add", unit: "tam", into: "cup" },
-        {
-          n: 1,
-          unit: "tam",
-        }
-      ).type
-    ).toBe("add");
-  });
-});
-
 describe("nhãn và trạm", () => {
   it("amountLabel đọc tự nhiên", () => {
     expect(amountLabel({ n: 1.5, unit: "va" })).toBe("1,5 vá");
@@ -211,7 +129,7 @@ describe("nhãn và trạm", () => {
     expect(amountLabel({ full: true })).toBe("Đầy ly");
   });
 
-  it("itemsAt liệt kê nguyên liệu theo trạm, slotItems thêm nước đào", () => {
+  it("itemsAt liệt kê nguyên liệu theo trạm", () => {
     expect(itemsAt("ngan_sot")).toEqual([
       "cot_chanh",
       "cot_oi",
@@ -219,8 +137,6 @@ describe("nhãn và trạm", () => {
       "kem_beo",
     ]);
     expect(itemsAt("tu_dong")).toEqual(["kem_vani"]);
-    expect(slotItems("dao_mieng")).toEqual(["dao_mieng", "nuoc_dao"]);
-    expect(slotItems("hat_e")).toEqual(["hat_e"]);
   });
 });
 

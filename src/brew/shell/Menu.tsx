@@ -1,4 +1,3 @@
-// Màn chọn độ khó (nhớ lần trước) + kỷ lục từng độ khó + Chơi / Hướng dẫn / Cài đặt / Công thức.
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themedStyles } from "../../theme/themedStyles";
@@ -17,9 +16,9 @@ export const LEVEL_NAME: Record<Difficulty, string> = {
   kho: "Khó",
 };
 const INPUT: Record<InputMode, string> = {
-  buttons: "chọn lượng bằng nút",
-  guided: "chạm từng vá, có vạch đích",
-  free: "giữ để rót, tự canh vạch",
+  buttons: "vạch đích có ghi số",
+  guided: "có vạch đích",
+  free: "chỉ có vạch chia, tự đóng nắp",
 };
 
 export type DataState =

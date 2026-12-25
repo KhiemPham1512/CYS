@@ -1,5 +1,3 @@
-// Màn quầy 3D: Canvas phủ kín (không nhận chạm), CaptureView raycast ở 3 khu mặt trước,
-// PanResponder capture vuốt ngang đổi khu, và phủ giao diện 2D tạm cho bàn trân châu (chưa dựng 3D).
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import {
   useCallback,
@@ -59,8 +57,6 @@ import {
   type CupCc,
 } from "../play/measure";
 import type { ZoomItem } from "../play/zoom";
-import { PearlTable } from "../play/zones";
-import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
 import { pitcherText, scoopAction, scoopText } from "../play/zones/logic";
 import { Cold3D } from "./Cold3D";
 import { COLD_CUP_OFFSET_X } from "./cold";
@@ -72,7 +68,9 @@ import {
   type BenchLayout,
 } from "./bench";
 import { Cup3D } from "./Cup3D";
-import { IceBench3D, PlaceholderZones } from "./IceBench3D";
+import { IceBench3D } from "./IceBench3D";
+import { PEARL_CUP, pearlLayout, pearlWorld } from "./pearl";
+import { Pearl3D } from "./Pearl3D";
 import {
   isTargetOpen,
   pickAction,
@@ -121,7 +119,6 @@ export type Counter3DProps = {
 };
 
 type PickFn = (x: number, y: number) => PickTarget | undefined;
-type OpenPanel = Panel & { key: string };
 type LiftedItem = { item: IngredientId; x: number; y: number };
 /** Khay/hộp topping đang múc và chỗ đặt nhãn số vá + nút ½. */
 type Scooping = { item: IngredientId; left: number; top: number };
@@ -158,8 +155,8 @@ const ICE_GAUGE_W = 130;
 const LIFT_MS = 1_000;
 const LIFT_PILL_W = 168; // bề rộng ước chừng của tên dài nhất, để không tràn mép phải
 
-/** Nắp khay và nắp thùng đá: mở suốt lúc làm một ly, khác cửa tủ khép khi rời khu. */
-const isLidKey = (k: string) => k.startsWith("khay") || k === "thung_da";
+const isLidKey = (k: string) =>
+  k.startsWith("khay") || k.startsWith("nap_ban_") || k === "thung_da";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(Math.max(min, max), value));
@@ -175,7 +172,7 @@ function CameraRig({
   reduceMotion: boolean;
 }) {
   const { camera, size } = useThree();
-  const lookAtRef = useRef(new THREE.Vector3(0, 0.85, 0));
+  const look = useRef({ yaw: 0, reach: 1, y: 0.85 });
   const initialized = useRef(false);
 
   useFrame((_, dt) => {
@@ -184,61 +181,28 @@ function CameraRig({
     const persp =
       camera instanceof THREE.PerspectiveCamera ? camera : undefined;
 
-    if (!initialized.current || reduceMotion) {
-      initialized.current = true;
-      camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
-      lookAtRef.current.set(pose.lookAt[0], pose.lookAt[1], pose.lookAt[2]);
-      if (persp && persp.fov !== pose.fov) {
-        persp.fov = pose.fov;
-        persp.updateProjectionMatrix();
-      }
-      camera.lookAt(lookAtRef.current);
-      return;
-    }
+    const snap = !initialized.current || reduceMotion;
+    initialized.current = true;
+    const ease = (from: number, to: number) =>
+      snap ? to : THREE.MathUtils.damp(from, to, CAM_LAMBDA, dt);
 
-    camera.position.x = THREE.MathUtils.damp(
-      camera.position.x,
-      pose.position[0],
-      CAM_LAMBDA,
-      dt
-    );
-    camera.position.y = THREE.MathUtils.damp(
-      camera.position.y,
-      pose.position[1],
-      CAM_LAMBDA,
-      dt
-    );
-    camera.position.z = THREE.MathUtils.damp(
-      camera.position.z,
-      pose.position[2],
-      CAM_LAMBDA,
-      dt
-    );
-    lookAtRef.current.x = THREE.MathUtils.damp(
-      lookAtRef.current.x,
-      pose.lookAt[0],
-      CAM_LAMBDA,
-      dt
-    );
-    lookAtRef.current.y = THREE.MathUtils.damp(
-      lookAtRef.current.y,
-      pose.lookAt[1],
-      CAM_LAMBDA,
-      dt
-    );
-    lookAtRef.current.z = THREE.MathUtils.damp(
-      lookAtRef.current.z,
-      pose.lookAt[2],
-      CAM_LAMBDA,
-      dt
-    );
+    const [x, y, z] = pose.position;
+    const at = camera.position;
+    at.set(ease(at.x, x), ease(at.y, y), ease(at.z, z));
+    const l = look.current;
+    l.yaw = ease(l.yaw, back ? Math.PI : 0);
+    l.reach = ease(l.reach, Math.abs(pose.lookAt[2] - z));
+    l.y = ease(l.y, pose.lookAt[1]);
 
-    // Khu lạnh dùng góc nhìn hẹp hơn: nội suy cả fov khi đổi khu.
     if (persp && Math.abs(persp.fov - pose.fov) > 0.01) {
-      persp.fov = THREE.MathUtils.damp(persp.fov, pose.fov, CAM_LAMBDA, dt);
+      persp.fov = ease(persp.fov, pose.fov);
       persp.updateProjectionMatrix();
     }
-    camera.lookAt(lookAtRef.current);
+    camera.lookAt(
+      at.x + Math.sin(l.yaw) * l.reach,
+      l.y,
+      at.z - Math.cos(l.yaw) * l.reach
+    );
   });
 
   return null;
@@ -301,7 +265,6 @@ export function Counter3D({
   overlay,
 }: Counter3DProps) {
   const reduceMotion = useReduceMotion();
-  const [panel, setPanel] = useState<OpenPanel | null>(null);
   // Cửa, nắp mở cục bộ ở Dễ/Vừa; Khó theo openDoors của lõi.
   const [localOpen, setLocalOpen] = useState<Set<string>>(() => new Set());
   const [lifted, setLifted] = useState<LiftedItem | null>(null);
@@ -340,9 +303,7 @@ export function Counter3D({
     undefined
   );
 
-  // Đóng bảng nguyên liệu và khép cửa tủ (Dễ/Vừa) khi đổi khu hoặc quay lưng.
   useEffect(() => {
-    setPanel(null);
     setScooping(undefined);
     setShownCup(undefined);
     setLocalOpen((prev) => new Set([...prev].filter(isLidKey)));
@@ -413,7 +374,6 @@ export function Counter3D({
         hasCup ? "Nhấn giữ thùng để đá dâng trong ly" : "Chưa có ly để cho đá"
       );
     if (res.lift) showLift(res.lift, x, y);
-    if (res.panel) setPanel(res.panel);
     if (res.needTem) showToast("Chọn tem trước");
     if (res.pitcher) showToast(pitcherText(state));
     if (res.tea) takeTea(res.tea);
@@ -460,7 +420,6 @@ export function Counter3D({
     onMeasure(item, size);
   };
 
-  /** Nhãn khay nằm ở dải trống trên lưới khay (không che khay nào); món tủ lạnh thì ngay trên món. */
   const showScoop = (
     target: PickTarget,
     item: IngredientId,
@@ -472,6 +431,13 @@ export function Counter3D({
       const t = benchLayout().trays[target.index];
       const pose = cameraFor(width / Math.max(1, height), zone, back);
       at = projectToScreen([t.x, COUNTER_Y, -0.36], pose, width, height);
+    }
+    if (target.kind === "pearl") {
+      const tray = pearlLayout().slots.find((q) => q.item === "tc_ngu_sac")!;
+      const edge = pearlWorld(tray.x, COUNTER_Y, tray.z + tray.d / 2);
+      const pose = cameraFor(width / Math.max(1, height), zone, back);
+      at = projectToScreen(edge, pose, width, height);
+      at.y += SCOOP_H + 12;
     }
     setScooping({
       item,
@@ -508,11 +474,10 @@ export function Counter3D({
   };
 
   // Giữ tham chiếu mới nhất vì PanResponder chỉ tạo một lần khi gắn.
-  const swipeRef = useRef({ zone, back, hasPanel: false, onZone, onBack });
+  const swipeRef = useRef({ zone, back, onZone, onBack });
   // Đang giữ, múc hoặc kéo ca thì ngón tay không được tính là vuốt đổi khu.
   const busy = () => press.current !== null && press.current.phase !== "press";
-  swipeRef.current = { zone, back, hasPanel: panel !== null, onZone, onBack };
-  // Kéo lên chỉ bắt ở mặt trước Bàn đá: khu khác còn bảng 2D cuộn dọc.
+  swipeRef.current = { zone, back, onZone, onBack };
   const canTurnUp = (dx: number, dy: number) =>
     swipeRef.current.zone === BENCH_ZONE &&
     !swipeRef.current.back &&
@@ -524,11 +489,9 @@ export function Counter3D({
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) =>
         !busy() &&
-        !swipeRef.current.hasPanel &&
-        (isSwipe(g.dx, g.dy) || canTurnUp(g.dx, g.dy)),
-      // Kéo xuống ở bàn trân châu bắt pha bubble: bảng 2D đang cuộn được ưu tiên.
-      onMoveShouldSetPanResponder: (_, g) =>
-        !busy() && !swipeRef.current.hasPanel && canTurnDown(g.dx, g.dy),
+        (isSwipe(g.dx, g.dy) ||
+          canTurnUp(g.dx, g.dy) ||
+          canTurnDown(g.dx, g.dy)),
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
         if (canTurnUp(g.dx, g.dy)) swipeRef.current.onBack(true);
@@ -539,17 +502,17 @@ export function Counter3D({
     })
   ).current;
 
-  const canTap = !back && panel === null;
   const selectedCup = state.cups.find((c) => c.id === state.selectedCupId);
-  // Ly và ca đi theo ly đang chọn.
-  const cupX =
+  const frontX =
     (ZONE_X[zone] ?? 0) +
     (zone === COLD_ZONE
       ? COLD_CUP_OFFSET_X
       : zone === TEA_ZONE
         ? TEA_CUP_OFFSET_X
         : CUP_OFFSET_X);
-  const cupZ = zone === TEA_ZONE ? TEA_CUP_Z : CUP_STAND_Z;
+  const [cupX, , cupZ] = back
+    ? pearlWorld(PEARL_CUP.x, COUNTER_Y, PEARL_CUP.z)
+    : [frontX, COUNTER_Y, zone === TEA_ZONE ? TEA_CUP_Z : CUP_STAND_Z];
   const hasCup = selectedCup !== undefined && !selectedCup.sealed;
   const mix = pitcherFill(selectedCup?.pitcher ?? []);
 
@@ -572,7 +535,7 @@ export function Counter3D({
     y > Math.min(top.y, bottom.y) - pad &&
     y < Math.max(top.y, bottom.y) + pad;
   const overCup = (x: number, y: number) =>
-    hasCup && !back && near(x, y, cupOnScreen(), 44);
+    hasCup && near(x, y, cupOnScreen(), 44);
   /** Trên ca chung (Tủ trà: trước mặt ly; Bàn đá: ngăn trên). */
   const overPitcher = (x: number, y: number) => {
     const p = PITCHER_AT[zone];
@@ -869,7 +832,6 @@ export function Counter3D({
 
   const pending = pendingAction(state);
   const bubbleAt = () => {
-    if (back) return { left: width - BUBBLE_W - 8, top: 8 };
     const { top } = cupOnScreen();
     return {
       left: clamp(top.x - BUBBLE_W / 2, 4, width - BUBBLE_W - 4),
@@ -897,15 +859,6 @@ export function Counter3D({
       left: clamp(top.x - w - 34, 4, width - w - 4),
       top: clamp((top.y + bottom.y) / 2 - w * 0.75, 4, height - w * 1.5 - 4),
     };
-  };
-
-  const mutableLayout = useMemo(() => [...toppingLayout], [toppingLayout]);
-  const zp = {
-    state,
-    dispatch,
-    toppingLayout: mutableLayout,
-    width,
-    height,
   };
 
   return (
@@ -966,7 +919,11 @@ export function Counter3D({
             pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
           />
-          <PlaceholderZones />
+          <Pearl3D
+            isOpen={(t) => isTargetOpen(t, state, localOpen)}
+            closable={state.config.manualDoors}
+            reduceMotion={reduceMotion}
+          />
           {selectedCup ? (
             <Cup3D
               cup={selectedCup}
@@ -985,11 +942,10 @@ export function Counter3D({
         </Canvas>
       </View>
 
-      {/* CaptureView trong suốt bắt chạm chọn vật ở 3 khu mặt trước.
-          shortcut: vật 3D không có nút cho trình đọc màn hình (TalkBack không chọn được khay/ngăn/chồng ly), thêm danh sách nút ẩn khi có người cần. */}
+      {/* shortcut: vật 3D không có nút cho trình đọc màn hình (TalkBack không chọn được khay/ngăn/chồng ly), thêm danh sách nút ẩn khi có người cần. */}
       <View
         style={StyleSheet.absoluteFill}
-        onStartShouldSetResponder={() => canTap}
+        onStartShouldSetResponder={() => true}
         onResponderTerminationRequest={() => !busy()}
         onResponderGrant={startPress}
         onResponderMove={movePress}
@@ -997,20 +953,13 @@ export function Counter3D({
         onResponderRelease={endPress}
       />
 
-      {/* Phủ giao diện 2D cũ khi quay ra bàn trân châu (chưa dựng 3D). */}
-      {back ? (
-        <View style={StyleSheet.absoluteFill}>
-          <PearlTable {...zp} />
-        </View>
-      ) : null}
-
       {overlay ? (
         <View style={s.overlay} pointerEvents="box-none">
           {overlay}
         </View>
       ) : null}
 
-      {pending && !panel ? (
+      {pending ? (
         <ActionBubble
           key={`${selectedCup?.id}-${pending.kind}-${pending.into ?? ""}`}
           action={pending}
@@ -1022,7 +971,7 @@ export function Counter3D({
         />
       ) : null}
 
-      {scooping && !back && !panel ? (
+      {scooping ? (
         <ScoopPill
           name={INGREDIENTS[scooping.item].name}
           count={hasCup ? scoopText(state, scooping.item) : "Chưa có ly"}
@@ -1059,7 +1008,7 @@ export function Counter3D({
           grab={grab}
         />
       ) : null}
-      {!back && !panel && !(held && !held.cup) ? (
+      {!(held && !held.cup) ? (
         <CupDock
           filled={filled}
           hidden={dragCup}
@@ -1083,7 +1032,7 @@ export function Counter3D({
           onClose={() => setHeld(undefined)}
         />
       ) : null}
-      {shownCup && filled[shownCup] && !back ? (
+      {shownCup && filled[shownCup] ? (
         <ScoopPill
           name={INGREDIENTS[filled[shownCup].item].name}
           count={
@@ -1118,7 +1067,7 @@ export function Counter3D({
         />
       ) : null}
 
-      {!selectedCup && !panel ? (
+      {!selectedCup && !scooping ? (
         <View
           // Khu lạnh: kệ dưới cùng sát mép dưới, đưa gợi ý lên trên để không che món.
           style={[s.hintWrap, zone === COLD_ZONE && s.hintTop]}
@@ -1148,22 +1097,12 @@ export function Counter3D({
         </View>
       ) : null}
 
-      {panel ? (
-        <ItemSheet
-          key={panel.key}
-          state={state}
-          dispatch={dispatch}
-          panel={panel}
-          onClose={() => setPanel(null)}
-        />
-      ) : null}
       {lifted ? (
         <View
           style={[
             s.liftPill,
             {
               left: clamp(lifted.x + 12, 8, width - LIFT_PILL_W),
-              // Bảng chọn lượng mở cùng lúc chiếm nửa dưới: giữ tên ở dải trên để không bị che.
               top: clamp(lifted.y - 44, 8, 40),
               maxWidth: width - 16,
             },

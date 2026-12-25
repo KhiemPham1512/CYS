@@ -234,22 +234,13 @@ export function HubSheet({
             <Pressable
               style={({ pressed }) => [
                 styles.press,
-                {
-                  opacity: item.soon ? 0.55 : 1,
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
+                { transform: [{ scale: pressed ? 0.94 : 1 }] },
               ]}
               onPress={() => onPick(item.key)}
-              disabled={item.soon}
               accessibilityRole="button"
               accessibilityLabel={
-                item.soon
-                  ? `${item.label} (sắp phát hành)`
-                  : badge
-                    ? `${item.label}, ${badge} việc chờ`
-                    : item.label
+                badge ? `${item.label}, ${badge} việc chờ` : item.label
               }
-              aria-disabled={!!item.soon}
             >
               <View
                 style={[
@@ -278,22 +269,6 @@ export function HubSheet({
                     ]}
                   >
                     <Text style={styles.badgeText}>{badge}</Text>
-                  </View>
-                )}
-                {item.soon && (
-                  // Gắn trên ô thay vì thêm dòng dưới nhãn: dòng thêm làm ô cao hơn và đè ô bên dưới (Xiaomi, chữ to).
-                  <View
-                    style={[
-                      styles.soon,
-                      {
-                        backgroundColor: palette.surface,
-                        borderColor: palette.line,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.soonText, { color: palette.muted }]}>
-                      Sắp có
-                    </Text>
                   </View>
                 )}
               </View>
@@ -590,14 +565,6 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 6,
   },
-  soon: {
-    position: "absolute",
-    top: -8,
-    paddingHorizontal: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  soonText: { fontSize: 9.5, fontFamily: fontFamily.regular },
   badge: {
     position: "absolute",
     top: -5,

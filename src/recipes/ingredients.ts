@@ -1,9 +1,6 @@
 // Danh sách nguyên liệu/dụng cụ mà Công thức (DB) tham chiếu bằng id, kèm chỗ đặt trong quầy của game.
 // Tên ở đây là tên chung (không thương hiệu). Thiếu nguyên liệu: thêm một dòng ở đây (phiên Lõi công thức).
 
-/** Khu của quầy, vuốt ngang theo thứ tự lanh → da → tra; tranchau là bàn phía sau (nút quay lưng). */
-export type ZoneId = "lanh" | "da" | "tra" | "tranchau";
-
 export type StationId =
   | "tu_lanh" // tủ lạnh đứng
   | "tu_dong" // tủ đông

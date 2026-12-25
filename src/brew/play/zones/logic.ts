@@ -1,14 +1,11 @@
-// Logic thuần của các khu quầy: thao tác lên một nguyên liệu dùng loại bước, đơn vị, đích nào;
-// nút số của độ khó Dễ; đổi lượng giữ-để-rót thành Amount. Không React để test được.
 import {
   INGREDIENTS,
   type IngredientId,
   type StationId,
 } from "../../../recipes/ingredients";
 import { num, unitText } from "../../../recipes/resolve";
-import type { Amount, Size, Unit } from "../../../recipes/types";
+import type { Amount, Unit } from "../../../recipes/types";
 import {
-  CUP_FULL_MARK,
   type DoorId,
   type GameAction,
   type GameState,
@@ -16,10 +13,10 @@ import {
 
 export type PlanUnit = Unit | "mark"; // "mark" gồm cả đầy ly
 export type PlanKind = "topping" | "pour" | "ice" | "add";
-export type Into = "cup" | "pitcher";
+type Into = "cup" | "pitcher";
 
 /** Thao tác sắp làm với một nguyên liệu: lấy từ bước chưa làm của ly đang chọn, không có thì mặc định. */
-export type Plan = {
+type Plan = {
   kind: PlanKind;
   unit: PlanUnit;
   into: Into;
@@ -36,7 +33,7 @@ const EXTRA_UNIT: Partial<Record<IngredientId, Unit>> = {
   pudding_suong_sao: "cai",
 };
 
-export const DISCRETE: readonly PlanUnit[] = [
+const DISCRETE: readonly PlanUnit[] = [
   "va",
   "mieng",
   "lat",
@@ -139,74 +136,6 @@ export function planFor(s: GameState, item: IngredientId, into?: Into): Plan {
   return plan;
 }
 
-const BASE: Record<Exclude<PlanUnit, "mark">, number[]> = {
-  va: [0.5, 1, 1.5, 2, 3],
-  cc: [10, 20, 30, 40, 50, 60],
-  ml: [50, 100, 150, 200, 300, 400, 500, 600],
-  g: [10, 20, 30, 40, 50],
-  mieng: [1, 2, 3, 4],
-  lat: [1, 2, 3, 4],
-  vien: [1, 2, 3],
-  tam: [1, 2],
-  cai: [1, 2],
-};
-
-/** Nút số của độ khó Dễ: dãy chuẩn của đơn vị + lượng đích (để luôn chọn đúng được). */
-export function chipsFor(plan: Plan, size: Size): Amount[] {
-  const t = plan.target;
-  if (plan.unit === "mark") {
-    const full = CUP_FULL_MARK[size];
-    const marks = new Set<number>();
-    for (let m = 100; m < full; m += 100) marks.add(m);
-    if (t && "mark" in t && t.mark < full) marks.add(t.mark);
-    return [
-      ...[...marks].sort((a, b) => a - b).map((mark) => ({ mark })),
-      { full: true },
-    ];
-  }
-  const unit = plan.unit;
-  const ns = new Set(BASE[unit]);
-  if (t && "n" in t && t.unit === unit) ns.add(t.n);
-  return [...ns].sort((a, b) => a - b).map((n) => ({ n, unit }));
-}
-
-/** Thang của thước giữ-để-rót (vạch: tới vạch đầy của size). */
-export function gaugeMax(plan: Plan, size: Size): number {
-  if (plan.unit === "mark") return CUP_FULL_MARK[size];
-  if (plan.unit === "ml")
-    return plan.into === "pitcher" ? 1000 : CUP_FULL_MARK[size];
-  return 100; // cc, g
-}
-
-/** Giữ-để-rót: đầy thước sau chừng này giây. */
-export const POUR_SECONDS = 4;
-
-/** Lượng đã rót (số trên thước) → Amount gửi lõi. */
-export function holdAmount(plan: Plan, v: number, size: Size): Amount {
-  const step = plan.unit === "mark" || plan.unit === "ml" ? 10 : 1;
-  const q = Math.round(v / step) * step;
-  if (plan.unit === "mark")
-    return q >= CUP_FULL_MARK[size] ? { full: true } : { mark: q };
-  return { n: q, unit: plan.unit };
-}
-
-export function toAction(
-  item: IngredientId,
-  plan: Plan,
-  amount: Amount
-): GameAction {
-  switch (plan.kind) {
-    case "ice":
-      return { type: "ice", amount };
-    case "pour":
-      return { type: "pour", item, amount, into: plan.into };
-    default:
-      return { type: plan.kind, item, amount };
-  }
-}
-
-export { num, unitText };
-
 export function amountLabel(a: Amount): string {
   if ("n" in a) return `${num(a.n)} ${unitText(a.unit)}`;
   if ("mark" in a) return `Vạch ${a.mark}`;
@@ -230,11 +159,6 @@ export function itemsAt(station: StationId): IngredientId[] {
   return (Object.keys(INGREDIENTS) as IngredientId[]).filter(
     (id) => INGREDIENTS[id].station === station
   );
-}
-
-/** Một khay: topping của khay, khay đào miếng có thêm nước đào trong lon. */
-export function slotItems(tray: IngredientId): IngredientId[] {
-  return tray === "dao_mieng" ? [tray, "nuoc_dao"] : [tray];
 }
 
 /** Dụng cụ (tấm lót, hộp riêng) chạm là cho vào, không hỏi lượng. */
