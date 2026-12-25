@@ -131,11 +131,11 @@ function Shift({
     frozen: zooming,
   });
   const cfg = state.config;
-  // Nút quay lại Android giữa ca: tạm dừng (thanh tab đã ẩn, khỏi thoát nhầm); đang dừng thì để App xử lý.
   const running = !state.paused && !state.over;
   useEffect(() => {
-    if (!running) return;
+    if (!running && !zooming) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!running) return true;
       if (zooming) return false;
       dispatch({ type: "pause" });
       return true;

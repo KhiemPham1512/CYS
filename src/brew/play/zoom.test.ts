@@ -6,7 +6,13 @@ import { DIFFICULTY } from "../engine/config";
 import { createGame, reduce } from "../engine/game";
 import type { Difficulty, GameAction, GameState } from "../engine/types";
 import { scoopText } from "./zones/logic";
-import { cheeseAction, cheeseStart, swipeAction, swipeScoops } from "./zoom";
+import {
+  cheeseAction,
+  cheeseStart,
+  dropSpot,
+  swipeAction,
+  swipeScoops,
+} from "./zoom";
 
 const M: DrinkOptions = {
   size: "M",
@@ -96,6 +102,25 @@ describe("swipeScoops", () => {
 
   it("khoai môn: quẹt ngắn rồi kéo thẳng lên ly vẫn là nửa vá", () => {
     expect(swipeScoops("khoai_mon", 0.35, -0.6)).toBe(0.5);
+  });
+});
+
+describe("dropSpot", () => {
+  const cup = { x: 100, y: 100, w: 160, h: 240 };
+  const tub = { x: 24, y: 356, w: 340, h: 200 };
+
+  it("thả sát mép trên trong hộp là trả về hộp, không lọt vào ly", () => {
+    expect(dropSpot({ x: 180, y: 360 }, cup, tub)).toBe("tub");
+  });
+
+  it("thả trên ly hoặc lệch mép ly một chút là vào ly", () => {
+    expect(dropSpot({ x: 180, y: 200 }, cup, tub)).toBe("cup");
+    expect(dropSpot({ x: 80, y: 200 }, cup, tub)).toBe("cup");
+    expect(dropSpot({ x: 180, y: 348 }, cup, tub)).toBe("cup");
+  });
+
+  it("thả chỗ khác thì viên nằm lại đó", () => {
+    expect(dropSpot({ x: 20, y: 200 }, cup, tub)).toBe("out");
   });
 });
 

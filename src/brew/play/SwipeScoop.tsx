@@ -15,21 +15,20 @@ import type { Cup } from "../engine/types";
 import { DropX } from "./DropX";
 import { GAME, GAME_FONT } from "./gameTheme";
 import { X_SIZE } from "./useDragPour";
-import { swipeScoops, type SwipeItem } from "./zoom";
+import {
+  dropSpot,
+  inside,
+  swipeScoops,
+  type Box,
+  type Point,
+  type Scoops,
+  type SwipeItem,
+} from "./zoom";
 
 const BALL = 72;
 const GRAB_PAD = 28;
-const CUP_PAD = 30;
 
-type Point = { x: number; y: number };
-type Box = Point & { w: number; h: number };
 type Touch = { mode: "swipe" | "carry"; from: Point; start: Point };
-
-const inside = (p: Point, b: Box, pad = 0) =>
-  p.x > b.x - pad &&
-  p.x < b.x + b.w + pad &&
-  p.y > b.y - pad &&
-  p.y < b.y + b.h + pad;
 
 export function SwipeScoop({
   cup,
@@ -77,13 +76,13 @@ export function SwipeScoop({
     }).start();
   }, [intro, reduceMotion]);
 
-  const [scoops, setScoops] = useState<0 | 0.5 | 1>(0);
+  const [scoops, setScoops] = useState<Scoops>(0);
   const pos = useRef(new Animated.ValueXY()).current;
   const at = useRef<Point>({ x: 0, y: 0 });
   const touch = useRef<Touch | null>(null);
-  const held = useRef<0 | 0.5 | 1>(0);
+  const held = useRef<Scoops>(0);
 
-  const hold = (n: 0 | 0.5 | 1) => {
+  const hold = (n: Scoops) => {
     if (held.current === n) return;
     held.current = n;
     setScoops(n);
@@ -91,6 +90,13 @@ export function SwipeScoop({
   const moveBall = (p: Point) => {
     at.current = p;
     pos.setValue({ x: p.x - BALL / 2, y: p.y - BALL / 2 });
+  };
+  const rest = () => {
+    touch.current = null;
+    moveBall({
+      x: Math.max(BALL / 2, Math.min(W - BALL / 2, at.current.x)),
+      y: Math.max(BALL / 2, Math.min(H - BALL / 2, at.current.y)),
+    });
   };
 
   const grant = (p: Point) => {
@@ -122,22 +128,18 @@ export function SwipeScoop({
   };
   const release = () => {
     const t = touch.current;
-    touch.current = null;
-    if (!t || held.current === 0) return;
-    if (inside(at.current, cupBox, CUP_PAD)) {
-      const n = held.current;
+    rest();
+    const n = held.current;
+    if (!t || n === 0) return;
+    const spot = dropSpot(at.current, cupBox, tub);
+    if (spot === "cup") {
       hold(0);
       onScoop(n);
-    } else if (t.mode === "carry" && inside(at.current, tub)) hold(0);
-    else
-      moveBall({
-        x: Math.max(BALL / 2, Math.min(W - BALL / 2, at.current.x)),
-        y: Math.max(BALL / 2, Math.min(H - BALL / 2, at.current.y)),
-      });
+    } else if (spot === "tub" && t.mode === "carry") hold(0);
   };
 
-  const live = useRef({ grant, move, release, onDone });
-  live.current = { grant, move, release, onDone };
+  const live = useRef({ grant, move, release, rest, onDone });
+  live.current = { grant, move, release, rest, onDone };
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -149,7 +151,7 @@ export function SwipeScoop({
         }),
       onPanResponderMove: (_, g) => live.current.move(g.dx, g.dy),
       onPanResponderRelease: () => live.current.release(),
-      onPanResponderTerminate: () => live.current.release(),
+      onPanResponderTerminate: () => live.current.rest(),
     })
   ).current;
   useEffect(() => {
