@@ -1,3 +1,4 @@
+import { fetchAllById } from "../lib/fetchAllById";
 import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables } from "../lib/database.types";
 import { supabase } from "../lib/supabase";
@@ -11,16 +12,27 @@ export async function loadOrders(
   branchId: string
 ): Promise<{ orders: OrderRow[]; lines: OrderLineRow[] }> {
   const [orders, lines] = await Promise.all([
-    supabase
-      .from("purchase_orders")
-      .select("*")
-      .eq("branch_id", branchId)
-      .order("created_at", { ascending: false }),
-    supabase.from("purchase_order_lines").select("*").eq("branch_id", branchId),
+    fetchAllById((after, limit) =>
+      supabase
+        .from("purchase_orders")
+        .select("*")
+        .eq("branch_id", branchId)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
+    fetchAllById((after, limit) =>
+      supabase
+        .from("purchase_order_lines")
+        .select("*")
+        .eq("branch_id", branchId)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
   ]);
-  if (orders.error) throw orders.error;
-  if (lines.error) throw lines.error;
-  return { orders: orders.data ?? [], lines: lines.data ?? [] };
+  orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return { orders, lines };
 }
 
 // Lưu nháp: tạo đơn nếu chưa có, rồi đồng bộ dòng (thêm/sửa/xóa) theo `wanted` (món → số lượng > 0).

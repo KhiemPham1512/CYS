@@ -58,6 +58,7 @@ import {
   dropCup,
   type CupCc,
 } from "../play/measure";
+import type { ZoomItem } from "../play/zoom";
 import { PearlTable } from "../play/zones";
 import { ItemSheet, type Panel } from "../play/zones/ItemSheet";
 import { pitcherText, scoopAction, scoopText } from "../play/zones/logic";
@@ -111,6 +112,7 @@ export type Counter3DProps = {
   onLine: (item: IngredientId) => void; // trà đong theo Vạch ly: mở màn rót
   filled: FilledCups;
   onMeasure: (item: IngredientId, size: CupCc) => void;
+  onZoom: (item: ZoomItem) => void;
   onEmpty: (size: CupCc) => void;
   temOrderId?: string;
   glowSize?: Size;
@@ -291,6 +293,7 @@ export function Counter3D({
   onLine,
   filled,
   onMeasure,
+  onZoom,
   onEmpty,
   temOrderId,
   glowSize,
@@ -415,6 +418,7 @@ export function Counter3D({
     if (res.pitcher) showToast(pitcherText(state));
     if (res.tea) takeTea(res.tea);
     if (res.bottle) takeBottle(res.bottle);
+    if (res.zoom) openZoom(res.zoom);
     if (res.rack) openRack();
   };
 
@@ -424,6 +428,12 @@ export function Counter3D({
     setHeld((prev) =>
       prev && !prev.cup ? undefined : { bottle: prev?.bottle }
     );
+  };
+
+  const openZoom = (item: ZoomItem) => {
+    if (!hasCup) return showToast("Chưa có ly để cho vào");
+    setHeld(undefined);
+    onZoom(item);
   };
 
   const takeBottle = (item: IngredientId) => {

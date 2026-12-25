@@ -11,6 +11,7 @@ import type { DoorId, GameAction, GameState } from "../engine/types";
 import type { Panel } from "../play/zones/ItemSheet";
 import { bottleFor, isLiquid, type CupCc } from "../play/measure";
 import { isScoop, planFor, STATION_DOORS } from "../play/zones/logic";
+import type { ZoomItem } from "../play/zoom";
 
 // Kiểm tra trực tiếp trên state để giữ pick.ts thuần TS, tránh kéo react-native từ DoorControl.tsx khi chạy test.
 const isOpen = (s: GameState, door: DoorId) => s.openDoors[door] !== undefined;
@@ -50,7 +51,11 @@ export type PickResult = {
   pitcher?: true; // chạm ca trà chung: thao tác trực tiếp, không mở bảng
   scoop?: { item: IngredientId; ready: boolean };
   ice?: { ready: boolean };
+  zoom?: ZoomItem;
 };
+
+const isZoomItem = (item: IngredientId): item is ZoomItem =>
+  item === "kem_vani" || item === "khoai_mon" || item === "kem_cheese";
 
 function doorActions(state: GameState, door?: DoorId): GameAction[] {
   // Chỉ tự gửi action mở khi độ khó bắt quản lý cửa và cửa đang đóng.
@@ -131,6 +136,14 @@ export function pickAction(
         ...local,
         actions: doorActions(state, door),
         scoop: { item: t.item, ready: false },
+        lift: t.item,
+      };
+    }
+    if (isZoomItem(t.item)) {
+      return {
+        ...local,
+        actions: doorActions(state, door),
+        zoom: t.item,
         lift: t.item,
       };
     }

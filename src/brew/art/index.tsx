@@ -503,6 +503,41 @@ export const cupArtY = (ml: number, fullMl: number, width: number) =>
 const band = (yLow: number, yHigh: number) =>
   `${xl(yLow)},${yLow} ${xr(yLow)},${yLow} ${xr(yHigh)},${yHigh} ${xl(yHigh)},${yHigh}`;
 
+export const CupBand = memo(function CupBand({
+  width,
+  top,
+  bottom,
+  color,
+}: {
+  width: number;
+  top: number;
+  bottom: number;
+  color: string;
+}) {
+  const [y0, y1] = [bottom, top].map((px) => (px * 100) / width);
+  return (
+    <Svg width={width} height={width * 1.5} viewBox="0 0 100 150">
+      <Polygon points={band(y0, y1)} fill={color} />
+      <Line
+        x1={xl(y0)}
+        y1={y0}
+        x2={xl(y1)}
+        y2={y1}
+        stroke={OUT}
+        strokeWidth={1.5}
+      />
+      <Line
+        x1={xr(y0)}
+        y1={y0}
+        x2={xr(y1)}
+        y2={y1}
+        stroke={OUT}
+        strokeWidth={1.5}
+      />
+    </Svg>
+  );
+});
+
 /** Vẽ ly theo những gì đã làm (cup.done): đá, các lớp nước, topping, tem, nắp, đã ép. */
 export const CupArt = memo(function CupArt({
   cup,

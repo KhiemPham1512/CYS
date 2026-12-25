@@ -1,3 +1,4 @@
+import { fetchAllById } from "../lib/fetchAllById";
 import { subscribeTables } from "../lib/subscribeTables";
 import { supabase } from "../lib/supabase";
 import { owedNotes, type OwedRow } from "./receiving";
@@ -19,19 +20,22 @@ export async function loadReceivingData(branchId: string): Promise<{
   owed: OwedRow[];
   owedNotes: Map<string, string[]>;
 }> {
-  const [receipts, owed] = await Promise.all([
-    supabase
-      .from("purchase_receipts")
-      .select("order_line_id, id, note")
-      .eq("branch_id", branchId),
+  const [receiptRows, owed] = await Promise.all([
+    fetchAllById((after, limit) =>
+      supabase
+        .from("purchase_receipts")
+        .select("order_line_id, id, note")
+        .eq("branch_id", branchId)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
     supabase
       .from("supplier_owed")
       .select("item_id, kind, qty, receipt_id")
       .eq("branch_id", branchId),
   ]);
-  if (receipts.error) throw receipts.error;
   if (owed.error) throw owed.error;
-  const receiptRows = receipts.data ?? [];
   const owedRows = owed.data ?? [];
   return {
     receivedLineIds: new Set(receiptRows.map((r) => r.order_line_id)),

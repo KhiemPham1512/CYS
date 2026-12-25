@@ -17,6 +17,7 @@ import { Text } from "../../ui/Text";
 import type { GameSetup, ShiftResult } from "../engine/types";
 import { Counter3D } from "../three/Counter3D";
 import { BENCH_ZONE } from "../three/rig";
+import { CheesePour } from "./CheesePour";
 import { CupTray, CUP_TRAY_H } from "./CupTray";
 import { CustomerRow } from "./CustomerRow";
 import { GAME } from "./gameTheme";
@@ -28,8 +29,17 @@ import { MeasurePour } from "./MeasurePour";
 import { LinePour } from "./LinePour";
 import { FILL_RATE, shownTarget, teaPlan } from "./pour";
 import { RecipeCard } from "./RecipeCard";
+import { SwipeScoop } from "./SwipeScoop";
 import { ToolsRing } from "./ToolsRing";
 import { useGame } from "./useGame";
+import { planFor, scoopText, scoopUnitText } from "./zones/logic";
+import {
+  CHEESE_MAX,
+  cheeseAction,
+  cheeseStart,
+  swipeAction,
+  type ZoomItem,
+} from "./zoom";
 
 const MAX_W = 480; // web máy tính: giữ khung dọc như điện thoại
 const NO_SELECT = { userSelect: "none" } as ViewStyle; // web: kéo ca không bôi đen chữ
@@ -113,23 +123,25 @@ function Shift({
     size: CupCc;
   }>();
   const [filled, setFilled] = useState<FilledCups>({});
+  const [zoomed, setZoomed] = useState<ZoomItem>();
+  const zooming = Boolean(lineTea || measuring || zoomed);
   const { state, dispatch, bubbles, flash } = useGame(setup, {
     onEnd,
     onVibrate,
-    frozen: lineTea !== undefined || measuring !== undefined,
+    frozen: zooming,
   });
   const cfg = state.config;
-  // Nút quay lại Android giữa ca: tạm dừng (thanh tab đã ẩn, khỏi thoát nhầm); đang dừng thì để App xử lý.
   const running = !state.paused && !state.over;
   useEffect(() => {
-    if (!running) return;
+    if (!running && !zooming) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (lineTea || measuring) return false;
+      if (!running) return true;
+      if (zooming) return false;
       dispatch({ type: "pause" });
       return true;
     });
     return () => sub.remove();
-  }, [running, dispatch, lineTea, measuring]);
+  }, [running, dispatch, zooming]);
 
   const [zone, setZone] = useState(BENCH_ZONE);
   const [back, setBack] = useState(false); // quay lưng: bàn trân châu
@@ -205,7 +217,8 @@ function Shift({
     setPeekCup(cup.id);
   };
 
-  const lineCup = lineTea && state.cups.find((k) => k.id === sel);
+  const selCup = state.cups.find((k) => k.id === sel);
+  const lineCup = lineTea && selCup;
   const linePlan = lineTea && teaPlan(state, lineTea);
 
   const bottle = measuring && bottleFor(state, measuring.item);
@@ -260,6 +273,7 @@ function Shift({
           onLine={setLineTea}
           filled={filled}
           onMeasure={(item, size) => setMeasuring({ item, size })}
+          onZoom={setZoomed}
           onEmpty={(size) =>
             setFilled((prev) => ({ ...prev, [size]: undefined }))
           }
@@ -331,6 +345,40 @@ function Shift({
                 },
               }));
             setMeasuring(undefined);
+          }}
+        />
+      )}
+
+      {zoomed && selCup && zoomed !== "kem_cheese" && (
+        <SwipeScoop
+          cup={selCup}
+          item={zoomed}
+          count={scoopText(state, zoomed)}
+          unit={scoopUnitText(state, zoomed)}
+          width={W}
+          height={H}
+          onScoop={(n) => dispatch(swipeAction(state, zoomed, n))}
+          onDone={() => setZoomed(undefined)}
+        />
+      )}
+
+      {zoomed === "kem_cheese" && selCup && (
+        <CheesePour
+          cup={selCup}
+          from={cheeseStart(state)}
+          target={shownTarget(
+            state,
+            planFor(state, zoomed).target,
+            selCup.size
+          )}
+          rate={CHEESE_MAX / MEASURE_SECONDS[cfg.difficulty]}
+          showNumber={easy}
+          width={W}
+          height={H}
+          onDone={(level) => {
+            const pour = cheeseAction(cheeseStart(state), level);
+            if (pour) dispatch(pour);
+            setZoomed(undefined);
           }}
         />
       )}
