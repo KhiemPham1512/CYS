@@ -49,7 +49,7 @@ Thông tin tra cứu của một Nguyên vật liệu theo tài liệu pha chế
 _Tránh_: cách cất, HSD
 
 **Mini game**:
-Học nghiệp vụ qua trò chơi, không ghi gì lên máy chủ. Hai phần: **đố vui bật lên** khi mở app (câu hỏi chọn 1 trong 4 đáp án sinh từ Bảo quản của các món đang hiện; tối đa 5 lần mỗi ngày cho mỗi người trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng mở game pha chế **Pha Lẹ Kẻo Trễ** (thay trò đánh boss cũ): khách tới gọi món, người chơi pha đúng Công thức, đúng thứ tự; sai bị trừ điểm, nhanh được thưởng. Ba độ khó Dễ / Vừa / Khó cùng một thực đơn, đủ size. Một lượt là một ca có giờ; kỷ lục chỉ lưu trên máy. Mọi vai trò chơi được.
+Học nghiệp vụ qua trò chơi, không ghi gì lên máy chủ. Hai phần: **đố vui bật lên** khi mở app (câu hỏi chọn 1 trong 4 đáp án sinh từ Bảo quản của các món đang hiện; tối đa 5 lần mỗi ngày cho mỗi người trên một máy, cách nhau ít nhất 20 phút, mỗi lần tối đa 3 câu, bỏ qua được) và mục **Mini game** trong bảng Chức năng mở game pha chế **Pha Lẹ Kẻo Trễ** (đang là bản Beta từ 25/12/2026; thay trò đánh boss cũ): khách tới gọi món, người chơi pha đúng Công thức, đúng thứ tự; sai bị trừ điểm, nhanh được thưởng. Ba độ khó Dễ / Vừa / Khó cùng một thực đơn, đủ size. Một lượt là một ca có giờ; kỷ lục chỉ lưu trên máy. Mọi vai trò chơi được.
 _Tránh_: quiz, trò chơi
 
 **Công thức**:

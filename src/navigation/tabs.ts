@@ -36,7 +36,7 @@ export const MAIN_TABS: { key: MainTabKey; label: string }[] = [
 
 export const HUB_SECTIONS: {
   title: string;
-  items: { key: HubKey; label: string }[];
+  items: { key: HubKey; label: string; beta?: boolean }[];
 }[] = [
   {
     title: "Đơn hàng",
@@ -59,7 +59,7 @@ export const HUB_SECTIONS: {
     title: "Học",
     items: [
       { key: "recipes", label: "Công thức" },
-      { key: "game", label: "Mini game" },
+      { key: "game", label: "Mini game", beta: true },
     ],
   },
 ];

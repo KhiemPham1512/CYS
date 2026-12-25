@@ -239,7 +239,11 @@ export function HubSheet({
               onPress={() => onPick(item.key)}
               accessibilityRole="button"
               accessibilityLabel={
-                badge ? `${item.label}, ${badge} việc chờ` : item.label
+                badge
+                  ? `${item.label}, ${badge} việc chờ`
+                  : item.beta
+                    ? `${item.label}, bản Beta`
+                    : item.label
               }
             >
               <View
@@ -269,6 +273,20 @@ export function HubSheet({
                     ]}
                   >
                     <Text style={styles.badgeText}>{badge}</Text>
+                  </View>
+                )}
+                {item.beta && (
+                  <View
+                    style={[
+                      styles.beta,
+                      { backgroundColor: palette.accentDeep },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.betaText, { color: palette.onAccent }]}
+                    >
+                      Beta
+                    </Text>
                   </View>
                 )}
               </View>
@@ -578,4 +596,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: "#fff", fontSize: 10.5, fontFamily: fontFamily.bold },
+  beta: {
+    position: "absolute",
+    top: -7,
+    right: -9,
+    paddingHorizontal: 5,
+    borderRadius: 6,
+  },
+  betaText: { fontSize: 10.5, fontFamily: fontFamily.bold },
 });

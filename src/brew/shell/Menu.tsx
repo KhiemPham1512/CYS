@@ -60,6 +60,7 @@ export function Menu({
         <Text style={styles.title} accessibilityRole="header">
           Pha Lẹ Kẻo Trễ
         </Text>
+        <Text style={styles.beta}>Bản Beta</Text>
       </View>
 
       <View
@@ -153,7 +154,6 @@ const styles = themedStyles((c: Palette) => ({
     maxWidth: 520,
     alignSelf: "center",
   },
-  // Tên game nhỏ lại thành tem dán, cùng dáng tem ở màn chờ.
   label: {
     alignSelf: "center",
     backgroundColor: c.surface,
@@ -166,6 +166,7 @@ const styles = themedStyles((c: Palette) => ({
     transform: [{ rotate: "-2deg" }],
   },
   title: { fontSize: 24, fontWeight: "700", color: c.accentDeep },
+  beta: { fontSize: 13, color: c.muted, textAlign: "center" },
   level: {
     flexDirection: "row",
     alignItems: "center",

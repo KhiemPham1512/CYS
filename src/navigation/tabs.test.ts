@@ -46,9 +46,11 @@ describe("Hub", () => {
     expect(recipes).toEqual({ key: "recipes", label: "Công thức" });
   });
 
-  it("Mini game mở được như mọi mục khác", () => {
+  it("chỉ Mini game mang nhãn Beta", () => {
     const game = HUB_SECTIONS[2].items.find((i) => i.key === "game");
-    expect(game).toEqual({ key: "game", label: "Mini game" });
+    expect(game).toEqual({ key: "game", label: "Mini game", beta: true });
+    const beta = HUB_SECTIONS.flatMap((s) => s.items).filter((i) => i.beta);
+    expect(beta.map((i) => i.key)).toEqual(["game"]);
   });
 
   it("điện thoại không còn mục quản trị (Nhật ký, Người dùng, Sửa hàng loạt)", () => {
