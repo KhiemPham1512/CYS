@@ -74,10 +74,9 @@ begin
   insert into public.item_groups (branch_id, name, sheet) values
     ('00000000-0000-0000-0000-0000000000fb', 'Nhóm B', '{"col":2}');
 
-  -- Tạo Chi nhánh từ quán A: chép Nhóm, món, dữ liệu in, Tên nhà cung cấp; không chép tồn, thành viên.
   v_new := public.create_branch('  Quán C  ', '00000000-0000-0000-0000-0000000000fa');
   assert (select branch_name from public.branch_settings where branch_id = v_new) = 'Quán C', 'tên đã bỏ khoảng trắng';
-  assert (select sheet from public.branch_settings where branch_id = v_new) = '{"title":"A"}', 'chép dữ liệu in Cài đặt';
+  assert (select sheet from public.branch_settings where branch_id = v_new) = '{}', 'không chép chữ tiêu đề tờ';
   assert (select count(*) from public.item_groups where branch_id = v_new and name = 'Nhóm A' and sort_order = 2 and sheet = '{"col":1}') = 1, 'chép Nhóm';
   assert (select count(*) from public.items i join public.item_groups g on g.id = i.group_id
           where i.branch_id = v_new and g.branch_id = v_new) = 2, 'chép món vào đúng Nhóm mới';

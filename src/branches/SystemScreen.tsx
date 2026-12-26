@@ -556,7 +556,7 @@ function NewBranchForm({
     confirmAction({
       title: `Tạo ${name.trim()} từ ${templateName}?`,
       message:
-        "Chép Nhóm, Danh mục, quy cách, dữ liệu in và tên nhà cung cấp đã nhớ. Không chép tồn kho, đơn đặt, nhận hàng, Nhật ký.",
+        "Chép Nhóm, Danh mục, quy cách, dữ liệu in và tên nhà cung cấp đã nhớ. Không chép tồn kho, đơn đặt, nhận hàng, Nhật ký. Chữ tiêu đề tờ xuất ảnh để trống, nhập bằng nút Sửa.",
       confirmText: "Tạo Chi nhánh",
       onConfirm: () => void create(),
     });
