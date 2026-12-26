@@ -74,7 +74,6 @@ begin
   insert into public.item_groups (branch_id, name, sheet) values
     ('00000000-0000-0000-0000-0000000000fb', 'Nhóm B', '{"col":2}');
 
-  -- Tạo Chi nhánh từ quán A: chép Nhóm, món, dữ liệu in của chúng, Tên nhà cung cấp; không chép chữ tiêu đề tờ, tồn, thành viên.
   v_new := public.create_branch('  Quán C  ', '00000000-0000-0000-0000-0000000000fa');
   assert (select branch_name from public.branch_settings where branch_id = v_new) = 'Quán C', 'tên đã bỏ khoảng trắng';
   assert (select sheet from public.branch_settings where branch_id = v_new) = '{}', 'không chép chữ tiêu đề tờ';
