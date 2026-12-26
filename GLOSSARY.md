@@ -5,7 +5,7 @@ Theo dõi nguyên vật liệu của quán đồ uống: còn bao nhiêu, đã d
 ## Ngôn ngữ
 
 **Chi nhánh**:
-Một quán có kho riêng; mọi số liệu kho thuộc về đúng một Chi nhánh. Chi nhánh mới do Quản trị cấp cao tạo bằng cách chép từ một Chi nhánh mẫu: chép Nhóm, Danh mục, dữ liệu in và Tên nhà cung cấp; không chép tồn kho, Đơn đặt hàng, Nhận hàng hay Nhật ký thay đổi. Một Chi nhánh là Chi nhánh gốc; mọi Chi nhánh khác theo Danh mục của Chi nhánh gốc (ADR 0003).
+Một quán có kho riêng; mọi số liệu kho thuộc về đúng một Chi nhánh. Chi nhánh mới do Quản trị cấp cao tạo bằng cách chép từ một Chi nhánh mẫu: chép Nhóm, Danh mục, dữ liệu in của chúng và Tên nhà cung cấp; không chép chữ tiêu đề tờ xuất ảnh, tồn kho, Đơn đặt hàng, Nhận hàng hay Nhật ký thay đổi. Một Chi nhánh là Chi nhánh gốc; mọi Chi nhánh khác theo Danh mục của Chi nhánh gốc (ADR 0003).
 _Tránh_: cửa hàng, store, điểm bán
 
 **Ca**:
