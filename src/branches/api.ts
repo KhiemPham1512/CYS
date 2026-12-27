@@ -56,6 +56,8 @@ export type BranchSheet = {
   title?: string;
   order_zh?: string;
   stock_zh?: string;
+  tea_out_zh?: string;
+  tea_stock_zh?: string;
 };
 
 export async function loadBranchSettings(branchId: string) {
@@ -84,6 +86,8 @@ export async function updateBranch(
     p_title: sheet.title,
     p_order_zh: sheet.order_zh,
     p_stock_zh: sheet.stock_zh,
+    p_tea_out_zh: sheet.tea_out_zh,
+    p_tea_stock_zh: sheet.tea_stock_zh,
     p_shifts: shifts,
   });
   return { error: rpcError(error) };

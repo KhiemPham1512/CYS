@@ -53,14 +53,18 @@ function add(map: Map<string, number>, key: string, qty: number) {
   map.set(key, round4((map.get(key) ?? 0) + qty));
 }
 
-// Trừ amount theo khóa tăng dần (ngày sớm nhất trước); trả phần chưa trừ được.
-function takeOldestFirst(map: Map<string, number>, amount: number): number {
+function takeOldestFirst(
+  map: Map<string, number>,
+  amount: number,
+  onTake?: (key: string, qty: number) => void
+): number {
   let rest = amount;
   for (const key of [...map.keys()].sort()) {
     if (rest <= 0) break;
     const take = Math.min(rest, map.get(key) ?? 0);
     add(map, key, -take);
     if ((map.get(key) ?? 0) <= 0) map.delete(key);
+    if (take > 0) onTake?.(key, take);
     rest = round4(rest - take);
   }
   return rest;
@@ -113,7 +117,10 @@ export function usageCounts(
 
 const EARLY_ARRIVAL_MS = 36 * 60 * 60 * 1000;
 
-export function stockLots(movements: Movement[]): Lot[] {
+export function stockLots(
+  movements: Movement[],
+  onUse?: (use: Movement, mfgDate: string | null, qty: number) => void
+): Lot[] {
   const sorted = [...movements].sort((a, b) => a.seq - b.seq);
   const voided = voidedIds(sorted);
   const dated = new Map<string, number>(); // Ngày sản xuất → số lượng
@@ -143,7 +150,13 @@ export function stockLots(movements: Movement[]): Lot[] {
     } else if (m.kind === "use") {
       // shortcut: Ghi dùng bị hủy thì bỏ qua khi tính lại; nếu giữa chừng có Kiểm kho/Điều chỉnh
       // thì tổng đã đặt lại nên không lệch. Vượt tồn thì về 0, cảnh báo ở màn hình.
-      takeOldestFirst(undated, takeOldestFirst(dated, m.qty));
+      const fromUndated = takeOldestFirst(dated, m.qty, (mfg, qty) =>
+        onUse?.(m, mfg, qty)
+      );
+      const short = takeOldestFirst(undated, fromUndated, (_, qty) =>
+        onUse?.(m, null, qty)
+      );
+      if (short > 0) onUse?.(m, null, short);
     } else if (m.kind === "receive" && m.qty > 0) {
       const at = Date.parse(m.created_at);
       for (const s of surplus)
