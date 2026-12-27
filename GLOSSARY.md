@@ -130,11 +130,11 @@ Lần nhận phần hàng nhà cung cấp còn nợ trong Chờ nhà cung cấp 
 _Tránh_: giao bù, đền hàng
 
 **Phiếu xuất trà**:
-Tờ mỗi ngày ghi số bao trà đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Số nhập tay không trừ Tồn kho.
+Tờ mỗi ngày ghi số bao trà và cafe đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Số nhập tay không trừ Tồn kho.
 _Tránh_: báo cáo xuất kho
 
 **Phiếu tồn trà**:
-Tờ mỗi ngày ghi số bao trà còn trong kho theo từng Ngày sản xuất, lấy từ Tồn kho sau Kiểm kho.
+Tờ mỗi ngày ghi số bao trà và cafe còn trong kho theo từng Ngày sản xuất, lấy từ Tồn kho sau Kiểm kho.
 
 **Ghi dùng**:
 Lần một Người dùng khai báo các Nguyên vật liệu đã lấy ra dùng và số lượng; Tồn kho thực tế bị trừ tương ứng.
