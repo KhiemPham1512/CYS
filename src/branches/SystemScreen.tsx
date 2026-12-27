@@ -633,6 +633,8 @@ function EditBranchForm({
   const [title, setTitle] = useState("");
   const [orderZh, setOrderZh] = useState("");
   const [stockZh, setStockZh] = useState("");
+  const [teaOutZh, setTeaOutZh] = useState("");
+  const [teaStockZh, setTeaStockZh] = useState("");
   const [shifts, setShifts] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -650,6 +652,8 @@ function EditBranchForm({
       setTitle(sheet.title ?? "");
       setOrderZh(sheet.order_zh ?? "");
       setStockZh(sheet.stock_zh ?? "");
+      setTeaOutZh(sheet.tea_out_zh ?? "");
+      setTeaStockZh(sheet.tea_stock_zh ?? "");
       setShifts(shifts.map(shiftText));
       setLoaded(true);
     })();
@@ -667,7 +671,13 @@ function EditBranchForm({
     const res = await updateBranch(
       branch.branch_id,
       name.trim(),
-      { title, order_zh: orderZh, stock_zh: stockZh },
+      {
+        title,
+        order_zh: orderZh,
+        stock_zh: stockZh,
+        tea_out_zh: teaOutZh,
+        tea_stock_zh: teaStockZh,
+      },
       parsed.shifts
     );
     setBusy(false);
@@ -738,8 +748,10 @@ function EditBranchForm({
       )}
       {field("Chữ Trung tờ Đặt hàng", orderZh, setOrderZh)}
       {field("Chữ Trung tờ Tồn kho", stockZh, setStockZh)}
+      {field("Chữ Trung phiếu Xuất trà", teaOutZh, setTeaOutZh)}
+      {field("Chữ Trung phiếu Tồn trà", teaStockZh, setTeaStockZh)}
       <Text style={styles.muted}>
-        {`ĐẶT HÀNG - ${shownTitle} ${orderZh.trim()}\nTỒN KHO MỖI NGÀY - ${shownTitle} ${stockZh.trim()}`}
+        {`ĐẶT HÀNG - ${shownTitle} ${orderZh.trim()}\nTỒN KHO MỖI NGÀY - ${shownTitle} ${stockZh.trim()}\nBẢNG XUẤT TRÀ MỖI NGÀY ${shownTitle} ${teaOutZh.trim()}\nBẢNG TỒN TRÀ MỖI NGÀY ${shownTitle} ${teaStockZh.trim()}`}
       </Text>
       {error && <Text style={styles.error}>{error}</Text>}
       <View style={styles.actions}>

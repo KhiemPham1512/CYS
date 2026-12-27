@@ -228,6 +228,22 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      tea_out_lines: {
+        Row: {
+          id: string;
+          branch_id: string;
+          day: string;
+          slot: "ca12" | "ca3";
+          item_id: string;
+          mfg_date: string | null;
+          qty: number;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       in_use: {
         Row: {
           id: string;
@@ -531,6 +547,17 @@ export type Database = {
           p_order_zh: string;
           p_stock_zh: string;
           p_shifts?: string[];
+          p_tea_out_zh?: string;
+          p_tea_stock_zh?: string;
+        };
+        Returns: undefined;
+      };
+      save_tea_out: {
+        Args: {
+          p_branch: string;
+          p_day: string;
+          p_slot: "ca12" | "ca3";
+          p_lines: Json;
         };
         Returns: undefined;
       };

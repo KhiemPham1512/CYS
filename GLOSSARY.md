@@ -129,6 +129,13 @@ _Tránh_: tên ngoài, alias
 Lần nhận phần hàng nhà cung cấp còn nợ trong Chờ nhà cung cấp (nhận một phần cũng được); phần nhận vào Tồn kho thực tế thành Lô, phần còn lại tiếp tục chờ.
 _Tránh_: giao bù, đền hàng
 
+**Phiếu xuất trà**:
+Tờ mỗi ngày ghi số bao trà đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Số nhập tay không trừ Tồn kho.
+_Tránh_: báo cáo xuất kho
+
+**Phiếu tồn trà**:
+Tờ mỗi ngày ghi số bao trà còn trong kho theo từng Ngày sản xuất, lấy từ Tồn kho sau Kiểm kho.
+
 **Ghi dùng**:
 Lần một Người dùng khai báo các Nguyên vật liệu đã lấy ra dùng và số lượng; Tồn kho thực tế bị trừ tương ứng.
 _Tránh_: xuất kho, tiêu thụ, lấy hàng
