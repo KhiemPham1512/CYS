@@ -115,6 +115,53 @@ describe("teaOutAuto", () => {
   });
 });
 
+describe("teaOutAuto: sửa và giới hạn", () => {
+  it("sửa một lần Ghi dùng thì vẫn tính vào ca của lần ghi gốc", () => {
+    const stocked = receive(
+      "green",
+      9,
+      at("09:00", "2026-12-20"),
+      "2026-12-01"
+    );
+    const first = mv("green", "use", 5, at("10:00"));
+    const undo = mv("green", "void", 0, at("18:00"), { voids_id: first.id });
+    const second = mv("green", "use", 4, at("18:00"));
+    const undoAgain = mv("green", "void", 0, at("19:00"), {
+      voids_id: second.id,
+    });
+    const third = mv("green", "use", 3, at("19:00"));
+    const list = [stocked, first, undo, second, undoAgain, third];
+
+    expect(teaOutAuto(list, TEA, DAY, SHIFTS)).toEqual([
+      { slot: "ca12", item_id: "green", mfg_date: "2026-12-01", qty: 3 },
+    ]);
+  });
+
+  it("một ca dùng hơn 2 Ngày sản xuất thì các ngày sau gộp vào dòng thứ hai", () => {
+    const list = [
+      receive("green", 1, at("09:00", "2026-12-20"), "2026-12-01"),
+      receive("green", 1, at("09:00", "2026-12-21"), "2026-12-05"),
+      receive("green", 4, at("09:00", "2026-12-22"), "2026-12-10"),
+      mv("green", "use", 4, at("10:00")),
+    ];
+
+    expect(teaOutAuto(list, TEA, DAY, SHIFTS)).toEqual([
+      { slot: "ca12", item_id: "green", mfg_date: "2026-12-01", qty: 1 },
+      { slot: "ca12", item_id: "green", mfg_date: "2026-12-05", qty: 3 },
+    ]);
+    expect(
+      teaUsedGuess(
+        [...list.slice(0, 3), mv("green", "count", 2, at("22:00"))],
+        TEA,
+        DAY
+      )
+    ).toEqual([
+      { item_id: "green", mfg_date: "2026-12-01", qty: 1 },
+      { item_id: "green", mfg_date: "2026-12-05", qty: 3 },
+    ]);
+  });
+});
+
 describe("teaOut", () => {
   const ca12 = {
     slot: "ca12" as const,
@@ -177,6 +224,18 @@ describe("teaUsedGuess", () => {
     ]);
   });
 
+  it("Điều chỉnh tồn kho trong ngày là sửa sổ, không tính là đã dùng", () => {
+    const list = [
+      receive("green", 10, at("09:00", "2026-12-20"), "2026-12-01"),
+      mv("green", "adjust", 4, at("09:00")),
+      mv("green", "count", 3, at("22:00")),
+    ];
+
+    expect(teaUsedGuess(list, TEA, DAY)).toEqual([
+      { item_id: "green", mfg_date: "2026-12-01", qty: 1 },
+    ]);
+  });
+
   it("món chưa Kiểm kho trong ngày thì không đoán", () => {
     const list = [
       receive("green", 4, at("09:00", "2026-12-20"), "2026-12-01"),
@@ -203,8 +262,17 @@ describe("teaRemaining", () => {
     ];
 
     expect(teaRemaining(total, ca12)).toEqual([
-      { item_id: "green", mfg_date: "2026-12-15", qty: 2 },
+      { item_id: "green", mfg_date: "2026-12-15", qty: 1 },
     ]);
+  });
+
+  it("Ca 1+2 nhập ngày khác phần đoán vẫn được trừ khỏi tổng", () => {
+    const total = [{ item_id: "green", mfg_date: "2026-12-01", qty: 3 }];
+    const ca12 = [
+      { slot: "ca12" as const, item_id: "green", mfg_date: null, qty: 3 },
+    ];
+
+    expect(teaRemaining(total, ca12)).toEqual([]);
   });
 });
 

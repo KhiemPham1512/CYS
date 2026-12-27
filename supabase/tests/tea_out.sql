@@ -133,4 +133,14 @@ do $$ begin
     'app cũ lưu không xóa tiêu đề trà';
 end $$;
 
+set local role authenticated;
+do $$ begin
+  perform public.reset_branch_activity('00000000-0000-0000-0000-0000000000a1', 'Quán A');
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.tea_out_lines
+          where branch_id = '00000000-0000-0000-0000-0000000000a1') = 0, 'xóa phát sinh xóa cả phiếu trà';
+end $$;
+
 rollback;

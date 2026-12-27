@@ -53,7 +53,6 @@ function add(map: Map<string, number>, key: string, qty: number) {
   map.set(key, round4((map.get(key) ?? 0) + qty));
 }
 
-// Trừ amount theo khóa tăng dần (ngày sớm nhất trước); trả phần chưa trừ được.
 function takeOldestFirst(
   map: Map<string, number>,
   amount: number,
