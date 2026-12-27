@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  recentGroupReceipt,
+  incomingDaysOf,
+  receiveDayOf,
   incomingByItem,
   businessDay,
   incomingBefore,
@@ -449,5 +452,72 @@ describe("placedDayLabels (chữ ngày hiện cho người dùng = ngày bấm �
   it("ngày bấm theo giờ VN: 17:30Z là 0h30 ngày 12/12", () => {
     const labels = placedDayLabels([o("a", "2026-12-11T17:30:00Z")], []);
     expect([...labels]).toEqual([["2026-12-12", "12/12"]]);
+  });
+});
+
+describe("recentGroupReceipt: Nhóm vừa nhận trong 12 giờ", () => {
+  const block = (groupId: string, receivedAt: string) => ({
+    key: `2026-12-07|${groupId}`,
+    day: "2026-12-07",
+    groupId,
+    receivedAt,
+    receiptIds: ["r1"],
+    blocked: null,
+    lines: [],
+    notes: [],
+  });
+  const now = "2026-12-07T14:00:00Z";
+
+  it("trả lần nhận của đúng Nhóm trong 12 giờ qua", () => {
+    const recent = block("g1", "2026-12-07T12:06:00Z");
+    expect(recentGroupReceipt([recent], "g1", now)).toBe(recent);
+  });
+
+  it("không cảnh báo Nhóm khác hoặc quá 12 giờ", () => {
+    expect(
+      recentGroupReceipt(
+        [
+          block("g2", "2026-12-07T12:06:00Z"),
+          block("g1", "2026-12-07T01:00:00Z"),
+        ],
+        "g1",
+        now
+      )
+    ).toBeNull();
+  });
+});
+
+describe("incomingDaysOf: ngày đơn đang về có món đếm dư", () => {
+  const orders = [
+    { id: "o1", group_id: "g1", placed_at: "2026-12-07T03:00:00Z" },
+    { id: "o2", group_id: "g1", placed_at: "2026-12-08T03:00:00Z" },
+  ];
+  const lines = [
+    { id: "l1", order_id: "o1", item_id: "a", qty: 6 },
+    { id: "l2", order_id: "o2", item_id: "b", qty: 6 },
+  ];
+
+  it("chỉ lấy ngày của đơn chưa nhận có món đó", () => {
+    expect(
+      incomingDaysOf(new Set(["a"]), orders, lines, new Set(), [])
+    ).toEqual(["2026-12-07"]);
+    expect(
+      incomingDaysOf(new Set(["a"]), orders, lines, new Set(["l1"]), [])
+    ).toEqual([]);
+  });
+});
+
+describe("receiveDayOf: nhận xong thì ở lại ngày vừa nhận", () => {
+  it("ngày vừa nhận đã hết hàng vẫn được giữ, không tự nhảy sang ngày sau", () => {
+    expect(receiveDayOf(["2026-12-08"], "2026-12-07", "2026-12-07")).toBe(
+      "2026-12-07"
+    );
+  });
+
+  it("chạm tab khác thì theo tab; ngày chưa nhận gì mà biến mất thì về ngày cũ nhất", () => {
+    expect(receiveDayOf(["2026-12-08"], "2026-12-08", "2026-12-07")).toBe(
+      "2026-12-08"
+    );
+    expect(receiveDayOf(["2026-12-08"], "2026-12-07", null)).toBe("2026-12-08");
   });
 });

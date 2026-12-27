@@ -1,6 +1,7 @@
 import { formatDayMonth } from "../stock/expiry";
 import { localDate, localTime } from "../stock/ledger";
 import { round4 } from "../stock/qty";
+import { activeDayOf } from "../ui/activeDay";
 
 export type Order = { id: string; placed_at: string | null };
 export type OrderLine = {
@@ -285,3 +286,37 @@ export function receiveLock(
   if (pendingDays.some((d) => d < day)) return "older";
   return placedDays.some((d) => d > day) ? "ok" : "noNext";
 }
+
+const RECENT_GROUP_MS = 12 * 60 * 60 * 1000;
+
+export const recentGroupReceipt = (
+  blocks: ReceivedBlock[],
+  groupId: string,
+  nowIso: string
+): ReceivedBlock | null =>
+  blocks.find(
+    (b) =>
+      b.groupId === groupId &&
+      Date.parse(nowIso) - Date.parse(b.receivedAt) <= RECENT_GROUP_MS
+  ) ?? null;
+
+export const incomingDaysOf = (
+  itemIds: Set<string>,
+  orders: { id: string; group_id: string; placed_at: string | null }[],
+  lines: { id: string; order_id: string; item_id: string; qty: number }[],
+  received: Set<string>,
+  countTimes: string[]
+): string[] => [
+  ...new Set(
+    pendingBlocks(orders, lines, received, countTimes)
+      .filter((b) => b.lines.some((l) => itemIds.has(l.item_id)))
+      .map((b) => b.day)
+  ),
+];
+
+export const receiveDayOf = (
+  days: string[],
+  picked: string | null,
+  received: string | null
+): string | undefined =>
+  picked && picked === received ? picked : activeDayOf(days, picked);

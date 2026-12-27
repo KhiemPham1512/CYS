@@ -7,7 +7,8 @@ Thuật ngữ (GLOSSARY): Hàng đang về, Hàng thiếu, Trả hàng hư, Ch�
 - Nhận theo **từng dòng** của đơn đã đặt, **một lần** mỗi dòng. Người dùng nhập: số thực nhận (mặc định = số đặt), số hư trong đó, Ngày sản xuất (gõ tắt "28", dùng `parseShortDate`).
 - Phần tốt = nhận − hư → sổ kho (`kind = receive`, `mfg_date`). Phần thiếu = đặt − nhận → Chờ nhà cung cấp loại **Thiếu**; phần hư → loại **Trả hư**.
 - Sau khi nhận, dòng **hết Hàng đang về** hẳn (kể cả nhận thiếu). Chờ nhà cung cấp **không** tính vào Tồn kho thực tế hay dự tính.
-- Món theo dõi Ngày sản xuất: bắt buộc có ngày khi có phần tốt (không bắt nếu toàn hư).
+- Món theo dõi Ngày sản xuất hoặc hạn tính theo ngày (`needsMfgDate`, `private.needs_mfg`): bắt buộc có ngày khi có phần tốt (không bắt nếu toàn hư hoặc thiếu trọn). Dòng món hiện "Cần NSX" khi chưa nhập. Món hạn theo tháng để trống: hộp xác nhận nêu tên.
+- Nhận xong đơn một ngày thì màn ở lại ngày đó, người dùng tự chạm tab ngày sau. Cùng Nhóm vừa nhận trong 12 giờ: hộp xác nhận nhắc giờ nhận và ngày đơn (máy chủ không chặn).
 - "Đã nhận bù": nhập số (một phần được, tối đa số còn chờ của món) + Ngày sản xuất nếu cần → `receive` vào kho, ghi `settled` trừ Chờ nhà cung cấp.
 
 ## Seam kiểm thử

@@ -5,6 +5,7 @@ import {
   owedNotes,
   planGroupReceipt,
   planGroupSettle,
+  namesWithoutMfg,
   planReceipt,
   planReturn,
   waitingByItem,
@@ -335,5 +336,23 @@ describe("owedNotes (ghi chú lý do thiếu theo món)", () => {
     );
     expect(notes.get("x")).toEqual(["thiếu món X"]);
     expect(notes.get("y")).toEqual(["thiếu món Y"]);
+  });
+});
+
+describe("namesWithoutMfg: món có hạn mà chưa ghi Ngày sản xuất", () => {
+  const line = { name: "Món A", usesMfg: true, good: 5, mfgDate: null };
+
+  it("nêu tên món có hàng vào kho mà để trống ngày", () => {
+    expect(namesWithoutMfg([line])).toEqual(["Món A"]);
+  });
+
+  it("bỏ qua món đã ghi ngày, món không hạn và món thiếu trọn", () => {
+    expect(
+      namesWithoutMfg([
+        { ...line, mfgDate: "2026-11-10" },
+        { ...line, usesMfg: false },
+        { ...line, good: 0 },
+      ])
+    ).toEqual([]);
   });
 });

@@ -111,26 +111,44 @@ export function usageCounts(
   return counts;
 }
 
+const EARLY_ARRIVAL_MS = 36 * 60 * 60 * 1000;
+
 export function stockLots(movements: Movement[]): Lot[] {
   const sorted = [...movements].sort((a, b) => a.seq - b.seq);
   const voided = voidedIds(sorted);
   const dated = new Map<string, number>(); // Ngày sản xuất → số lượng
   const undated = new Map<string, number>(); // ngày vào kho → số lượng chưa có Ngày sản xuất
+  let surplus: { key: string; qty: number; at: number }[] = [];
+  const arrivedEarly = new Map<string, number>();
 
   for (const m of sorted) {
     if (voided.has(m.id)) continue;
     if (m.kind === "count" || m.kind === "adjust") {
-      // Đặt tổng = qty nhưng giữ Ngày sản xuất: tăng → phần chưa có ngày, vào kho hôm nay;
-      // giảm → trừ Lô Ngày sản xuất sớm nhất trước, rồi phần chưa có ngày vào kho sớm nhất.
       const diff = round4(m.qty - sum(dated) - sum(undated));
-      if (diff > 0) add(undated, localDate(m.created_at), diff);
-      else if (diff < 0)
-        takeOldestFirst(undated, takeOldestFirst(dated, -diff));
+      if (diff > 0) {
+        const key = localDate(m.created_at);
+        add(undated, key, diff);
+        surplus.push({ key, qty: diff, at: Date.parse(m.created_at) });
+      } else if (diff < 0) {
+        let rest = -diff;
+        for (const [key, qty] of arrivedEarly) {
+          const take = Math.min(rest, qty, undated.get(key) ?? 0);
+          add(undated, key, -take);
+          if ((undated.get(key) ?? 0) <= 0) undated.delete(key);
+          rest = round4(rest - take);
+        }
+        takeOldestFirst(undated, takeOldestFirst(dated, rest));
+      }
+      arrivedEarly.clear();
     } else if (m.kind === "use") {
       // shortcut: Ghi dùng bị hủy thì bỏ qua khi tính lại; nếu giữa chừng có Kiểm kho/Điều chỉnh
       // thì tổng đã đặt lại nên không lệch. Vượt tồn thì về 0, cảnh báo ở màn hình.
       takeOldestFirst(undated, takeOldestFirst(dated, m.qty));
     } else if (m.kind === "receive" && m.qty > 0) {
+      const at = Date.parse(m.created_at);
+      for (const s of surplus)
+        if (at - s.at <= EARLY_ARRIVAL_MS) add(arrivedEarly, s.key, s.qty);
+      surplus = [];
       // Nhận hàng: cộng vào Lô đúng Ngày sản xuất; không có ngày thì vào phần chưa có ngày (ngày vào kho).
       if (m.mfg_date) add(dated, m.mfg_date, m.qty);
       else add(undated, localDate(m.created_at), m.qty);

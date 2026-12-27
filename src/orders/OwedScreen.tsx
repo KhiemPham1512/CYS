@@ -1,5 +1,5 @@
 import { SCRIM } from "../ui/overlay";
-import { formatMfg, usesMfgDate } from "../stock/expiry";
+import { formatMfg, needsMfgDate, usesMfgDate } from "../stock/expiry";
 import { debounce } from "../lib/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -167,6 +167,15 @@ export function OwedScreen({ branchId }: Props) {
     return parts.join(" · ");
   }
 
+  function needsMfgNow(item: Tables<"items">, waiting: number) {
+    if (!needsMfgDate(item) || (mfgInputs[item.id] ?? "").trim()) return false;
+    const still = parseQty(
+      (stillMissingInputs[item.id] ?? "").trim(),
+      qtyOptsOf(item)
+    );
+    return still.ok && still.value < waiting;
+  }
+
   async function handleGroupSettle(
     group: Tables<"item_groups">,
     entries: { item: Tables<"items">; waiting: number }[]
@@ -209,7 +218,7 @@ export function OwedScreen({ branchId }: Props) {
           waiting,
           stillMissing,
           mfgDate,
-          tracksMfg: item.track_mfg_date,
+          tracksMfg: needsMfgDate(item),
         });
       }
     }
@@ -337,6 +346,9 @@ export function OwedScreen({ branchId }: Props) {
                     {summary && (
                       <Text style={styles.summaryText}>{summary}</Text>
                     )}
+                    {needsMfgNow(item, waiting) && (
+                      <Text style={styles.needsMfg}>Cần NSX</Text>
+                    )}
                   </Pressable>
                 );
               })}
@@ -413,7 +425,7 @@ export function OwedScreen({ branchId }: Props) {
                   {usesMfgDate(editingItem) && (
                     <>
                       <Text style={styles.label}>
-                        {editingItem.track_mfg_date
+                        {needsMfgDate(editingItem)
                           ? "Ngày sản xuất (bắt buộc khi có nhận)"
                           : "Ngày sản xuất"}
                       </Text>
@@ -517,6 +529,7 @@ const styles = themedStyles((c: Palette) => ({
   btnHalf: { flex: 1 },
   error: { color: c.red, fontSize: 14, textAlign: "center", padding: 8 },
   fieldError: { color: c.red, fontSize: 14 },
+  needsMfg: { fontSize: 13, color: c.amber, fontWeight: "700" },
   previewText: { color: c.accentDeep, fontSize: 14, fontWeight: "600" },
   message: {
     color: c.accentDeep,

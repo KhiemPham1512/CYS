@@ -1035,3 +1035,118 @@ describe("latestCheckTimes", () => {
     expect(map.get("item-b")).toBe("2026-11-25T08:00:00Z");
   });
 });
+
+describe("Kiểm kho dư rồi mới Nhận hàng (hàng về sớm)", () => {
+  const at = (hhmm: string, day = "07") => `2026-12-${day}T${hhmm}:00+07:00`;
+  const first = mv({
+    seq: 1,
+    kind: "receive",
+    qty: 6,
+    mfg_date: "2026-12-01",
+    created_at: at("17:05"),
+  });
+  const surplus = mv({
+    seq: 2,
+    kind: "count",
+    qty: 10,
+    created_at: at("21:15"),
+  });
+  const second = mv({
+    seq: 3,
+    kind: "receive",
+    qty: 6,
+    mfg_date: "2026-12-06",
+    created_at: at("21:27"),
+  });
+  const count = (seq: number, qty: number, created_at = at("21:37")) =>
+    mv({ seq, kind: "count", qty, created_at });
+
+  it("lần Kiểm kho giảm trừ phần dư trước nên còn đúng Lô có Ngày sản xuất", () => {
+    expect(stockLots([first, surplus, second, count(4, 4)])).toEqual([
+      { mfgDate: "2026-12-06", qty: 4 },
+    ]);
+  });
+
+  it("dư mà không có Nhận hàng theo sau thì giữ luật cũ: trừ Lô có ngày trước", () => {
+    expect(stockLots([first, surplus, count(3, 4)])).toEqual([
+      { mfgDate: null, qty: 4, enteredOn: "2026-12-07" },
+    ]);
+  });
+
+  it("Nhận hàng quá 36 giờ sau lần dư thì giữ luật cũ", () => {
+    const late = { ...second, created_at: at("10:00", "09") };
+    expect(
+      stockLots([first, surplus, late, count(4, 4, at("11:00", "09"))])
+    ).toEqual([{ mfgDate: null, qty: 4, enteredOn: "2026-12-07" }]);
+  });
+
+  it("hai lần dư trước khi nhận đều được trừ trước", () => {
+    expect(
+      stockLots([
+        first,
+        count(2, 8, at("19:00")),
+        count(3, 10, at("21:15")),
+        { ...second, seq: 4 },
+        count(5, 4),
+      ])
+    ).toEqual([{ mfgDate: "2026-12-06", qty: 4 }]);
+  });
+
+  it("đã Hủy lần Kiểm kho dư thì không còn phần dư", () => {
+    expect(
+      stockLots([
+        first,
+        surplus,
+        second,
+        mv({ seq: 4, kind: "void", voids_id: surplus.id }),
+        count(5, 4),
+      ])
+    ).toEqual([{ mfgDate: "2026-12-06", qty: 4 }]);
+  });
+
+  it("Ghi dùng xen giữa vẫn trừ Lô sớm nhất, phần dư để cho lần Kiểm kho", () => {
+    expect(
+      stockLots([
+        first,
+        surplus,
+        second,
+        mv({ seq: 4, kind: "use", qty: 2, created_at: at("21:30") }),
+        count(5, 8),
+      ])
+    ).toEqual([
+      { mfgDate: "2026-12-01", qty: 2 },
+      { mfgDate: "2026-12-06", qty: 6 },
+    ]);
+  });
+
+  it("đã Thêm Ngày sản xuất cho phần dư rồi mới nhận: không trừ nhầm phần khác", () => {
+    expect(
+      stockLots([
+        first,
+        surplus,
+        mv({
+          seq: 3,
+          kind: "assign_mfg",
+          qty: 4,
+          mfg_date: "2026-12-06",
+          entered_on: "2026-12-07",
+          created_at: at("21:20"),
+        }),
+        { ...second, seq: 4 },
+        count(5, 4),
+      ])
+    ).toEqual([{ mfgDate: "2026-12-06", qty: 4 }]);
+  });
+
+  it("Kiểm kho khớp sổ sau khi nhận xác nhận phần dư là thật, sau đó trừ theo luật cũ", () => {
+    expect(
+      stockLots([
+        first,
+        surplus,
+        second,
+        count(4, 16),
+        count(5, 4, at("21:00", "08")),
+      ])
+    ).toEqual([{ mfgDate: null, qty: 4, enteredOn: "2026-12-07" }]);
+  });
+});

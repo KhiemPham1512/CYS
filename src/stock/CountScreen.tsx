@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, SectionList, StyleSheet, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { SearchInput } from "../ui/SearchInput";
+import { TextInput } from "../ui/TextInput";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "../ui/Text";
@@ -15,14 +16,20 @@ import type { Tables } from "../lib/database.types";
 import { confirmAction } from "../ui/confirm";
 import { useNow } from "../lib/useNow";
 import { useOnline } from "../lib/useOnline";
-import { loadMovements, saveCount } from "./api";
+import { loadOrders } from "../orders/api";
+import { incomingDaysOf, placedDayLabels } from "../orders/orders";
+import { loadReceivingData } from "../orders/receivingApi";
+import { assignMfg, loadMovements, saveCount } from "./api";
 import { loadCountDraft, storeCountDraft } from "./countDraft";
-import { openedByCount } from "./expiry";
+import { parseShortDate } from "./date";
+import { formatDayMonth, needsMfgDate, openedByCount } from "./expiry";
 import { openInUse } from "./inUseApi";
 import {
   checkedSince,
   countDiffs,
+  countTimes,
   latestQtyText,
+  localDate,
   stockByItem,
   totalQty,
   voidedIds,
@@ -41,6 +48,7 @@ import {
 
 type Props = {
   branchId: string;
+  onOpenReceive: () => void;
 };
 
 type SectionData = {
@@ -48,7 +56,7 @@ type SectionData = {
   data: Tables<"items">[];
 };
 
-export function CountScreen({ branchId }: Props) {
+export function CountScreen({ branchId, onOpenReceive }: Props) {
   const online = useOnline();
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);
   const [items, setItems] = useState<Tables<"items">[]>([]);
@@ -64,6 +72,12 @@ export function CountScreen({ branchId }: Props) {
   const [diffs, setDiffs] = useState<CountDiff[] | null>(null);
   const [inUseNote, setInUseNote] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [askReceive, setAskReceive] = useState<string | null>(null);
+  const [surplusDay, setSurplusDay] = useState<string | null>(null);
+  const [mfgInputs, setMfgInputs] = useState<Record<string, string>>({});
+  const [mfgErrors, setMfgErrors] = useState<Record<string, string>>({});
+  const [mfgDone, setMfgDone] = useState<Set<string>>(() => new Set());
+  useEffect(() => setAskReceive(null), [inputs]);
 
   // Nháp trên máy: số đang gõ sống sót khi app bị đứng/tắt. Chỉ ghi sau khi đã thử khôi phục.
   const draftReady = useRef(false);
@@ -177,7 +191,7 @@ export function CountScreen({ branchId }: Props) {
     };
   }, [inputs, items, lotsByItem]);
 
-  async function handleSave() {
+  async function handleSave(skipReceiveCheck: boolean) {
     if (
       !online ||
       savingRef.current ||
@@ -193,11 +207,38 @@ export function CountScreen({ branchId }: Props) {
     // expected_qty lấy từ sổ mới nhất (máy khác có thể vừa ghi), không từ bản tải lúc mở màn.
     let rows = validation.rows;
     try {
-      const latest = stockByItem(await loadMovements(branchId));
+      const latestMovements = await loadMovements(branchId);
+      const latest = stockByItem(latestMovements);
       rows = rows.map((r) => ({
         ...r,
         expected_qty: totalQty(latest.get(r.item_id) ?? []),
       }));
+      const surplus = new Set(
+        rows.filter((r) => r.qty > r.expected_qty).map((r) => r.item_id)
+      );
+      if (!skipReceiveCheck && surplus.size > 0) {
+        const [{ orders, lines }, { receivedLineIds }] = await Promise.all([
+          loadOrders(branchId),
+          loadReceivingData(branchId),
+        ]);
+        const times = countTimes(latestMovements);
+        const days = incomingDaysOf(
+          surplus,
+          orders,
+          lines,
+          receivedLineIds,
+          times
+        );
+        if (days.length > 0) {
+          const labels = placedDayLabels(orders, times);
+          setAskReceive(
+            days.map((d) => labels.get(d) ?? formatDayMonth(d)).join(", ")
+          );
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+      }
     } catch {
       setSaveError("Không lưu được. Kiểm tra mạng.");
       savingRef.current = false;
@@ -213,7 +254,12 @@ export function CountScreen({ branchId }: Props) {
       return;
     }
 
-    void storeCountDraft(branchId, {}); // đã vào sổ: bỏ nháp
+    void storeCountDraft(branchId, {});
+    setAskReceive(null);
+    setMfgInputs({});
+    setMfgErrors({});
+    setMfgDone(new Set());
+    setSurplusDay(localDate(new Date().toISOString()));
     // shortcut: Kiểm kho đã lưu mà Đang dùng lỗi thì chỉ báo, không hoàn tác (giống Ghi dùng).
     const opened = openedByCount(rows, itemsById);
     if (opened.length)
@@ -234,7 +280,9 @@ export function CountScreen({ branchId }: Props) {
     setRestored(false);
     try {
       const fresh = await loadMovements(branchId);
-      setMovements(fresh); // nhãn Chưa kiểm cập nhật ngay sau khi lưu
+      setMovements(fresh);
+      const saved = fresh.find((m) => m.batch_id === batchId);
+      if (saved) setSurplusDay(localDate(saved.created_at));
       setDiffs(countDiffs(fresh, batchId));
     } catch {
       // Đã lưu nhưng tải lại lỗi: tính lệch từ chính các dòng vừa lưu, không báo "không lệch" sai.
@@ -253,6 +301,57 @@ export function CountScreen({ branchId }: Props) {
       savingRef.current = false;
       setSaving(false);
     }
+  }
+
+  const needingMfg = (diffs ?? []).filter((d) => {
+    const item = itemsById.get(d.item_id);
+    return (
+      surplusDay !== null &&
+      d.diff > 0 &&
+      !mfgDone.has(d.item_id) &&
+      item !== undefined &&
+      needsMfgDate(item)
+    );
+  });
+  const hasMfgInput = needingMfg.some((d) =>
+    (mfgInputs[d.item_id] ?? "").trim()
+  );
+
+  async function handleSaveMfg() {
+    if (!online || savingRef.current || surplusDay === null) return;
+    savingRef.current = true;
+    setSaving(true);
+    const errors: Record<string, string> = {};
+    const done = new Set(mfgDone);
+    for (const d of needingMfg) {
+      const raw = (mfgInputs[d.item_id] ?? "").trim();
+      if (!raw) continue;
+      const parsed = parseShortDate(raw, new Date());
+      if (!parsed.ok) {
+        errors[d.item_id] = parsed.error;
+        continue;
+      }
+      const { error: err } = await assignMfg(
+        branchId,
+        d.item_id,
+        d.diff,
+        parsed.value,
+        { mfgDate: null, qty: d.diff, enteredOn: surplusDay }
+      );
+      if (err) errors[d.item_id] = err;
+      else done.add(d.item_id);
+    }
+    setMfgErrors(errors);
+    setMfgDone(done);
+    savingRef.current = false;
+    setSaving(false);
+    void fetchData();
+  }
+
+  function closeDiffs() {
+    setDiffs(null);
+    setInUseNote(null);
+    setSurplusDay(null);
   }
 
   // Lần Kiểm kho gần nhất (dòng count chưa bị hủy có batch_id, seq lớn nhất) để xem lại món lệch.
@@ -303,7 +402,10 @@ export function CountScreen({ branchId }: Props) {
   if (diffs !== null) {
     return (
       <View style={styles.container}>
-        <ScrollView contentContainerStyle={styles.diffContainer}>
+        <ScrollView
+          contentContainerStyle={styles.diffContainer}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.diffTitle}>Món lệch sau Kiểm kho</Text>
           {diffs.length === 0 ? (
             <Text style={styles.emptyText}>Không có món nào lệch</Text>
@@ -326,41 +428,88 @@ export function CountScreen({ branchId }: Props) {
             const actualText = formatQty(d.actual, opts);
             const diffText = `${d.diff > 0 ? "+" : "−"}${formatQty(Math.abs(d.diff), opts)}`;
             return (
-              <View
-                key={d.item_id}
-                style={styles.diffCard}
-                accessible
-                accessibilityLabel={`${name}: sổ ${expectedText}, đếm ${actualText}, lệch ${diffText}`}
-              >
-                <View style={styles.diffBody}>
-                  <Text style={styles.diffName}>{name}</Text>
-                  <Text style={styles.diffMeta}>
-                    Sổ {expectedText} → Đếm {actualText}
+              <View key={d.item_id} style={styles.diffCard}>
+                <View
+                  style={styles.diffRow}
+                  accessible
+                  accessibilityLabel={`${name}: sổ ${expectedText}, đếm ${actualText}, lệch ${diffText}`}
+                >
+                  <View style={styles.diffBody}>
+                    <Text style={styles.diffName}>{name}</Text>
+                    <Text style={styles.diffMeta}>
+                      Sổ {expectedText} → Đếm {actualText}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.diffBadge,
+                      d.diff > 0 ? styles.diffUp : styles.diffDown,
+                    ]}
+                  >
+                    {diffText}
                   </Text>
                 </View>
-                <Text
-                  style={[
-                    styles.diffBadge,
-                    d.diff > 0 ? styles.diffUp : styles.diffDown,
-                  ]}
-                >
-                  {diffText}
-                </Text>
+                {needingMfg.includes(d) && (
+                  <>
+                    <Text style={styles.diffMeta}>
+                      Ngày sản xuất của phần dư {diffText}
+                    </Text>
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="dd/mm"
+                      accessibilityLabel={`Ngày sản xuất của ${name}`}
+                      value={mfgInputs[d.item_id] ?? ""}
+                      onChangeText={(t) =>
+                        setMfgInputs((p) => ({ ...p, [d.item_id]: t }))
+                      }
+                    />
+                    {mfgErrors[d.item_id] && (
+                      <Text style={styles.fieldError}>
+                        {mfgErrors[d.item_id]}
+                      </Text>
+                    )}
+                  </>
+                )}
+                {surplusDay !== null && mfgDone.has(d.item_id) && (
+                  <Text style={styles.summaryText}>Đã lưu Ngày sản xuất</Text>
+                )}
               </View>
             );
           })}
           {inUseNote && <Text style={styles.emptyText}>{inUseNote}</Text>}
         </ScrollView>
         <View style={styles.footer}>
+          {needingMfg.length > 0 && (
+            <Pressable
+              style={[
+                styles.primaryButton,
+                (!online || saving || !hasMfgInput) && styles.buttonDisabled,
+              ]}
+              disabled={!online || saving || !hasMfgInput}
+              onPress={() => void handleSaveMfg()}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryButtonText}>
+                {saving ? "Đang lưu…" : "Lưu Ngày sản xuất"}
+              </Text>
+            </Pressable>
+          )}
           <Pressable
-            style={styles.primaryButton}
-            onPress={() => {
-              setDiffs(null);
-              setInUseNote(null);
-            }}
+            style={
+              needingMfg.length > 0 ? styles.linkButton : styles.primaryButton
+            }
+            onPress={closeDiffs}
             accessibilityRole="button"
           >
-            <Text style={styles.primaryButtonText}>Xong</Text>
+            <Text
+              style={
+                needingMfg.length > 0
+                  ? styles.centerLink
+                  : styles.primaryButtonText
+              }
+            >
+              {needingMfg.length > 0 ? "Để sau" : "Xong"}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -520,14 +669,40 @@ export function CountScreen({ branchId }: Props) {
             </Text>
           </Pressable>
         )}
+        {askReceive !== null && (
+          <>
+            <Text style={styles.askText}>
+              Hàng đơn ngày {askReceive} đã về chưa? Nhận hàng trước rồi kiểm
+              lại.
+            </Text>
+            <Pressable
+              style={styles.primaryButton}
+              onPress={onOpenReceive}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryButtonText}>Sang Nhận hàng</Text>
+            </Pressable>
+          </>
+        )}
         <Pressable
-          style={[styles.primaryButton, saveDisabled && styles.buttonDisabled]}
+          style={[
+            askReceive === null ? styles.primaryButton : styles.linkButton,
+            saveDisabled && styles.buttonDisabled,
+          ]}
           disabled={saveDisabled}
-          onPress={handleSave}
+          onPress={() => void handleSave(askReceive !== null)}
           accessibilityRole="button"
         >
-          <Text style={styles.primaryButtonText}>
-            {saving ? "Đang lưu…" : "Lưu"}
+          <Text
+            style={
+              askReceive === null ? styles.primaryButtonText : styles.centerLink
+            }
+          >
+            {saving
+              ? "Đang lưu…"
+              : askReceive === null
+                ? "Lưu"
+                : "Hàng chưa về, vẫn lưu"}
           </Text>
         </Pressable>
       </View>
@@ -656,10 +831,16 @@ const styles = themedStyles((c: Palette) => ({
   diffContainer: { padding: 16, gap: 10 },
   diffTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
   diffCount: { fontSize: 14, color: c.muted, marginBottom: 4 },
+  centerLink: {
+    color: c.accentDeep,
+    fontSize: 15,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  askText: { color: c.ink, fontSize: 15, marginBottom: 12 },
+  diffRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   diffCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+    gap: 8,
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,

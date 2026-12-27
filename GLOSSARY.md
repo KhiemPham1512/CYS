@@ -37,7 +37,7 @@ Số lượng đang thật sự có trong kho của một Nguyên vật liệu t
 _Tránh_: tồn, stock, số dư
 
 **Ngày sản xuất**:
-Ngày sản xuất in trên hàng, do Người dùng nhập tay khi nhận hàng; bắt buộc với Nguyên vật liệu được đánh dấu cần theo dõi hạn.
+Ngày sản xuất in trên hàng, do Người dùng nhập tay khi nhận hàng; bắt buộc với Nguyên vật liệu được đánh dấu theo dõi Ngày sản xuất hoặc có Thời hạn sử dụng tính theo ngày. Món hạn theo tháng để trống vẫn nhận được, hộp xác nhận nêu tên món chưa ghi.
 _Tránh_: NSX, hạn sử dụng (khi ý nói ngày in trên bao bì)
 
 **Thời hạn sử dụng**:
@@ -69,7 +69,7 @@ Vạch chia in trên ly giao khách. Đơn đá nhiều hoặc bình thường �
 _Tránh_: mức nước
 
 **Lô**:
-Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
+Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Kiểm kho đếm dư rồi trong 36 giờ mới Nhận hàng cùng món thì phần dư đó được coi là hàng về sớm: lần Kiểm kho giảm đầu tiên sau lần nhận trừ phần dư này trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
 _Tránh_: batch, mẻ
 
 **Chưa kiểm**:
@@ -150,11 +150,11 @@ Lời nhắn một Người dùng gửi vào Bàn giao ca của Chi nhánh mình
 _Tránh_: ghi chú ca, bình luận
 
 **Điều chỉnh tồn kho**:
-Lần một Người dùng đặt lại Tồn kho thực tế của một Nguyên vật liệu về số thực tế, có thể kèm lý do. Ngày sản xuất của các Lô được giữ: phần tăng vào phần chưa có Ngày sản xuất, phần giảm trừ Lô có Ngày sản xuất sớm nhất trước (Kiểm kho cũng vậy). Nút trên màn Tồn kho đang tạm ẩn (12/2026): đổi số qua Kiểm kho.
+Lần một Người dùng đặt lại Tồn kho thực tế của một Nguyên vật liệu về số thực tế, có thể kèm lý do. Ngày sản xuất của các Lô được giữ: phần tăng vào phần chưa có Ngày sản xuất, phần giảm trừ Lô có Ngày sản xuất sớm nhất trước (Kiểm kho cũng vậy, trừ phần dư do hàng về sớm ở mục Lô). Nút trên màn Tồn kho đang tạm ẩn (12/2026): đổi số qua Kiểm kho.
 _Tránh_: sửa kho, cân kho
 
 **Kiểm kho**:
-Lần đếm thực tế nhiều Nguyên vật liệu trên app, chỉ làm khi cần (không bắt buộc hằng ngày); mỗi số đếm là một Điều chỉnh tồn kho.
+Lần đếm thực tế nhiều Nguyên vật liệu trên app, chỉ làm khi cần (không bắt buộc hằng ngày); mỗi số đếm là một Điều chỉnh tồn kho. Trước khi lưu, món đếm dư mà còn đơn đang về thì app hỏi hàng đã về chưa; sau khi lưu, món cần Ngày sản xuất bị dư có ô nhập Ngày sản xuất cho phần dư.
 _Tránh_: kiểm kê, inventory count
 
 **Đơn đặt hàng**:
