@@ -198,3 +198,16 @@ export function planReturn(lot: Lot | undefined, qty: number): ReturnPlan {
     enteredOn: lot.mfgDate ? null : (lot.enteredOn ?? null),
   };
 }
+
+export function namesWithoutMfg(
+  lines: {
+    name: string;
+    usesMfg: boolean;
+    good: number;
+    mfgDate: string | null;
+  }[]
+): string[] {
+  return lines
+    .filter((l) => l.usesMfg && l.good > 0 && !l.mfgDate)
+    .map((l) => l.name);
+}

@@ -1,5 +1,5 @@
 import { SCRIM } from "../ui/overlay";
-import { formatMfg, usesMfgDate } from "../stock/expiry";
+import { formatMfg, needsMfgDate, usesMfgDate } from "../stock/expiry";
 import { debounce } from "../lib/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -22,6 +22,7 @@ import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { formatDate, parseShortDate } from "../stock/date";
 import { useSaveGuard } from "../lib/useSaveGuard";
+import { confirmAction } from "../ui/confirm";
 import { omitKeys } from "../lib/omitKeys";
 import {
   formatItemQty,
@@ -31,6 +32,7 @@ import {
   unitHint,
 } from "../stock/qty";
 import {
+  namesWithoutMfg,
   planGroupSettle,
   owedBreakdown,
   waitingByItem,
@@ -167,6 +169,15 @@ export function OwedScreen({ branchId }: Props) {
     return parts.join(" · ");
   }
 
+  function needsMfgNow(item: Tables<"items">, waiting: number) {
+    if (!needsMfgDate(item) || (mfgInputs[item.id] ?? "").trim()) return false;
+    const still = parseQty(
+      (stillMissingInputs[item.id] ?? "").trim(),
+      qtyOptsOf(item)
+    );
+    return still.ok && still.value < waiting;
+  }
+
   async function handleGroupSettle(
     group: Tables<"item_groups">,
     entries: { item: Tables<"items">; waiting: number }[]
@@ -209,7 +220,7 @@ export function OwedScreen({ branchId }: Props) {
           waiting,
           stillMissing,
           mfgDate,
-          tracksMfg: item.track_mfg_date,
+          tracksMfg: needsMfgDate(item),
         });
       }
     }
@@ -231,26 +242,46 @@ export function OwedScreen({ branchId }: Props) {
       return;
     }
 
-    await runSave(async () => {
-      const res = await settleLines(
-        plan.lines.map((l) => ({
-          itemId: l.key,
-          qty: l.qty,
-          mfgDate: l.mfgDate,
-        }))
-      );
-      if (res.error) {
-        setMessage(`Chưa nhận bù được: ${res.error}`);
-        await fetchData();
-        return;
-      }
+    const commit = () =>
+      runSave(async () => {
+        const res = await settleLines(
+          plan.lines.map((l) => ({
+            itemId: l.key,
+            qty: l.qty,
+            mfgDate: l.mfgDate,
+          }))
+        );
+        if (res.error) {
+          setMessage(`Chưa nhận bù được: ${res.error}`);
+          await fetchData();
+          return;
+        }
 
-      const allKeys = plan.lines.map((l) => l.key);
-      setStillMissingInputs((p) => omitKeys(p, allKeys));
-      setMfgInputs((p) => omitKeys(p, allKeys));
-      setGroupErrors((p) => omitKeys(p, [group.id]));
-      setMessage(`Đã nhận bù ${plan.lines.length} món`);
-      await fetchData();
+        const allKeys = plan.lines.map((l) => l.key);
+        setStillMissingInputs((p) => omitKeys(p, allKeys));
+        setMfgInputs((p) => omitKeys(p, allKeys));
+        setGroupErrors((p) => omitKeys(p, [group.id]));
+        setMessage(`Đã nhận bù ${plan.lines.length} món`);
+        await fetchData();
+      });
+
+    const noMfg = namesWithoutMfg(
+      plan.lines.map((l) => {
+        const item = itemsById.get(l.key);
+        return {
+          name: item?.name ?? "?",
+          usesMfg: item ? usesMfgDate(item) : false,
+          good: l.qty,
+          mfgDate: l.mfgDate,
+        };
+      })
+    );
+    if (noMfg.length === 0) return commit();
+    confirmAction({
+      title: `Nhận bù ${plan.lines.length} món của ${group.name}?`,
+      message: `Chưa ghi Ngày sản xuất: ${noMfg.join(", ")}.`,
+      confirmText: "Nhận bù",
+      onConfirm: () => void commit(),
     });
   }
 
@@ -337,6 +368,9 @@ export function OwedScreen({ branchId }: Props) {
                     {summary && (
                       <Text style={styles.summaryText}>{summary}</Text>
                     )}
+                    {needsMfgNow(item, waiting) && (
+                      <Text style={styles.needsMfg}>Cần NSX</Text>
+                    )}
                   </Pressable>
                 );
               })}
@@ -413,7 +447,7 @@ export function OwedScreen({ branchId }: Props) {
                   {usesMfgDate(editingItem) && (
                     <>
                       <Text style={styles.label}>
-                        {editingItem.track_mfg_date
+                        {needsMfgDate(editingItem)
                           ? "Ngày sản xuất (bắt buộc khi có nhận)"
                           : "Ngày sản xuất"}
                       </Text>
@@ -517,6 +551,7 @@ const styles = themedStyles((c: Palette) => ({
   btnHalf: { flex: 1 },
   error: { color: c.red, fontSize: 14, textAlign: "center", padding: 8 },
   fieldError: { color: c.red, fontSize: 14 },
+  needsMfg: { fontSize: 13, color: c.amber, fontWeight: "700" },
   previewText: { color: c.accentDeep, fontSize: 14, fontWeight: "600" },
   message: {
     color: c.accentDeep,

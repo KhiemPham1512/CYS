@@ -610,7 +610,9 @@ function HomeScreen({
       case "export":
         return <ExportScreen branchId={id} branchName={branch.branch_name} />;
       case "count":
-        return <CountScreen branchId={id} />;
+        return (
+          <CountScreen branchId={id} onOpenReceive={() => go("receive")} />
+        );
       case "menu":
         return (
           <MenuScreen

@@ -148,6 +148,18 @@ export function usesMfgDate(
   return item.track_mfg_date || item.shelf_life !== null;
 }
 
+export function needsMfgDate(
+  item: Pick<
+    Tables<"items">,
+    "track_mfg_date" | "shelf_life" | "shelf_life_unit"
+  >
+): boolean {
+  return (
+    item.track_mfg_date ||
+    (item.shelf_life !== null && item.shelf_life_unit === "day")
+  );
+}
+
 // Các Lô của một món đã quá hạn (hạn trước hôm nay).
 export function expiredLots(
   lots: Lot[],

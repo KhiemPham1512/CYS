@@ -1,5 +1,10 @@
 import { SCRIM } from "../ui/overlay";
-import { formatDayMonth, formatMfg, usesMfgDate } from "../stock/expiry";
+import {
+  formatDayMonth,
+  formatMfg,
+  needsMfgDate,
+  usesMfgDate,
+} from "../stock/expiry";
 import { debounce } from "../lib/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -29,13 +34,15 @@ import {
   localTime,
 } from "../stock/ledger";
 import { loadMovements, subscribeMovements } from "../stock/api";
-import { DayTabs, activeDayOf } from "../ui/DayTabs";
+import { DayTabs } from "../ui/DayTabs";
 import {
   businessDay,
   placedDayLabels,
   pendingBlocks,
   receiveLock,
   receivedBlocks,
+  receiveDayOf,
+  recentGroupReceipt,
   type ReceivedBlock,
   type ReceiptRow,
 } from "./orders";
@@ -57,6 +64,7 @@ import {
 } from "./api";
 import {
   allocateReceipt,
+  namesWithoutMfg,
   planGroupReceipt,
   type GroupLineInput,
 } from "./receiving";
@@ -121,6 +129,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
   const [recent, setRecent] = useState<ReceiptRow[]>([]);
   const [checkedAt, setCheckedAt] = useState<Map<string, string>>(new Map());
   const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const [receivedDay, setReceivedDay] = useState<string | null>(null);
   const [groupErrors, setGroupErrors] = useState<Record<string, string[]>>({});
   const [editingLineId, setEditingLineId] = useState<string | null>(null);
 
@@ -135,12 +144,10 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         loadOrders(branchId),
         loadReceivingData(branchId),
         loadMovements(branchId),
-        isAdmin
-          ? loadRecentReceipts(
-              branchId,
-              new Date(Date.now() - RECENT_MS).toISOString()
-            )
-          : Promise.resolve([] as ReceiptRow[]),
+        loadRecentReceipts(
+          branchId,
+          new Date(Date.now() - RECENT_MS).toISOString()
+        ),
       ]);
       if (request !== latestRequest.current) return;
       setGroups([...catalog.groups].sort(compareGroups));
@@ -156,7 +163,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
-  }, [branchId, isAdmin]);
+  }, [branchId]);
 
   useEffect(() => {
     setLoading(true);
@@ -222,7 +229,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     () => [...new Set(groupedLines.list.map((e) => e.day))].sort(),
     [groupedLines]
   );
-  const activeDay = activeDayOf(days, pickedDay);
+  const activeDay = receiveDayOf(days, pickedDay, receivedDay);
   const placedDays = useMemo(
     () =>
       orders.flatMap((o) =>
@@ -286,8 +293,19 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     return parts.join(" · ");
   }
 
+  function needsMfgNow(line: MergedLine, item: Tables<"items"> | undefined) {
+    if (!item || !needsMfgDate(item)) return false;
+    if ((mfgInputs[line.id] ?? "").trim()) return false;
+    const short = parseQty(
+      (shortInputs[line.id] ?? "").trim() || "0",
+      qtyOptsOf(item)
+    );
+    return !short.ok || short.value < line.qty;
+  }
+
   async function commitGroupReceive(
     blockKey: string,
+    day: string,
     planLines: LinePlan[],
     lineItems: (Tables<"items"> | undefined)[]
   ) {
@@ -314,6 +332,8 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         return;
       }
 
+      setPickedDay(day);
+      setReceivedDay(day);
       const allKeys = planLines.map((l) => l.key);
       setShortInputs((p) => omitKeys(p, allKeys));
       setNoteInputs((p) => omitKeys(p, allKeys));
@@ -449,7 +469,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
           short,
           damaged: 0,
           mfgDate,
-          tracksMfg: item?.track_mfg_date ?? false,
+          tracksMfg: item ? needsMfgDate(item) : false,
         });
         lineItems.push(item);
       }
@@ -467,14 +487,45 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
       return;
     }
 
+    const warnings: string[] = [];
+    const recentBlock = recentGroupReceipt(
+      receivedBlocks(orders, lines, recent, countTimes),
+      group.id,
+      today.toISOString()
+    );
+    if (recentBlock)
+      warnings.push(
+        `Nhóm ${group.name} vừa nhận lúc ${localTime(recentBlock.receivedAt)} (đơn ngày ${dayLabel(recentBlock.day)}).` +
+          (recentBlock.day === day
+            ? ""
+            : ` Đây là đơn KHÁC, ngày ${dayLabel(day)}.`) +
+          " Hàng đợt này đã về thật chưa?"
+      );
+    if (lock === "noNext")
+      warnings.push(
+        "Đây là đơn mới nhất, chưa có đơn ngày sau. Chỉ nhận khi hàng đã thật sự về."
+      );
+    const noMfg = namesWithoutMfg(
+      plan.lines.map((l) => {
+        const itemId = groupedLines.merged.get(l.key)?.item_id ?? "";
+        const item = itemsById.get(itemId);
+        return {
+          name: item?.name ?? "?",
+          usesMfg: item ? usesMfgDate(item) : false,
+          good: l.plan.good,
+          mfgDate: l.plan.mfgDate,
+        };
+      })
+    );
+    if (noMfg.length > 0)
+      warnings.push(`Chưa ghi Ngày sản xuất: ${noMfg.join(", ")}.`);
+
     confirmAction({
       title: `Nhận ${plan.lines.length} món của ${group.name} (đơn ngày ${dayLabel(day)})?`,
-      message:
-        lock === "noNext"
-          ? "Đây là đơn mới nhất, chưa có đơn ngày sau. Chỉ nhận khi hàng đã thật sự về."
-          : undefined,
+      message: warnings.join("\n\n") || undefined,
       confirmText: "Nhận hàng",
-      onConfirm: () => void commitGroupReceive(blockKey, plan.lines, lineItems),
+      onConfirm: () =>
+        void commitGroupReceive(blockKey, day, plan.lines, lineItems),
     });
   }
 
@@ -521,8 +572,15 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
             onPick={setPickedDay}
           />
         )}
-        {groupedLines.list.length === 0 && (
-          <Text style={styles.meta}>Không có hàng đang về.</Text>
+        {activeDay !== undefined && !days.includes(activeDay) ? (
+          <Text style={styles.meta}>
+            Đã nhận xong đơn ngày {dayLabel(activeDay)}.
+            {days.length > 0 ? " Chạm tab ngày khác để nhận tiếp." : ""}
+          </Text>
+        ) : (
+          groupedLines.list.length === 0 && (
+            <Text style={styles.meta}>Không có hàng đang về.</Text>
+          )
         )}
         {dayList.map(({ key: blockKey, day, group, groupLines }) => {
           const errs = groupErrors[blockKey] ?? [];
@@ -553,6 +611,9 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                     </Text>
                     {summary && (
                       <Text style={styles.summaryText}>{summary}</Text>
+                    )}
+                    {needsMfgNow(line, item) && (
+                      <Text style={styles.needsMfg}>Cần NSX</Text>
                     )}
                   </Pressable>
                 );
@@ -706,7 +767,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                   {editingItem && usesMfgDate(editingItem) && (
                     <>
                       <Text style={styles.label}>
-                        {editingItem?.track_mfg_date
+                        {needsMfgDate(editingItem)
                           ? "Ngày sản xuất (bắt buộc)"
                           : "Ngày sản xuất"}
                       </Text>
@@ -821,6 +882,7 @@ const styles = themedStyles((c: Palette) => ({
     paddingBottom: 6,
   },
   summaryText: { fontSize: 13, color: c.accentDeep, fontWeight: "600" },
+  needsMfg: { fontSize: 13, color: c.amber, fontWeight: "700" },
   errorBox: { paddingHorizontal: 16, paddingTop: 10, gap: 4 },
   groupFooter: { padding: 16 },
   input: {

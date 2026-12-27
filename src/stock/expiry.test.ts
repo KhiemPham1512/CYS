@@ -17,6 +17,7 @@ import {
   tracksInUse,
   openedByCount,
   usesMfgDate,
+  needsMfgDate,
   type ExpiryItem,
 } from "./expiry";
 
@@ -344,5 +345,23 @@ describe("openedByCount", () => {
     expect(
       openedByCount([{ item_id: "x", qty: 0, expected_qty: 1 }], items)
     ).toEqual([]);
+  });
+});
+
+describe("needsMfgDate: món nào bắt buộc Ngày sản xuất khi nhận", () => {
+  const needs = (
+    track_mfg_date: boolean,
+    shelf_life: number | null,
+    shelf_life_unit: "day" | "month"
+  ) => needsMfgDate({ track_mfg_date, shelf_life, shelf_life_unit });
+
+  it("món theo dõi, hoặc hạn tính theo ngày (dù chưa bật theo dõi)", () => {
+    expect(needs(true, null, "month")).toBe(true);
+    expect(needs(false, 15, "day")).toBe(true);
+  });
+
+  it("món hạn theo tháng hoặc không có hạn thì không bắt", () => {
+    expect(needs(false, 6, "month")).toBe(false);
+    expect(needs(false, null, "day")).toBe(false);
   });
 });
