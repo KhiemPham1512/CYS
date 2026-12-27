@@ -22,6 +22,7 @@ import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { formatDate, parseShortDate } from "../stock/date";
 import { useSaveGuard } from "../lib/useSaveGuard";
+import { confirmAction } from "../ui/confirm";
 import { omitKeys } from "../lib/omitKeys";
 import {
   formatItemQty,
@@ -31,6 +32,7 @@ import {
   unitHint,
 } from "../stock/qty";
 import {
+  namesWithoutMfg,
   planGroupSettle,
   owedBreakdown,
   waitingByItem,
@@ -240,26 +242,46 @@ export function OwedScreen({ branchId }: Props) {
       return;
     }
 
-    await runSave(async () => {
-      const res = await settleLines(
-        plan.lines.map((l) => ({
-          itemId: l.key,
-          qty: l.qty,
-          mfgDate: l.mfgDate,
-        }))
-      );
-      if (res.error) {
-        setMessage(`Chưa nhận bù được: ${res.error}`);
-        await fetchData();
-        return;
-      }
+    const commit = () =>
+      runSave(async () => {
+        const res = await settleLines(
+          plan.lines.map((l) => ({
+            itemId: l.key,
+            qty: l.qty,
+            mfgDate: l.mfgDate,
+          }))
+        );
+        if (res.error) {
+          setMessage(`Chưa nhận bù được: ${res.error}`);
+          await fetchData();
+          return;
+        }
 
-      const allKeys = plan.lines.map((l) => l.key);
-      setStillMissingInputs((p) => omitKeys(p, allKeys));
-      setMfgInputs((p) => omitKeys(p, allKeys));
-      setGroupErrors((p) => omitKeys(p, [group.id]));
-      setMessage(`Đã nhận bù ${plan.lines.length} món`);
-      await fetchData();
+        const allKeys = plan.lines.map((l) => l.key);
+        setStillMissingInputs((p) => omitKeys(p, allKeys));
+        setMfgInputs((p) => omitKeys(p, allKeys));
+        setGroupErrors((p) => omitKeys(p, [group.id]));
+        setMessage(`Đã nhận bù ${plan.lines.length} món`);
+        await fetchData();
+      });
+
+    const noMfg = namesWithoutMfg(
+      plan.lines.map((l) => {
+        const item = itemsById.get(l.key);
+        return {
+          name: item?.name ?? "?",
+          usesMfg: item ? usesMfgDate(item) : false,
+          good: l.qty,
+          mfgDate: l.mfgDate,
+        };
+      })
+    );
+    if (noMfg.length === 0) return commit();
+    confirmAction({
+      title: `Nhận bù ${plan.lines.length} món của ${group.name}?`,
+      message: `Chưa ghi Ngày sản xuất: ${noMfg.join(", ")}.`,
+      confirmText: "Nhận bù",
+      onConfirm: () => void commit(),
     });
   }
 

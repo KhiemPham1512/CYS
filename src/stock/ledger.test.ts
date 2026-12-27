@@ -1138,15 +1138,19 @@ describe("Kiểm kho dư rồi mới Nhận hàng (hàng về sớm)", () => {
     ).toEqual([{ mfgDate: "2026-12-06", qty: 4 }]);
   });
 
-  it("Kiểm kho khớp sổ sau khi nhận xác nhận phần dư là thật, sau đó trừ theo luật cũ", () => {
+  it("Kiểm kho khớp hoặc tăng sau khi nhận thì lần giảm kế tiếp vẫn trừ phần dư trước", () => {
     expect(
       stockLots([
         first,
         surplus,
         second,
         count(4, 16),
-        count(5, 4, at("21:00", "08")),
+        count(5, 17),
+        count(6, 4, at("21:00", "08")),
       ])
-    ).toEqual([{ mfgDate: null, qty: 4, enteredOn: "2026-12-07" }]);
+    ).toEqual([
+      { mfgDate: "2026-12-06", qty: 3 },
+      { mfgDate: null, qty: 1, enteredOn: "2026-12-07" },
+    ]);
   });
 });

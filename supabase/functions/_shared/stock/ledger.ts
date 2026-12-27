@@ -138,8 +138,8 @@ export function stockLots(movements: Movement[]): Lot[] {
           rest = round4(rest - take);
         }
         takeOldestFirst(undated, takeOldestFirst(dated, rest));
+        arrivedEarly.clear();
       }
-      arrivedEarly.clear();
     } else if (m.kind === "use") {
       // shortcut: Ghi dùng bị hủy thì bỏ qua khi tính lại; nếu giữa chừng có Kiểm kho/Điều chỉnh
       // thì tổng đã đặt lại nên không lệch. Vượt tồn thì về 0, cảnh báo ở màn hình.

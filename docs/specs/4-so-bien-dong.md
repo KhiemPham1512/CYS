@@ -58,5 +58,5 @@ Bảng `stock_movements` (chỉ select + insert): `seq` (thứ tự), `item_id`,
 
 ## Thay đổi 3: hàng về sớm (28/12/2026)
 
-- Hàng về, quán đếm trước rồi mới bấm Nhận hàng thì phần đếm dư là hàng của đơn đó. `stockLots` đánh dấu phần dư của Kiểm kho/Điều chỉnh nếu có `receive` cùng món trong 36 giờ sau; lần Kiểm kho/Điều chỉnh giảm đầu tiên sau lần nhận trừ phần dư này trước, rồi mới theo luật cũ. Lần Kiểm kho/Điều chỉnh tiếp theo (tăng, giảm hay khớp) bỏ đánh dấu.
+- Hàng về, quán đếm trước rồi mới bấm Nhận hàng thì phần đếm dư là hàng của đơn đó. `stockLots` đánh dấu phần dư của Kiểm kho/Điều chỉnh nếu có `receive` cùng món trong 36 giờ sau; lần Kiểm kho/Điều chỉnh giảm đầu tiên sau lần nhận trừ phần dư này trước, rồi mới theo luật cũ. Đánh dấu giữ đến lần giảm đó (lần khớp hoặc tăng ở giữa không bỏ).
 - Phần dư không có Nhận hàng theo sau giữ luật cũ. Sổ tính lại từ đầu nên áp cho cả số cũ; tổng tồn không đổi.

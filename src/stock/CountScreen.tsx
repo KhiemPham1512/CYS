@@ -231,9 +231,10 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
         );
         if (days.length > 0) {
           const labels = placedDayLabels(orders, times);
-          setAskReceive(
-            days.map((d) => labels.get(d) ?? formatDayMonth(d)).join(", ")
-          );
+          if (inputsRef.current === inputs)
+            setAskReceive(
+              days.map((d) => labels.get(d) ?? formatDayMonth(d)).join(", ")
+            );
           savingRef.current = false;
           setSaving(false);
           return;
@@ -323,6 +324,19 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
     setSaving(true);
     const errors: Record<string, string> = {};
     const done = new Set(mfgDone);
+    let latest: ReturnType<typeof stockByItem>;
+    try {
+      latest = stockByItem(await loadMovements(branchId));
+    } catch {
+      setMfgErrors(
+        Object.fromEntries(
+          needingMfg.map((d) => [d.item_id, "Không lưu được. Kiểm tra mạng."])
+        )
+      );
+      savingRef.current = false;
+      setSaving(false);
+      return;
+    }
     for (const d of needingMfg) {
       const raw = (mfgInputs[d.item_id] ?? "").trim();
       if (!raw) continue;
@@ -331,12 +345,19 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
         errors[d.item_id] = parsed.error;
         continue;
       }
+      const lot = latest
+        .get(d.item_id)
+        ?.find((l) => l.mfgDate === null && l.enteredOn === surplusDay);
+      if (!lot) {
+        errors[d.item_id] = "Phần dư này đã được dùng hoặc đã có Ngày sản xuất";
+        continue;
+      }
       const { error: err } = await assignMfg(
         branchId,
         d.item_id,
-        d.diff,
+        Math.min(d.diff, lot.qty),
         parsed.value,
-        { mfgDate: null, qty: d.diff, enteredOn: surplusDay }
+        lot
       );
       if (err) errors[d.item_id] = err;
       else done.add(d.item_id);
@@ -670,19 +691,9 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
           </Pressable>
         )}
         {askReceive !== null && (
-          <>
-            <Text style={styles.askText}>
-              Hàng đơn ngày {askReceive} đã về chưa? Nhận hàng trước rồi kiểm
-              lại.
-            </Text>
-            <Pressable
-              style={styles.primaryButton}
-              onPress={onOpenReceive}
-              accessibilityRole="button"
-            >
-              <Text style={styles.primaryButtonText}>Sang Nhận hàng</Text>
-            </Pressable>
-          </>
+          <Text style={styles.askText}>
+            Hàng đơn ngày {askReceive} đã về chưa? Nhận hàng trước rồi kiểm lại.
+          </Text>
         )}
         <Pressable
           style={[
@@ -705,6 +716,15 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
                 : "Hàng chưa về, vẫn lưu"}
           </Text>
         </Pressable>
+        {askReceive !== null && (
+          <Pressable
+            style={styles.primaryButton}
+            onPress={onOpenReceive}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryButtonText}>Sang Nhận hàng</Text>
+          </Pressable>
+        )}
       </View>
 
       <ItemQtyModal
