@@ -1,6 +1,3 @@
--- Lý do hàng hư khi Trả hàng hư. p_note mặc định null để app 1.0.28 (gọi 4 tham số) vẫn chạy.
--- Đường lùi: drop function public.return_damaged(uuid, numeric, date, date, text); tạo lại bản ở 20261118140000;
--- alter table public.supplier_owed drop column note.
 alter table public.supplier_owed add column note text check (char_length(note) <= 200);
 
 drop function public.return_damaged(uuid, numeric, date, date);

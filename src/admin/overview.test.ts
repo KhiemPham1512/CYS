@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  afterLoad,
   branchOverview,
   expiryList,
+  pagePhase,
   sortByUrgency,
   waitingList,
   waitingEntries,
@@ -189,5 +191,60 @@ describe("danh sách gộp nhiều quán", () => {
       expiryList(branches, "expired", branchId).map((r) => r.row.key);
     expect(keys(null)).toEqual(["k2", "k1"]);
     expect(keys("a")).toEqual(["k1"]);
+  });
+});
+
+describe("tải từng quán", () => {
+  const ok = { status: "ok" as const, data: 1, stale: false };
+
+  it("còn quán chưa tải xong lần đầu thì cả trang đang tải", () => {
+    expect(pagePhase(["a", "b"], { a: ok })).toBe("loading");
+  });
+
+  it("một quán lỗi thì quán khác vẫn hiện", () => {
+    expect(pagePhase(["a", "b"], { a: ok, b: { status: "error" } })).toBe(
+      "ready"
+    );
+  });
+
+  it("mọi quán lỗi thì không dựng số liệu, kể cả khi đang thử lại", () => {
+    expect(pagePhase(["a"], { a: { status: "error" } })).toBe("failed");
+    expect(pagePhase(["a"], { a: { status: "loading" } })).toBe("failed");
+  });
+
+  it("Thử lại một quán không đưa cả trang về đang tải", () => {
+    expect(pagePhase(["a", "b"], { a: ok, b: { status: "loading" } })).toBe(
+      "ready"
+    );
+  });
+
+  it("tải lại lỗi thì giữ số cũ và đánh dấu chưa cập nhật", () => {
+    expect(afterLoad(ok, null)).toEqual({ ...ok, stale: true });
+    expect(afterLoad({ ...ok, stale: true }, 2)).toEqual({ ...ok, data: 2 });
+  });
+
+  it("lần tải đầu hay lần Thử lại mà lỗi thì báo lỗi", () => {
+    expect(afterLoad(undefined, null)).toEqual({ status: "error" });
+    expect(afterLoad({ status: "loading" }, null)).toEqual({
+      status: "error",
+    });
+  });
+
+  it("quán không có gì thì mọi số bằng 0", () => {
+    const empty = branchOverview(
+      {
+        items: [],
+        movements: [],
+        inUse: [],
+        owed: [],
+        receiptNotes: new Map(),
+      },
+      "2026-12-29"
+    );
+    expect(empty.waiting).toEqual([]);
+    expect(empty.expired).toEqual([]);
+    expect(empty.soon).toEqual([]);
+    expect(empty.late).toBe(0);
+    expect(empty.upcoming).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });

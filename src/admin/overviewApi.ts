@@ -1,4 +1,4 @@
-import { loadCatalog } from "../catalog/api";
+import { loadCatalog, subscribeCatalog } from "../catalog/api";
 import { loadOwedLedger, subscribeReceiving } from "../orders/receivingApi";
 import {
   loadMemberNames,
@@ -36,6 +36,7 @@ export function subscribeOverview(
     subscribeMovements(branchId, onChange),
     subscribeReceiving(branchId, onChange),
     subscribeInUse(branchId, onChange),
+    subscribeCatalog(branchId, onChange),
   ];
   return () => stops.forEach((stop) => stop());
 }

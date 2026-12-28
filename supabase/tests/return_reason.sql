@@ -1,4 +1,3 @@
--- Kiểm lý do Trả hàng hư (migration 20261230100000). Chạy cả file; rollback ở cuối. Lỗi = assert sai.
 begin;
 
 insert into auth.users (id, email) values

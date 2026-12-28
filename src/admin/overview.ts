@@ -176,3 +176,26 @@ export function expiryList<
     .flatMap((branch) => branch[tone].map((row) => ({ branch, row })))
     .sort((a, b) => (a.row.until ?? "").localeCompare(b.row.until ?? ""));
 }
+
+export type Loaded<T> =
+  | { status: "ok"; data: T; stale: boolean }
+  | { status: "loading" }
+  | { status: "error" };
+
+export function afterLoad<T>(
+  prev: Loaded<T> | undefined,
+  data: T | null
+): Loaded<T> {
+  if (data !== null) return { status: "ok", data, stale: false };
+  return prev?.status === "ok" ? { ...prev, stale: true } : { status: "error" };
+}
+
+export function pagePhase<T>(
+  ids: string[],
+  loaded: Record<string, Loaded<T>>
+): "loading" | "failed" | "ready" {
+  if (ids.some((id) => !loaded[id])) return "loading";
+  return ids.length > 0 && ids.every((id) => loaded[id].status !== "ok")
+    ? "failed"
+    : "ready";
+}

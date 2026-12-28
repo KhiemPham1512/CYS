@@ -16,13 +16,16 @@ import { PageHeader } from "../ui/PageHeader";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
 import {
+  afterLoad,
   branchOverview,
   expiryList,
   LATE_DAYS,
+  pagePhase,
   sortByUrgency,
   UPCOMING_DAYS,
   waitingList,
   type BranchOverview,
+  type Loaded,
   type Waiting,
 } from "./overview";
 import {
@@ -36,7 +39,6 @@ const CHART_HEIGHT = 120;
 
 type StatView = "wait" | "late" | "expired" | "soon";
 type Kind = "all" | Waiting["kind"];
-type Loaded = { status: "ok"; data: OverviewData } | { status: "error" };
 type BranchView = BranchOverview & {
   id: string;
   name: string;
@@ -65,7 +67,9 @@ const EMPTY: Record<StatView, string> = {
 };
 
 export function OverviewScreen({ branches }: { branches: Branch[] }) {
-  const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
+  const [loaded, setLoaded] = useState<Record<string, Loaded<OverviewData>>>(
+    {}
+  );
   const [view, setView] = useState<StatView>("wait");
   const [picked, setPicked] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind>("all");
@@ -77,15 +81,9 @@ export function OverviewScreen({ branches }: { branches: Branch[] }) {
   const load = useCallback(async (id: string) => {
     const request = (latest.current[id] ?? 0) + 1;
     latest.current[id] = request;
-    const settle = (next: Loaded) => {
-      if (latest.current[id] === request)
-        setLoaded((p) => ({ ...p, [id]: next }));
-    };
-    try {
-      settle({ status: "ok", data: await loadOverview(id) });
-    } catch {
-      settle({ status: "error" });
-    }
+    const data = await loadOverview(id).catch(() => null);
+    if (latest.current[id] === request)
+      setLoaded((p) => ({ ...p, [id]: afterLoad(p[id], data) }));
   }, []);
 
   useEffect(() => {
@@ -129,11 +127,17 @@ export function OverviewScreen({ branches }: { branches: Branch[] }) {
       ),
     [loaded]
   );
-  const failed = branches.filter(
-    (b) => loaded[b.branch_id]?.status === "error"
+  const unloaded = branches.filter((b) => loaded[b.branch_id]?.status !== "ok");
+  const stale = branches.filter((b) => {
+    const state = loaded[b.branch_id];
+    return state?.status === "ok" && state.stale;
+  });
+  const phase = pagePhase(
+    branches.map((b) => b.branch_id),
+    loaded
   );
 
-  if (branches.some((b) => !loaded[b.branch_id]))
+  if (phase === "loading")
     return (
       <View style={styles.page}>
         <PageHeader title="Tổng quan" />
@@ -142,13 +146,37 @@ export function OverviewScreen({ branches }: { branches: Branch[] }) {
     );
 
   const retry = (id: string) => {
-    setLoaded((p) => {
-      const next = { ...p };
-      delete next[id];
-      return next;
-    });
+    setLoaded((p) => ({ ...p, [id]: { status: "loading" } }));
     void load(id);
   };
+  const failedCards = unloaded.map((b) => (
+    <View key={b.branch_id} style={[styles.card, styles.branchSlot]}>
+      <Text style={styles.cardTitle}>{b.branch_name}</Text>
+      {loaded[b.branch_id]?.status === "loading" ? (
+        <Text style={styles.muted}>Đang tải lại…</Text>
+      ) : (
+        <>
+          <Text style={styles.muted}>Không tải được số liệu quán này.</Text>
+          <Pressable
+            style={styles.retry}
+            accessibilityRole="button"
+            accessibilityLabel={`Thử lại ${b.branch_name}`}
+            onPress={() => retry(b.branch_id)}
+          >
+            <Text style={styles.retryText}>Thử lại</Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  ));
+
+  if (phase === "failed")
+    return (
+      <ScrollView contentContainerStyle={styles.page}>
+        <PageHeader title="Tổng quan" />
+        <View style={styles.wrap}>{failedCards}</View>
+      </ScrollView>
+    );
 
   const selected = ready.find((b) => b.id === picked) ?? null;
   const scope = selected ? [selected] : ready;
@@ -167,8 +195,14 @@ export function OverviewScreen({ branches }: { branches: Branch[] }) {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <PageHeader title="Tổng quan" />
-      {failed.length > 0 ? (
+      {unloaded.length > 0 ? (
         <Text style={styles.error}>Số liệu chưa gồm quán tải lỗi.</Text>
+      ) : null}
+      {stale.length > 0 ? (
+        <Text style={styles.error}>
+          Chưa cập nhật được số liệu mới của{" "}
+          {stale.map((b) => b.branch_name).join(", ")}. Mở lại trang để tải lại.
+        </Text>
       ) : null}
       <View style={styles.wrap} accessibilityRole="radiogroup">
         {STATS.map((stat, i) => (
@@ -200,20 +234,7 @@ export function OverviewScreen({ branches }: { branches: Branch[] }) {
             />
           </Rise>
         ))}
-        {failed.map((b) => (
-          <View key={b.branch_id} style={[styles.card, styles.branchSlot]}>
-            <Text style={styles.cardTitle}>{b.branch_name}</Text>
-            <Text style={styles.muted}>Không tải được số liệu quán này.</Text>
-            <Pressable
-              style={styles.retry}
-              accessibilityRole="button"
-              accessibilityLabel={`Thử lại ${b.branch_name}`}
-              onPress={() => retry(b.branch_id)}
-            >
-              <Text style={styles.retryText}>Thử lại</Text>
-            </Pressable>
-          </View>
-        ))}
+        {failedCards}
       </View>
 
       <View style={width >= SIDE_BY_SIDE ? styles.columns : styles.stack}>
