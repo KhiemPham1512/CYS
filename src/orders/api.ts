@@ -3,6 +3,7 @@ import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables } from "../lib/database.types";
 import { rpcError } from "../branches/errors";
 import { supabase } from "../lib/supabase";
+import type { TeaQty, TeaSlot } from "./teaSheet";
 
 export type OrderRow = Tables<"purchase_orders">;
 export type OrderLineRow = Tables<"purchase_order_lines">;
@@ -166,8 +167,8 @@ export async function loadTeaOut(branchId: string, sinceDay: string) {
 export async function saveTeaOut(
   branchId: string,
   day: string,
-  slot: "ca12" | "ca3",
-  lines: { item_id: string; mfg_date: string | null; qty: number }[]
+  slot: TeaSlot,
+  lines: TeaQty[]
 ): Promise<string | null> {
   const { error } = await supabase.rpc("save_tea_out", {
     p_branch: branchId,

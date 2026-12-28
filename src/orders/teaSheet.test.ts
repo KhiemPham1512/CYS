@@ -339,6 +339,19 @@ describe("teaSlotPrefill", () => {
     ]);
   });
 
+  it("Ca 3: món có Ghi dùng lấy số đó, món không có lấy phần còn lại", () => {
+    const total = [
+      ...guess,
+      { item_id: "black", mfg_date: "2026-12-01", qty: 4 },
+    ];
+    const auto = [green("ca12", 1), green("ca3", 2)];
+
+    expect(teaSlotPrefill("ca3", [], auto, total)).toEqual([
+      green("ca3", 2),
+      { item_id: "black", mfg_date: "2026-12-01", qty: 4 },
+    ]);
+  });
+
   it("chưa biết Ca 1+2 thì không đổ cả ngày vào Ca 3", () => {
     expect(teaSlotPrefill("ca3", [], [], guess)).toEqual([]);
     expect(teaSlotPrefill("ca12", [], [], guess)).toEqual([]);

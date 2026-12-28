@@ -18,6 +18,11 @@ export function WebShots({
 }) {
   const [failed, setFailed] = useState(false);
 
+  const close = () => {
+    setFailed(false);
+    onClose();
+  };
+
   const share = async (s: Shot) => {
     setFailed(false);
     try {
@@ -31,11 +36,11 @@ export function WebShots({
     <Modal
       visible={shots !== null}
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <View style={styles.modal}>
         <View style={styles.modalHead}>
-          <CloseButton onPress={onClose} />
+          <CloseButton onPress={close} />
         </View>
         <ScrollView contentContainerStyle={styles.pad}>
           {/* shortcut: mọi ảnh (PNG 1240x1754 dạng data URI) nằm cùng lúc trong bộ nhớ; ít Nhóm nên chưa tách, nặng máy thì cho lưu từng Nhóm. */}

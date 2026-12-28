@@ -27,6 +27,7 @@ import { useSaveGuard } from "../lib/useSaveGuard";
 import { loadMovements } from "../stock/api";
 import { formatDate } from "../stock/date";
 import { checkedSince, localDate } from "../stock/ledger";
+import { round4 } from "../stock/qty";
 import { useTheme } from "../theme/ThemeContext";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
@@ -72,6 +73,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const dayAgo = (days: number) =>
   localDate(new Date(Date.now() - days * DAY_MS).toISOString());
 
+const dayBefore = (day: string) =>
+  localDate(new Date(Date.parse(day) - DAY_MS).toISOString());
+
 const shortDate = (iso: string | null) =>
   iso ? formatDate(iso).slice(0, 5) : "Không ghi ngày";
 
@@ -93,6 +97,7 @@ export function TeaExport({ branchId, branchName }: Props) {
   const [back, setBack] = useState<0 | 1>(0);
   const [picked, setPicked] = useState<TeaSlot | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [anchor, setAnchor] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [editingDay, setEditingDay] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
@@ -119,8 +124,10 @@ export function TeaExport({ branchId, branchName }: Props) {
         saved,
       });
       setError(false);
+      return true;
     } catch {
       setError(true);
+      return false;
     }
   }, [branchId]);
 
@@ -172,7 +179,10 @@ export function TeaExport({ branchId, branchName }: Props) {
 
   const ids = teas.map((t) => t.id);
   const now = new Date().toISOString();
-  const day = dayAgo(tab === "out" ? back : 0);
+  const today =
+    anchor !== null && Object.keys(drafts).length > 0 ? anchor : dayAgo(0);
+  const day =
+    tab === "stock" ? dayAgo(0) : back === 0 ? today : dayBefore(today);
   const saved = data.saved.filter((s) => s.day === day);
   const auto = teaOutAuto(data.movements, ids, day, data.shifts);
   const out = teaOut(saved, auto);
@@ -234,7 +244,10 @@ export function TeaExport({ branchId, branchName }: Props) {
   });
 
   const edit = (change: (lines: TeaQty[]) => TeaQty[]) => {
+    if (saving) return;
     setMessage(null);
+    setAnchor(today);
+    setPicked(slot);
     setDrafts((d) => ({
       ...d,
       [key]: { lines: change(all), base: d[key]?.base ?? base },
@@ -249,13 +262,20 @@ export function TeaExport({ branchId, branchName }: Props) {
         setMessage(failure);
         return;
       }
-      await load();
+      if (!(await load())) {
+        setMessage(
+          "Đã lưu nhưng chưa tải lại được. Kiểm mạng rồi bấm Lưu lại."
+        );
+        return;
+      }
       setDrafts((d) => omitKeys(d, [key]));
       setPicking(null);
       setMessage(
         lines.length > 0
           ? `Đã lưu ${SLOT_NAME[slot]}.`
-          : `Đã để trống ${SLOT_NAME[slot]}.`
+          : auto.some((l) => l.slot === slot)
+            ? `Phiếu không ghi được ca toàn số 0: ${SLOT_NAME[slot]} vẫn lấy số từ Ghi dùng.`
+            : `Đã để trống ${SLOT_NAME[slot]}.`
       );
     });
 
@@ -337,8 +357,8 @@ export function TeaExport({ branchId, branchName }: Props) {
             <Segment
               value={back === 0 ? "0" : "1"}
               options={[
-                ["0", `Hôm nay ${shortDate(dayAgo(0))}`],
-                ["1", `Hôm qua ${shortDate(dayAgo(1))}`],
+                ["0", `Hôm nay ${shortDate(today)}`],
+                ["1", `Hôm qua ${shortDate(dayBefore(today))}`],
               ]}
               onChange={(v) => {
                 setBack(v === "0" ? 0 : 1);
@@ -382,6 +402,10 @@ export function TeaExport({ branchId, branchName }: Props) {
               <Text style={styles.warn}>
                 Có số chưa lưu. Lưu rồi mới xem được ảnh.
               </Text>
+            ) : dirty ? (
+              <Text style={styles.warn}>
+                Ca kia còn số chưa lưu. Lưu ca đó rồi mới xem được ảnh.
+              </Text>
             ) : savedSlot.length === 0 && all.some((l) => l.qty > 0) ? (
               <Text style={styles.warn}>
                 Số điền sẵn, chưa lưu. Kiểm lại rồi bấm Lưu.
@@ -389,9 +413,32 @@ export function TeaExport({ branchId, branchName }: Props) {
             ) : null}
             {rows.map(({ item, lines, choices }) => (
               <View key={item.id} style={styles.row}>
-                <Text style={styles.name}>
-                  {item.name} <Text style={styles.unit}>({item.unit})</Text>
-                </Text>
+                <View style={styles.rowHead}>
+                  <Text style={[styles.name, styles.grow]}>
+                    {item.name} <Text style={styles.unit}>({item.unit})</Text>
+                  </Text>
+                  {lines.length < 2 && choices.length > 1 ? (
+                    <Pressable
+                      style={styles.add}
+                      onPress={() =>
+                        edit((list) => [
+                          ...list,
+                          {
+                            item_id: item.id,
+                            mfg_date:
+                              choices.find((d) => d !== lines[0].mfg_date) ??
+                              null,
+                            qty: 0,
+                          },
+                        ])
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Thêm Ngày sản xuất khác cho ${item.name}`}
+                    >
+                      <Text style={styles.addText}>+ Ngày khác</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
                 {lines.map((line, n) => {
                   const id = `${item.id}:${n}`;
                   const change = (patch: Partial<TeaQty>) =>
@@ -406,7 +453,7 @@ export function TeaExport({ branchId, branchName }: Props) {
                             style={[styles.step, line.qty <= 0 && styles.off]}
                             disabled={line.qty <= 0}
                             onPress={() =>
-                              change({ qty: Math.max(0, line.qty - 1) })
+                              change({ qty: Math.max(0, round4(line.qty - 1)) })
                             }
                             accessibilityRole="button"
                             accessibilityLabel={`Bớt 1 ${item.name}`}
@@ -422,7 +469,9 @@ export function TeaExport({ branchId, branchName }: Props) {
                           </Text>
                           <Pressable
                             style={styles.step}
-                            onPress={() => change({ qty: line.qty + 1 })}
+                            onPress={() =>
+                              change({ qty: round4(line.qty + 1) })
+                            }
                             accessibilityRole="button"
                             accessibilityLabel={`Thêm 1 ${item.name}`}
                           >
@@ -476,27 +525,6 @@ export function TeaExport({ branchId, branchName }: Props) {
                     </View>
                   );
                 })}
-                {lines.length < 2 && choices.length > 1 ? (
-                  <Pressable
-                    style={styles.add}
-                    onPress={() =>
-                      edit((list) => [
-                        ...list,
-                        {
-                          item_id: item.id,
-                          mfg_date:
-                            choices.find((d) => d !== lines[0].mfg_date) ??
-                            null,
-                          qty: 0,
-                        },
-                      ])
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel={`Thêm Ngày sản xuất khác cho ${item.name}`}
-                  >
-                    <Text style={styles.addText}>Thêm ngày khác</Text>
-                  </Pressable>
-                ) : null}
               </View>
             ))}
           </>
@@ -649,13 +677,14 @@ const styles = themedStyles((c: Palette) => ({
   warnBox: { gap: 8 },
   warn: { color: c.amber, fontSize: 14, textAlign: "center" },
   row: {
-    padding: 12,
+    padding: 10,
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 16,
     backgroundColor: c.surface,
-    gap: 8,
+    gap: 6,
   },
+  rowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { fontSize: 16, fontWeight: "600", color: c.ink },
   unit: { fontSize: 14, fontWeight: "400", color: c.muted },
   line: { gap: 8 },
@@ -704,7 +733,12 @@ const styles = themedStyles((c: Palette) => ({
     paddingHorizontal: 14,
   },
   chipText: { fontSize: 15, color: c.ink },
-  add: { minHeight: 48, justifyContent: "center", alignSelf: "flex-start" },
+  add: {
+    minHeight: 48,
+    marginVertical: -12,
+    paddingHorizontal: 4,
+    justifyContent: "center",
+  },
   addText: { fontSize: 14, fontWeight: "600", color: c.accentDeep },
   footer: {
     padding: 16,

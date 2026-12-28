@@ -62,11 +62,9 @@ const NAMES_KEY = "cys.orderer-names";
 const TAB_NAME = {
   order: "Đơn đặt hàng",
   stock: "Tồn kho dự tính",
-  tea: "Phiếu trà",
+  tea: "Trà",
 };
 
-// Xuất ảnh theo mẫu tờ giấy: mỗi Nhóm một ảnh. App: lưu thẳng vào Thư viện ảnh của máy.
-// Web (iPhone Safari không có Thư viện): hiện các ảnh đã chụp, mỗi ảnh một nút Lưu/Chia sẻ.
 // shortcut: chưa ghi người xuất.
 export function ExportScreen({ branchId, branchName }: Props) {
   const [groups, setGroups] = useState<Tables<"item_groups">[]>([]);

@@ -107,7 +107,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Phiếu trà",
-            text: "Tab Phiếu trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − + và chọn Ngày sản xuất rồi Lưu (sửa được hôm nay và hôm qua). Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
+            text: "Tab Trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − + và chọn Ngày sản xuất rồi Lưu (sửa được hôm nay và hôm qua). Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
           },
         ],
       },

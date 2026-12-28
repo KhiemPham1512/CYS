@@ -102,9 +102,14 @@ export function teaSlotPrefill(
   guess: TeaQty[]
 ): TeaQty[] {
   const own = knownIn(slot, saved, auto);
-  if (own.length > 0 || slot === "ca12") return own;
+  if (slot === "ca12" || inSlot(saved, slot).length > 0) return own;
   const ca12 = knownIn("ca12", saved, auto);
-  return ca12.length > 0 ? teaRemaining(guess, ca12) : [];
+  if (ca12.length === 0) return own;
+  const recorded = new Set(own.map((l) => l.item_id));
+  const rest = teaRemaining(guess, ca12).filter(
+    (l) => !recorded.has(l.item_id)
+  );
+  return [...own, ...rest];
 }
 
 export function teaDates(
