@@ -286,3 +286,22 @@ export function subscribeMovements(
 ): () => void {
   return subscribeTables("stock", branchId, ["stock_movements"], onChange);
 }
+
+export async function discardStock(
+  itemId: string,
+  qty: number,
+  mfgDate: string | null,
+  enteredOn: string | null
+): Promise<{ error: string | null }> {
+  const { error } = await supabase.rpc("discard_stock", {
+    p_item_id: itemId,
+    p_qty: qty,
+    p_mfg: mfgDate,
+    p_entered_on: enteredOn,
+  });
+  if (!error) return { error: null };
+  return {
+    error:
+      error.code === "22023" ? error.message : "Không lưu được. Kiểm tra mạng.",
+  };
+}

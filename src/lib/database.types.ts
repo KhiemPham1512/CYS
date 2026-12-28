@@ -583,6 +583,15 @@ export type Database = {
         };
         Returns: void;
       };
+      discard_stock: {
+        Args: {
+          p_item_id: string;
+          p_qty: number;
+          p_mfg: string | null;
+          p_entered_on: string | null;
+        };
+        Returns: void;
+      };
       reset_branch_activity: {
         Args: {
           p_branch: string;
@@ -635,6 +644,7 @@ export type MovementKind =
   | "use"
   | "void"
   | "receive"
-  | "return_damaged";
+  | "return_damaged"
+  | "discard";
 export type TablesUpdate<T extends keyof PublicTables> =
   PublicTables[T]["Update"];

@@ -18,6 +18,7 @@ import { UsersScreen } from "../users/UsersScreen";
 import type { Branch } from "../branches/api";
 import { SystemScreen } from "../branches/SystemScreen";
 import { AuditScreen } from "./AuditScreen";
+import { UsageScreen } from "./UsageScreen";
 
 type Page = AdminPageKey | "system";
 
@@ -222,6 +223,9 @@ export function AdminConsole({
           <Text style={styles.offline}>Mất mạng, đang chờ kết nối lại</Text>
         )}
         {page === "audit" && <AuditScreen branchId={branchId} />}
+        {page === "usage" && (
+          <UsageScreen branchId={branchId} branches={branches} />
+        )}
         {page === "users" && (
           <UsersScreen
             branchId={branchId}

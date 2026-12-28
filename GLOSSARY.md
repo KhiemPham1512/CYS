@@ -69,7 +69,7 @@ Vạch chia in trên ly giao khách. Đơn đá nhiều hoặc bình thường �
 _Tránh_: mức nước
 
 **Lô**:
-Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Kiểm kho đếm dư rồi trong 36 giờ mới Nhận hàng cùng món thì phần dư đó được coi là hàng về sớm: lần Kiểm kho giảm đầu tiên sau lần nhận trừ phần dư này trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
+Phần Tồn kho thực tế của một Nguyên vật liệu có cùng Ngày sản xuất (phần chưa có Ngày sản xuất tách theo ngày vào kho để Thêm Ngày sản xuất cho đúng đợt); Tồn kho thực tế là tổng các Lô. Ghi dùng trừ Lô có Ngày sản xuất sớm nhất trước. Lô quá hạn đem bỏ thì bấm **Bỏ** ở tab Hết hạn của màn Hạn dùng (**Bỏ hàng hết hạn**): trừ đúng Lô đó, không tính là đã dùng. Kiểm kho đếm dư rồi trong 36 giờ mới Nhận hàng cùng món thì phần dư đó được coi là hàng về sớm: lần Kiểm kho giảm đầu tiên sau lần nhận trừ phần dư này trước. Lô ghi nhầm Ngày sản xuất thì **Sửa Ngày sản xuất** (màn Tồn kho): chuyển cả Lô hoặc một phần sang ngày đúng, trùng ngày một Lô khác thì gộp vào; sổ kho vẫn chỉ ghi thêm và Nhật ký ghi "ngày cũ → ngày mới".
 _Tránh_: batch, mẻ
 
 **Chưa kiểm**:
@@ -213,7 +213,7 @@ Chế độ dành riêng cho Quản trị, bật bằng cách bấm 10 lần và
 _Tránh_: dev mode, debug mode, chế độ thử nghiệm
 
 **Quay lại sổ kho**:
-Thao tác trong Chế độ phát triển giúp Quản trị hủy các dòng Kiểm kho, Điều chỉnh tồn kho, Thêm/Sửa Ngày sản xuất và Ghi dùng từ một mốc giờ đã chọn (có thể lọc chỉ của một Người dùng), không gồm Nhận hàng và Trả hàng hư; vì sổ kho chỉ ghi thêm nên lần quay lại này có thể khôi phục được.
+Thao tác trong Chế độ phát triển giúp Quản trị hủy các dòng Kiểm kho, Điều chỉnh tồn kho, Thêm/Sửa Ngày sản xuất, Ghi dùng và Bỏ hàng hết hạn từ một mốc giờ đã chọn (có thể lọc chỉ của một Người dùng), không gồm Nhận hàng và Trả hàng hư; vì sổ kho chỉ ghi thêm nên lần quay lại này có thể khôi phục được.
 _Tránh_: rollback, hoàn tác kho, tua lại kho
 
 **Xóa dữ liệu phát sinh**:

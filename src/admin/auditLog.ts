@@ -70,6 +70,7 @@ const STOCK_LABEL: Record<string, string> = {
   assign_mfg: "Thêm Ngày sản xuất",
   receive: "Nhận hàng",
   return_damaged: "Trả hàng hư",
+  discard: "Bỏ hàng hết hạn",
   void: "Hủy Ghi dùng",
 };
 

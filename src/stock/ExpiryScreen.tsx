@@ -9,7 +9,10 @@ import { Loading } from "../ui/Loading";
 import { useReduceMotion } from "../ui/motion";
 import { loadCatalog } from "../catalog/api";
 import type { ShelfLifeUnit, Tables } from "../lib/database.types";
-import { loadMovements, subscribeMovements } from "./api";
+import { discardStock, loadMovements, subscribeMovements } from "./api";
+import { confirmAction } from "../ui/confirm";
+import { useOnline } from "../lib/useOnline";
+import { useSaveGuard } from "../lib/useSaveGuard";
 import {
   daysLabel,
   expiryTabs,
@@ -18,9 +21,10 @@ import {
   lotExpiry,
   rangeText,
   lotExpiryUnit,
+  lotLabel,
 } from "./expiry";
 import { endInUse, loadInUse, subscribeInUse, type InUseRow } from "./inUseApi";
-import { localDate, stockByItem, totalQty } from "./ledger";
+import { localDate, stockByItem, totalQty, type Lot } from "./ledger";
 import { formatStockQty, round4 } from "./qty";
 
 type Props = { branchId: string };
@@ -34,6 +38,7 @@ type Row = {
   inUseId?: string; // dòng Đang dùng thì có nút "Hết"
   label: "Khui" | "NSX" | "Vào kho";
   qty?: string; // số lượng của Lô
+  lot?: Lot;
 };
 
 type Tab = "expired" | "soon" | "inUse";
@@ -61,6 +66,8 @@ export function ExpiryScreen({ branchId }: Props) {
   const [error, setError] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tab | null>(null);
+  const online = useOnline();
+  const { saving, runSave } = useSaveGuard(online);
   const reduceMotion = useReduceMotion();
   const fade = useRef(new Animated.Value(1)).current;
 
@@ -119,6 +126,7 @@ export function ExpiryScreen({ branchId }: Props) {
           unit: lotExpiryUnit(lot, item),
           label: lot.mfgDate ? "NSX" : "Vào kho",
           qty: formatStockQty(item, lot.qty),
+          lot,
         });
       }
     }
@@ -160,6 +168,25 @@ export function ExpiryScreen({ branchId }: Props) {
     setMessage(err);
     if (!err) void fetchData();
   };
+
+  const askDiscard = (item: Tables<"items">, lot: Lot) =>
+    confirmAction({
+      title: `Bỏ ${formatStockQty(item, lot.qty)} ${item.name}?`,
+      message: `Trừ khỏi Lô "${lotLabel(lot, item)}" và ghi là bỏ vì hết hạn. Chỉ bấm khi đã đem bỏ thật.`,
+      confirmText: "Bỏ",
+      destructive: true,
+      onConfirm: () =>
+        void runSave(async () => {
+          const { error: err } = await discardStock(
+            item.id,
+            lot.qty,
+            lot.mfgDate,
+            lot.mfgDate ? null : (lot.enteredOn ?? null)
+          );
+          setMessage(err);
+          if (!err) await fetchData();
+        }),
+    });
 
   if (loading) return <Loading />;
   if (error)
@@ -261,6 +288,20 @@ export function ExpiryScreen({ branchId }: Props) {
                       <Text style={styles.endText}>Hết</Text>
                     </Pressable>
                   ) : null}
+                  {tab === "expired" && r.lot ? (
+                    <Pressable
+                      style={[
+                        styles.endButton,
+                        (!online || saving) && styles.endOff,
+                      ]}
+                      disabled={!online || saving}
+                      onPress={() => askDiscard(r.item, r.lot!)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Bỏ ${r.item.name} ${r.label} ${r.from}`}
+                    >
+                      <Text style={styles.endText}>Bỏ</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })
@@ -322,6 +363,7 @@ const styles = themedStyles((c: Palette) => ({
     minHeight: 44,
     justifyContent: "center",
   },
+  endOff: { opacity: 0.5 },
   endText: { color: c.accentDeep, fontWeight: "600", fontSize: 15 },
   errorText: {
     color: c.red,

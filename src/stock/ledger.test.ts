@@ -615,6 +615,22 @@ describe("Nhận hàng (kind receive)", () => {
     ]);
     expect(lots).toEqual([{ mfgDate: null, qty: 4, enteredOn: "2026-11-10" }]);
   });
+
+  it("Bỏ hàng hết hạn trừ đúng Lô và báo số thật đã trừ, không quá số Lô còn", () => {
+    const removed: [string, number][] = [];
+    const lots = stockLots(
+      [
+        mv({ seq: 1, kind: "receive", qty: 2, mfg_date: "2026-11-05" }),
+        mv({ seq: 2, kind: "receive", qty: 5, mfg_date: "2026-11-12" }),
+        mv({ seq: 3, kind: "discard", qty: 2, mfg_date: "2026-11-05" }),
+        mv({ seq: 4, kind: "discard", qty: 2, mfg_date: "2026-11-05" }),
+      ],
+      undefined,
+      (m, qty) => removed.push([m.id, qty])
+    );
+    expect(lots).toEqual([{ mfgDate: "2026-11-12", qty: 5 }]);
+    expect(removed).toEqual([["id-3", 2]]);
+  });
 });
 
 describe("checkResetAt: mốc reset nhãn Chưa kiểm là 7h sáng giờ Việt Nam", () => {
@@ -902,11 +918,20 @@ describe("rollbackBatches & rollbackPreview", () => {
         created_by: "user-a",
         created_at: "2026-11-18T11:00:00Z",
       }),
+      mv({
+        seq: 9,
+        item_id: "item-a",
+        kind: "discard",
+        qty: 1,
+        entered_on: "2026-11-18",
+        created_by: "user-b",
+        created_at: "2026-11-18T12:00:00Z",
+      }),
     ];
 
-    expect(rollbackPreview(rows, since, null)).toBe(4);
+    expect(rollbackPreview(rows, since, null)).toBe(5);
     expect(rollbackPreview(rows, since, "user-a")).toBe(3);
-    expect(rollbackPreview(rows, since, "user-b")).toBe(1);
+    expect(rollbackPreview(rows, since, "user-b")).toBe(2);
   });
 });
 

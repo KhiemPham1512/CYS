@@ -21,9 +21,10 @@ describe("adminWebView", () => {
 });
 
 describe("ADMIN_PAGES", () => {
-  it("thanh bên trái có đúng 3 mục theo thứ tự: Nhật ký, Người dùng, Danh mục và không còn bulk", () => {
+  it("thanh bên trái có đúng 4 mục theo thứ tự: Nhật ký, Số liệu, Người dùng, Danh mục và không còn bulk", () => {
     expect(ADMIN_PAGES).toEqual([
       { key: "audit", label: "Nhật ký", icon: "history" },
+      { key: "usage", label: "Số liệu", icon: "chart" },
       { key: "users", label: "Người dùng", icon: "users" },
       { key: "catalog", label: "Danh mục", icon: "package" },
     ]);
