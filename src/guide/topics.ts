@@ -105,6 +105,10 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
             text: 'Chọn Đơn đặt hàng hoặc Tồn kho dự tính, gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
             video: "export",
           },
+          {
+            heading: "Phiếu trà",
+            text: "Tab Phiếu trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − + và chọn Ngày sản xuất rồi Lưu (sửa được hôm nay và hôm qua). Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
+          },
         ],
       },
       {

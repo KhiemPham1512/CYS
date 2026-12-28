@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Movement } from "../stock/ledger";
 import {
   isTea,
+  teaDates,
   teaOut,
   teaOutAuto,
+  teaPayload,
   teaRemaining,
   teaSlot,
+  teaSlotPrefill,
   teaStock,
   teaUsedGuess,
 } from "./teaSheet";
@@ -172,10 +175,20 @@ describe("teaOut", () => {
   const ca3 = { ...ca12, slot: "ca3" as const, qty: 1 };
 
   it("đã lưu tay cho ngày đó thì dùng số tay, nêu ca chưa nhập", () => {
-    expect(teaOut([ca12], [ca12, ca3])).toEqual({
+    expect(teaOut([ca12], [])).toEqual({
       source: "manual",
       lines: [ca12],
       missing: ["ca3"],
+    });
+  });
+
+  it("chỉ lưu tay một ca thì ca kia vẫn lấy từ Ghi dùng", () => {
+    const typed = { ...ca3, qty: 5 };
+
+    expect(teaOut([typed], [ca12, ca3])).toEqual({
+      source: "manual",
+      lines: [ca12, typed],
+      missing: [],
     });
   });
 
@@ -296,5 +309,79 @@ describe("teaStock", () => {
       },
       { item_id: "black", first: null, rest: [] },
     ]);
+  });
+});
+
+describe("teaSlotPrefill", () => {
+  const green = (slot: "ca12" | "ca3", qty: number) => ({
+    slot,
+    item_id: "green",
+    mfg_date: "2026-12-01",
+    qty,
+  });
+  const guess = [{ item_id: "green", mfg_date: "2026-12-01", qty: 5 }];
+
+  it("số đã lưu thắng số Ghi dùng", () => {
+    expect(
+      teaSlotPrefill("ca12", [green("ca12", 2)], [green("ca12", 4)], guess)
+    ).toEqual([green("ca12", 2)]);
+  });
+
+  it("chưa lưu thì lấy Ghi dùng của đúng ca đó", () => {
+    expect(
+      teaSlotPrefill("ca3", [], [green("ca12", 4), green("ca3", 1)], guess)
+    ).toEqual([green("ca3", 1)]);
+  });
+
+  it("Ca 3 không có Ghi dùng thì lấy phần còn lại sau Ca 1+2", () => {
+    expect(teaSlotPrefill("ca3", [green("ca12", 2)], [], guess)).toEqual([
+      { item_id: "green", mfg_date: "2026-12-01", qty: 3 },
+    ]);
+  });
+
+  it("chưa biết Ca 1+2 thì không đổ cả ngày vào Ca 3", () => {
+    expect(teaSlotPrefill("ca3", [], [], guess)).toEqual([]);
+    expect(teaSlotPrefill("ca12", [], [], guess)).toEqual([]);
+  });
+});
+
+describe("teaDates", () => {
+  it("gồm Lô đầu ngày, Lô nhận trong ngày và Lô còn lại, cũ trước", () => {
+    const list = [
+      receive("green", 1, at("09:00", "2026-12-20"), "2026-12-10"),
+      receive("green", 1, at("09:00", "2026-12-21"), "2026-12-01"),
+      mv("green", "use", 1, at("10:00")),
+      receive("green", 1, at("11:00"), "2026-12-20"),
+      mv("green", "use", 2, at("12:00")),
+      receive("green", 1, at("13:00")),
+      receive("black", 1, at("09:00"), "2026-11-11"),
+    ];
+
+    expect(teaDates(list, "green", DAY)).toEqual([
+      "2026-12-01",
+      "2026-12-10",
+      "2026-12-20",
+      null,
+    ]);
+    expect(teaDates(list, "milk", DAY)).toEqual([]);
+  });
+});
+
+describe("teaPayload", () => {
+  it("bỏ dòng 0, gộp dòng trùng món và Ngày sản xuất", () => {
+    const line = (item_id: string, mfg_date: string | null, qty: number) => ({
+      item_id,
+      mfg_date,
+      qty,
+    });
+
+    expect(
+      teaPayload([
+        line("green", "2026-12-01", 1),
+        line("green", "2026-12-01", 2),
+        line("green", null, 0),
+        line("black", null, 1),
+      ])
+    ).toEqual([line("green", "2026-12-01", 3), line("black", null, 1)]);
   });
 });

@@ -74,19 +74,64 @@ export function teaOutAuto(
   return lines.sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
 }
 
+const inSlot = (lines: TeaLine[], slot: TeaSlot) =>
+  lines.filter((l) => l.slot === slot);
+
+const knownIn = (slot: TeaSlot, saved: TeaLine[], auto: TeaLine[]) => {
+  const own = inSlot(saved, slot);
+  return own.length > 0 ? own : inSlot(auto, slot);
+};
+
 export function teaOut(saved: TeaLine[], auto: TeaLine[]) {
   const missingIn = (lines: TeaLine[]) =>
-    SLOTS.filter((slot) => !lines.some((l) => l.slot === slot));
-  if (saved.length > 0)
-    return {
-      source: "manual" as const,
-      lines: saved,
-      missing: missingIn(saved),
-    };
+    SLOTS.filter((slot) => inSlot(lines, slot).length === 0);
+  if (saved.length > 0) {
+    const lines = SLOTS.flatMap((slot) => knownIn(slot, saved, auto));
+    return { source: "manual" as const, lines, missing: missingIn(lines) };
+  }
   const missing = missingIn(auto);
   return missing.length > 0
     ? { source: "missing" as const, lines: [], missing }
     : { source: "auto" as const, lines: auto, missing };
+}
+
+export function teaSlotPrefill(
+  slot: TeaSlot,
+  saved: TeaLine[],
+  auto: TeaLine[],
+  guess: TeaQty[]
+): TeaQty[] {
+  const own = knownIn(slot, saved, auto);
+  if (own.length > 0 || slot === "ca12") return own;
+  const ca12 = knownIn("ca12", saved, auto);
+  return ca12.length > 0 ? teaRemaining(guess, ca12) : [];
+}
+
+export function teaDates(
+  movements: Movement[],
+  itemId: string,
+  day: string
+): (string | null)[] {
+  const own = ofItem(movements, itemId);
+  const lots = [
+    ...stockLots(own.filter((m) => localDate(m.created_at) < day)),
+    ...stockLots(own),
+  ].map((l) => l.mfgDate);
+  const received = own
+    .filter((m) => m.kind === "receive" && localDate(m.created_at) === day)
+    .map((m) => m.mfg_date);
+  return [...new Set([...lots, ...received])].sort(dateOrder);
+}
+
+export function teaPayload(lines: TeaQty[]): TeaQty[] {
+  const merged = new Map<string, TeaQty>();
+  for (const { item_id, mfg_date, qty } of lines) {
+    if (qty <= 0) continue;
+    const key = `${item_id} ${mfg_date}`;
+    const total = round4((merged.get(key)?.qty ?? 0) + qty);
+    merged.set(key, { item_id, mfg_date, qty: total });
+  }
+  return [...merged.values()];
 }
 
 export function teaUsedGuess(
@@ -139,7 +184,10 @@ export function teaRemaining(total: TeaQty[], ca12: TeaLine[]): TeaQty[] {
   return left.filter((t) => t.qty > 0);
 }
 
-export function teaStock(movements: Movement[], teaIds: string[]) {
+export function teaStock(
+  movements: Movement[],
+  teaIds: string[]
+): { item_id: string; first: TeaLot | null; rest: TeaLot[] }[] {
   return teaIds.map((item_id) => {
     const lots: TeaLot[] = [
       ...byDate(stockLots(ofItem(movements, item_id))),

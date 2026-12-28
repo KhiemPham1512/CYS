@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as MediaLibrary from "expo-media-library/legacy";
 import {
-  createElement,
   useCallback,
   useEffect,
   useMemo,
@@ -51,13 +50,20 @@ import {
 import { PaperSheet } from "./PaperSheet";
 import { renderSheetDataUri } from "./sheetCanvas";
 import { businessDay, incomingBefore, orderedOnDay } from "./orders";
-import { dataUriToFile, imageFileName, shareOrDownload } from "./webImage";
+import { imageFileName } from "./webImage";
+import { WebShots, type Shot } from "./WebShots";
+import { TeaExport } from "./TeaExport";
 import { loadReceivingData } from "./receivingApi";
 
 type Props = { branchId: string; branchName: string };
 type Kind = "order" | "stock";
 
 const NAMES_KEY = "cys.orderer-names";
+const TAB_NAME = {
+  order: "Đơn đặt hàng",
+  stock: "Tồn kho dự tính",
+  tea: "Phiếu trà",
+};
 
 // Xuất ảnh theo mẫu tờ giấy: mỗi Nhóm một ảnh. App: lưu thẳng vào Thư viện ảnh của máy.
 // Web (iPhone Safari không có Thư viện): hiện các ảnh đã chụp, mỗi ảnh một nút Lưu/Chia sẻ.
@@ -74,15 +80,14 @@ export function ExportScreen({ branchId, branchName }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [kind, setKind] = useState<Kind>("order");
+  const [tab, setTab] = useState<Kind | "tea">("order");
+  const kind: Kind = tab === "stock" ? "stock" : "order";
   const [orderer, setOrderer] = useState("");
   const [names, setNames] = useState<string[]>([]);
   const [target, setTarget] = useState<string | null>(null); // Nhóm đang mở bản xem trước
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [webShots, setWebShots] = useState<
-    { name: string; uri: string }[] | null
-  >(null); // web: ảnh đã chụp, chờ người dùng bấm Lưu/Chia sẻ
+  const [webShots, setWebShots] = useState<Shot[] | null>(null); // web: ảnh đã chụp, chờ người dùng bấm Lưu/Chia sẻ
   const shot = useRef<ComponentRef<typeof View>>(null);
 
   const fetchData = useCallback(async () => {
@@ -246,14 +251,6 @@ export function ExportScreen({ branchId, branchName }: Props) {
       date
     );
 
-  const shareShot = async (s: { name: string; uri: string }) => {
-    try {
-      await shareOrDownload(dataUriToFile(s.uri, s.name));
-    } catch {
-      setMessage("Không lưu được ảnh. Kiểm tra quyền Thư viện rồi thử lại.");
-    }
-  };
-
   const rememberName = () => {
     if (kind !== "order") return;
     const next = rememberOrdererName(names, orderer);
@@ -276,7 +273,7 @@ export function ExportScreen({ branchId, branchName }: Props) {
           return;
         }
       }
-      const shots: { name: string; uri: string }[] = [];
+      const shots: Shot[] = [];
       if (all) {
         for (const g of groups) {
           setTarget(g.id);
@@ -328,81 +325,89 @@ export function ExportScreen({ branchId, branchName }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.kindRow} accessibilityRole="tablist">
-        {(["order", "stock"] as const).map((k) => (
+        {(["order", "stock", "tea"] as const).map((k) => (
           <Pressable
             key={k}
-            style={[styles.kind, kind === k && styles.kindOn]}
+            style={[styles.kind, tab === k && styles.kindOn]}
             onPress={() => {
-              setKind(k);
+              setTab(k);
               setMessage(null);
             }}
             accessibilityRole="tab"
-            aria-selected={kind === k}
+            aria-selected={tab === k}
           >
-            <Text style={[styles.kindText, kind === k && styles.kindTextOn]}>
-              {k === "order" ? "Đơn đặt hàng" : "Tồn kho dự tính"}
+            <Text style={[styles.kindText, tab === k && styles.kindTextOn]}>
+              {TAB_NAME[k]}
             </Text>
           </Pressable>
         ))}
       </View>
 
-      {kind === "order" ? (
-        <View style={styles.pad}>
-          <Text style={styles.label}>Người đặt hàng</Text>
-          <TextInput
-            style={styles.input}
-            value={orderer}
-            onChangeText={setOrderer}
-            placeholder="Tên người đặt hàng"
-            accessibilityLabel="Người đặt hàng"
-          />
-          <View style={styles.chips}>
-            {names.map((n) => (
+      {tab === "tea" ? (
+        <TeaExport branchId={branchId} branchName={branchName} />
+      ) : (
+        <>
+          {kind === "order" ? (
+            <View style={styles.pad}>
+              <Text style={styles.label}>Người đặt hàng</Text>
+              <TextInput
+                style={styles.input}
+                value={orderer}
+                onChangeText={setOrderer}
+                placeholder="Tên người đặt hàng"
+                accessibilityLabel="Người đặt hàng"
+              />
+              <View style={styles.chips}>
+                {names.map((n) => (
+                  <Pressable
+                    key={n}
+                    style={styles.chip}
+                    onPress={() => setOrderer(n)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Người đặt: ${n}`}
+                  >
+                    <Text style={styles.chipText}>{n}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.pad}>
+            <Pressable
+              style={styles.primary}
+              onPress={() => void save(true)}
+              disabled={busy}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryText}>
+                {busy
+                  ? "Đang lưu..."
+                  : `Xuất ${groups.length} ảnh ${kind === "order" ? "Đơn đặt hàng" : "Tồn kho dự tính"}${isWeb ? "" : " vào Thư viện"}`}
+              </Text>
+            </Pressable>
+            {message && !group ? (
+              <Text style={styles.error}>{message}</Text>
+            ) : null}
+          </View>
+
+          <ScrollView contentContainerStyle={styles.pad}>
+            {groups.map((g) => (
               <Pressable
-                key={n}
-                style={styles.chip}
-                onPress={() => setOrderer(n)}
+                key={g.id}
+                style={styles.groupBtn}
+                onPress={() => {
+                  setMessage(null);
+                  setTarget(g.id);
+                }}
                 accessibilityRole="button"
-                accessibilityLabel={`Người đặt: ${n}`}
               >
-                <Text style={styles.chipText}>{n}</Text>
+                <Text style={styles.groupText}>Xem trước: {g.name}</Text>
               </Pressable>
             ))}
-          </View>
-        </View>
-      ) : null}
-
-      <View style={styles.pad}>
-        <Pressable
-          style={styles.primary}
-          onPress={() => void save(true)}
-          disabled={busy}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryText}>
-            {busy
-              ? "Đang lưu..."
-              : `Xuất ${groups.length} ảnh ${kind === "order" ? "Đơn đặt hàng" : "Tồn kho dự tính"}${isWeb ? "" : " vào Thư viện"}`}
-          </Text>
-        </Pressable>
-        {message && !group ? <Text style={styles.error}>{message}</Text> : null}
-      </View>
-
-      <ScrollView contentContainerStyle={styles.pad}>
-        {groups.map((g) => (
-          <Pressable
-            key={g.id}
-            style={styles.groupBtn}
-            onPress={() => {
-              setMessage(null);
-              setTarget(g.id);
-            }}
-            accessibilityRole="button"
-          >
-            <Text style={styles.groupText}>Xem trước: {g.name}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+          </ScrollView>
+        </>
+      )}
 
       <Modal
         visible={!!group}
@@ -450,44 +455,13 @@ export function ExportScreen({ branchId, branchName }: Props) {
         </View>
       </Modal>
 
-      <Modal
-        visible={webShots !== null}
-        animationType="slide"
-        onRequestClose={() => setWebShots(null)}
-      >
-        <View style={styles.modal}>
-          <View style={styles.modalHead}>
-            <CloseButton onPress={() => setWebShots(null)} />
-          </View>
-          <ScrollView contentContainerStyle={styles.pad}>
-            {/* shortcut: mọi ảnh (PNG 1240x1754 dạng data URI) nằm cùng lúc trong bộ nhớ; ít Nhóm nên chưa tách, nặng máy thì cho lưu từng Nhóm. */}
-            {(webShots ?? []).map((s, i) => (
-              <View key={`${i}-${s.name}`} style={styles.shotCard}>
-                {createElement("img", {
-                  src: s.uri,
-                  alt: s.name,
-                  style: { width: "100%", height: "auto" },
-                })}
-                <Pressable
-                  style={styles.primary}
-                  onPress={() => void shareShot(s)}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.primaryText}>Lưu ảnh</Text>
-                </Pressable>
-              </View>
-            ))}
-          </ScrollView>
-          {message ? <Text style={styles.error}>{message}</Text> : null}
-        </View>
-      </Modal>
+      <WebShots shots={webShots} onClose={() => setWebShots(null)} />
     </View>
   );
 }
 
 const styles = themedStyles((c: Palette) => ({
   paperWrap: { alignItems: "center", paddingVertical: 12 },
-  shotCard: { gap: 8, marginBottom: 16 },
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   pad: { padding: 16, gap: 8 },
