@@ -383,34 +383,6 @@ export function TeaExport({ branchId, branchName }: Props) {
                 setMessage(null);
               }}
             />
-            {overwritten ? (
-              <View style={styles.warnBox}>
-                <Text style={styles.warn}>
-                  Máy khác vừa lưu ca này. Bấm Lưu sẽ ghi đè số của máy đó.
-                </Text>
-                <Pressable
-                  style={styles.secondary}
-                  onPress={() => setDrafts((d) => omitKeys(d, [key]))}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.secondaryText}>
-                    Bỏ số đang gõ, xem số mới
-                  </Text>
-                </Pressable>
-              </View>
-            ) : draft ? (
-              <Text style={styles.warn}>
-                Có số chưa lưu. Lưu rồi mới xem được ảnh.
-              </Text>
-            ) : dirty ? (
-              <Text style={styles.warn}>
-                Ca kia còn số chưa lưu. Lưu ca đó rồi mới xem được ảnh.
-              </Text>
-            ) : savedSlot.length === 0 && all.some((l) => l.qty > 0) ? (
-              <Text style={styles.warn}>
-                Số điền sẵn, chưa lưu. Kiểm lại rồi bấm Lưu.
-              </Text>
-            ) : null}
             {rows.map(({ item, lines, choices }) => (
               <View key={item.id} style={styles.row}>
                 <View style={styles.rowHead}>
@@ -538,23 +510,53 @@ export function TeaExport({ branchId, branchName }: Props) {
           </Text>
         ) : null}
         {form ? (
-          <View style={styles.footerRow}>
-            {previewButton(false)}
-            <Pressable
-              style={[
-                styles.primary,
-                styles.grow,
-                (saving || !online) && styles.off,
-              ]}
-              disabled={saving || !online}
-              onPress={() => void handleSave()}
-              accessibilityRole="button"
-            >
-              <Text style={styles.primaryText}>
-                {saving ? "Đang lưu…" : `Lưu ${SLOT_NAME[slot]}`}
+          <>
+            {overwritten ? (
+              <View style={styles.warnBox}>
+                <Text style={styles.warn}>
+                  Máy khác vừa lưu ca này. Bấm Lưu sẽ ghi đè số của máy đó.
+                </Text>
+                <Pressable
+                  style={styles.secondary}
+                  onPress={() => setDrafts((d) => omitKeys(d, [key]))}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.secondaryText}>
+                    Bỏ số đang gõ, xem số mới
+                  </Text>
+                </Pressable>
+              </View>
+            ) : draft ? (
+              <Text style={styles.warn}>
+                Có số chưa lưu. Lưu rồi mới xem được ảnh.
               </Text>
-            </Pressable>
-          </View>
+            ) : dirty ? (
+              <Text style={styles.warn}>
+                Ca kia còn số chưa lưu. Lưu ca đó rồi mới xem được ảnh.
+              </Text>
+            ) : savedSlot.length === 0 && all.some((l) => l.qty > 0) ? (
+              <Text style={styles.warn}>
+                Số điền sẵn, chưa lưu. Kiểm lại rồi bấm Lưu.
+              </Text>
+            ) : null}
+            <View style={styles.footerRow}>
+              {previewButton(false)}
+              <Pressable
+                style={[
+                  styles.primary,
+                  styles.grow,
+                  (saving || !online) && styles.off,
+                ]}
+                disabled={saving || !online}
+                onPress={() => void handleSave()}
+                accessibilityRole="button"
+              >
+                <Text style={styles.primaryText}>
+                  {saving ? "Đang lưu…" : `Lưu ${SLOT_NAME[slot]}`}
+                </Text>
+              </Pressable>
+            </View>
+          </>
         ) : (
           <>
             {previewButton(true)}
