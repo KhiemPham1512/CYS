@@ -19,10 +19,12 @@ import {
 } from "../stock/usage";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
+import { Choices } from "../ui/Choices";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
+import { SuggestPanel } from "./SuggestPanel";
 
 type Props = { branchId: string; branches: Branch[] | null };
 
@@ -58,6 +60,7 @@ export function UsageScreen({ branchId, branches }: Props) {
   const [comparing, setComparing] = useState(false);
   const [length, setLength] = useState(7);
   const [groupName, setGroupName] = useState<string | null>(null);
+  const [view, setView] = useState<"used" | "suggest">("used");
 
   const latest = useRef(0);
   const fetchData = useCallback(async () => {
@@ -143,10 +146,34 @@ export function UsageScreen({ branchId, branches }: Props) {
     </View>
   );
 
+  const viewChoices = (
+    <Choices
+      label="Loại số liệu"
+      options={[
+        { key: "used", label: "Đã dùng" },
+        { key: "suggest", label: "AI đặt hàng" },
+      ]}
+      value={view}
+      onChange={setView}
+    />
+  );
+  if (view === "suggest")
+    return (
+      <ScrollView contentContainerStyle={styles.page}>
+        <PageHeader
+          title="Số liệu"
+          sub="Đề xuất đặt hàng chạy thử, nhân viên không thấy"
+        />
+        {viewChoices}
+        <SuggestPanel branchId={branchId} />
+      </ScrollView>
+    );
+
   if (loading)
     return (
       <View style={styles.page}>
         <PageHeader title="Số liệu" />
+        {viewChoices}
         <Loading />
       </View>
     );
@@ -154,6 +181,7 @@ export function UsageScreen({ branchId, branches }: Props) {
     return (
       <View style={styles.page}>
         <PageHeader title="Số liệu" />
+        {viewChoices}
         <Text style={styles.error}>Không tải được số liệu.</Text>
         <Pressable
           style={styles.retry}
@@ -172,6 +200,7 @@ export function UsageScreen({ branchId, branches }: Props) {
         title="Số liệu"
         sub={`Lượng đã dùng, tính từ Kiểm kho · ${shortDay(days[0])} đến ${shortDay(lastDay)}`}
       />
+      {viewChoices}
       {controls}
       {!group ? (
         <Text style={styles.empty}>
@@ -183,43 +212,6 @@ export function UsageScreen({ branchId, branches }: Props) {
         <BranchReport data={own} groupId={group.id} days={days} />
       )}
     </ScrollView>
-  );
-}
-
-function Choices<T extends string | number | boolean>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { key: T; label: string }[];
-  value: T;
-  onChange: (key: T) => void;
-}) {
-  return (
-    <View
-      style={styles.choices}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-    >
-      {options.map((o) => {
-        const on = o.key === value;
-        return (
-          <Pressable
-            key={String(o.key)}
-            style={[styles.choice, on && styles.choiceOn]}
-            onPress={() => onChange(o.key)}
-            accessibilityRole="radio"
-            aria-checked={on}
-          >
-            <Text style={[styles.choiceText, on && styles.choiceTextOn]}>
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -485,19 +477,6 @@ function Comparison({
 const styles = themedStyles((c: Palette) => ({
   page: { padding: 16, gap: 16 },
   controls: { flexDirection: "row", flexWrap: "wrap", gap: 8, columnGap: 24 },
-  choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  choice: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 8,
-    backgroundColor: c.surface,
-  },
-  choiceOn: { backgroundColor: c.accentDeep, borderColor: c.accentDeep },
-  choiceText: { fontSize: 14, fontWeight: "600", color: c.ink },
-  choiceTextOn: { color: c.onAccent },
   cards: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   card: {
     flexGrow: 1,

@@ -44,6 +44,18 @@ export async function loadReceivingData(branchId: string): Promise<{
   };
 }
 
+export async function loadReceiptTimes(branchId: string) {
+  return fetchAllById((after, limit) =>
+    supabase
+      .from("purchase_receipts")
+      .select("id, order_line_id, created_at")
+      .eq("branch_id", branchId)
+      .gt("id", after)
+      .order("id")
+      .limit(limit)
+  );
+}
+
 // Trả hàng hư sau khi đã vào kho: trừ đúng một Lô (mfgDate hoặc enteredOn) và ghi vào Chờ nhà cung cấp.
 export async function returnDamaged(
   itemId: string,
