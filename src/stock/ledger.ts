@@ -119,7 +119,8 @@ const EARLY_ARRIVAL_MS = 36 * 60 * 60 * 1000;
 
 export function stockLots(
   movements: Movement[],
-  onUse?: (use: Movement, mfgDate: string | null, qty: number) => void
+  onUse?: (use: Movement, mfgDate: string | null, qty: number) => void,
+  onRemove?: (removal: Movement, qty: number) => void
 ): Lot[] {
   const sorted = [...movements].sort((a, b) => a.seq - b.seq);
   const voided = voidedIds(sorted);
@@ -165,14 +166,17 @@ export function stockLots(
       // Nhận hàng: cộng vào Lô đúng Ngày sản xuất; không có ngày thì vào phần chưa có ngày (ngày vào kho).
       if (m.mfg_date) add(dated, m.mfg_date, m.qty);
       else add(undated, localDate(m.created_at), m.qty);
-    } else if (m.kind === "return_damaged" && m.qty > 0) {
-      // Trả hàng hư: trừ đúng Lô đã chọn (Ngày sản xuất, hoặc ngày vào kho nếu chưa có ngày).
+    } else if (
+      (m.kind === "return_damaged" || m.kind === "discard") &&
+      m.qty > 0
+    ) {
       const [map, key] = m.mfg_date
         ? [dated, m.mfg_date]
         : [undated, m.entered_on ?? ""];
       const taken = Math.min(m.qty, map.get(key) ?? 0);
       add(map, key, -taken);
       if ((map.get(key) ?? 0) <= 0) map.delete(key);
+      if (taken > 0) onRemove?.(m, taken);
     } else if (m.kind === "assign_mfg" && m.mfg_date && m.qty > 0) {
       let moved: number;
       if (m.from_mfg_date) {
@@ -225,7 +229,7 @@ export function totalQty(lots: Lot[]): number {
   return round4(sum);
 }
 
-export function stockByItem(movements: Movement[]): Map<string, Lot[]> {
+export function groupByItem(movements: Movement[]): Map<string, Movement[]> {
   const grouped = new Map<string, Movement[]>();
   for (const m of movements) {
     const list = grouped.get(m.item_id);
@@ -235,16 +239,19 @@ export function stockByItem(movements: Movement[]): Map<string, Lot[]> {
       grouped.set(m.item_id, [m]);
     }
   }
+  return grouped;
+}
 
+export function stockByItem(movements: Movement[]): Map<string, Lot[]> {
   const result = new Map<string, Lot[]>();
-  for (const [itemId, list] of grouped.entries()) {
+  for (const [itemId, list] of groupByItem(movements)) {
     result.set(itemId, stockLots(list));
   }
   return result;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RESET_HOUR_MS = 7 * 60 * 60 * 1000; // 7h sáng
+export const RESET_HOUR_MS = 7 * 60 * 60 * 1000;
 
 // Mốc reset nhãn "Chưa kiểm": 7h sáng giờ Việt Nam gần nhất (= 00:00 UTC), trả về ISO UTC.
 export function checkResetAt(nowIso: string): string {
@@ -339,6 +346,7 @@ const ROLLBACK_KINDS = new Set<Movement["kind"]>([
   "adjust",
   "assign_mfg",
   "use",
+  "discard",
 ]);
 
 // Số dòng sổ kho sẽ bị hủy nếu chạy rollback_stock với cùng mốc thời gian và người tạo.

@@ -1,7 +1,7 @@
 import type { GlyphKey } from "../ui/icons";
 
 // Web: Quản trị chọn bảng điều khiển hoặc app tồn kho; nhân viên dùng app đầy đủ (iPhone qua Safari). Điện thoại giữ nguyên app.
-export type AdminPageKey = "audit" | "users" | "catalog";
+export type AdminPageKey = "audit" | "users" | "catalog" | "usage";
 
 export const ADMIN_PAGES: {
   key: AdminPageKey;
@@ -9,6 +9,7 @@ export const ADMIN_PAGES: {
   icon: GlyphKey;
 }[] = [
   { key: "audit", label: "Nhật ký", icon: "history" },
+  { key: "usage", label: "Số liệu", icon: "chart" },
   { key: "users", label: "Người dùng", icon: "users" },
   { key: "catalog", label: "Danh mục", icon: "package" },
 ];
