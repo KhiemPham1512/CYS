@@ -1,5 +1,6 @@
 import type { SheetModel } from "./exportSheet";
 import { nameLines, sheetGeometry } from "./sheetGeometry";
+import type { TeaLayout } from "./teaLayout";
 
 // Vẽ ảnh tờ giấy trên web bằng canvas, theo toạ độ tính sẵn (sheetGeometry), thay cho chụp DOM bằng html2canvas:
 // bộ chụp DOM trên iPhone Safari làm các cột lệch hàng nhau. Ở đây mỗi hàng dùng chung một mốc y cho STT, tên,
@@ -18,7 +19,7 @@ export type Ctx = {
   textAlign: CanvasTextAlign;
   textBaseline: CanvasTextBaseline;
   fillRect(x: number, y: number, w: number, h: number): void;
-  fillText(text: string, x: number, y: number): void;
+  fillText(text: string, x: number, y: number, maxWidth?: number): void;
   measureText(text: string): { width: number };
   beginPath(): void;
   moveTo(x: number, y: number): void;
@@ -224,5 +225,43 @@ export function renderSheetDataUri(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Không vẽ được ảnh (canvas)");
   drawSheet(ctx, width, model, date, orderer);
+  return canvas.toDataURL("image/png");
+}
+
+export function drawTeaSheet(ctx: Ctx, g: TeaLayout): void {
+  const px = g.width / 366;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, g.width, Math.ceil(g.height));
+  ctx.fillStyle = GREY;
+  for (const h of g.heads) ctx.fillRect(h.x, h.y, h.w, h.h);
+  ctx.strokeStyle = INK;
+  for (const r of g.rules) {
+    ctx.lineWidth = (r.heavy ? 1.6 : 1) * px;
+    ctx.beginPath();
+    ctx.moveTo(r.x1, r.y1);
+    ctx.lineTo(r.x2, r.y2);
+    ctx.stroke();
+  }
+  ctx.textBaseline = "middle";
+  for (const t of g.texts) {
+    const lh = t.fs * 1.2;
+    const start = t.y + (t.h - t.lines.length * lh) / 2 + lh / 2;
+    const left = t.align === "left";
+    ctx.font = `700 ${t.fs}px ${FONT}`;
+    ctx.fillStyle = t.filled ? BLUE : INK;
+    ctx.textAlign = left ? "left" : "center";
+    const x = left ? t.x + g.width * 0.004 : t.x + t.w / 2;
+    const max = t.w - g.width * 0.008;
+    t.lines.forEach((l, i) => ctx.fillText(l, x, start + i * lh, max));
+  }
+}
+
+export function renderTeaDataUri(g: TeaLayout): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(g.width);
+  canvas.height = Math.ceil(g.height);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Không vẽ được ảnh (canvas)");
+  drawTeaSheet(ctx, g);
   return canvas.toDataURL("image/png");
 }

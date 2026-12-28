@@ -1,7 +1,9 @@
 import { fetchAllById } from "../lib/fetchAllById";
 import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables } from "../lib/database.types";
+import { rpcError } from "../branches/errors";
 import { supabase } from "../lib/supabase";
+import type { TeaQty, TeaSlot } from "./teaSheet";
 
 export type OrderRow = Tables<"purchase_orders">;
 export type OrderLineRow = Tables<"purchase_order_lines">;
@@ -148,4 +150,31 @@ export async function loadBranchSheet(branchId: string): Promise<unknown> {
     .eq("branch_id", branchId)
     .maybeSingle();
   return error ? null : (data?.sheet ?? null); // lỗi thì dùng tên/đơn vị trong app, không làm hỏng màn Đặt hàng
+}
+
+export async function loadTeaOut(branchId: string, sinceDay: string) {
+  const { data, error } = await supabase
+    .from("tea_out_lines")
+    .select("day, slot, item_id, mfg_date, qty")
+    .eq("branch_id", branchId)
+    .gte("day", sinceDay)
+    .order("slot")
+    .order("mfg_date");
+  if (error) throw error;
+  return data;
+}
+
+export async function saveTeaOut(
+  branchId: string,
+  day: string,
+  slot: TeaSlot,
+  lines: TeaQty[]
+): Promise<string | null> {
+  const { error } = await supabase.rpc("save_tea_out", {
+    p_branch: branchId,
+    p_day: day,
+    p_slot: slot,
+    p_lines: lines,
+  });
+  return rpcError(error);
 }

@@ -1,0 +1,781 @@
+import * as MediaLibrary from "expo-media-library/legacy";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import {
+  Modal,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureRef } from "react-native-view-shot";
+import { loadBranchSettings } from "../branches/api";
+import { loadCatalog } from "../catalog/api";
+import { compareGroups, compareItems } from "../catalog/sections";
+import type { Tables } from "../lib/database.types";
+import { debounce } from "../lib/debounce";
+import { omitKeys } from "../lib/omitKeys";
+import { subscribeTables } from "../lib/subscribeTables";
+import { useOnline } from "../lib/useOnline";
+import { useSaveGuard } from "../lib/useSaveGuard";
+import { loadMovements } from "../stock/api";
+import { formatDate } from "../stock/date";
+import { checkedSince, localDate } from "../stock/ledger";
+import { round4 } from "../stock/qty";
+import { useTheme } from "../theme/ThemeContext";
+import { themedStyles } from "../theme/themedStyles";
+import type { Palette } from "../theme/themes";
+import { CloseButton } from "../ui/CloseButton";
+import { Glyph } from "../ui/icons";
+import { Loading } from "../ui/Loading";
+import { Pressable } from "../ui/Pressable";
+import { Text } from "../ui/Text";
+import { loadTeaOut, saveTeaOut } from "./api";
+import { renderTeaDataUri } from "./sheetCanvas";
+import { teaLayout, teaSheetModel } from "./teaLayout";
+import { TeaPaper } from "./TeaPaper";
+import {
+  isTea,
+  teaDates,
+  teaOut,
+  teaOutAuto,
+  teaPayload,
+  teaSlot,
+  teaSlotPrefill,
+  teaStock,
+  teaUsedGuess,
+  type TeaQty,
+  type TeaSlot,
+} from "./teaSheet";
+import { imageFileName } from "./webImage";
+import { WebShots, type Shot } from "./WebShots";
+
+type Props = { branchId: string; branchName: string };
+type Data = {
+  groups: Tables<"item_groups">[];
+  items: Tables<"items">[];
+  movements: Tables<"stock_movements">[];
+  sheet: unknown;
+  shifts: string[];
+  saved: Awaited<ReturnType<typeof loadTeaOut>>;
+};
+type Draft = { lines: TeaQty[]; base: string };
+
+const SLOT_NAME: Record<TeaSlot, string> = { ca12: "Ca 1+2", ca3: "Ca 3" };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const dayAgo = (days: number) =>
+  localDate(new Date(Date.now() - days * DAY_MS).toISOString());
+
+const dayBefore = (day: string) =>
+  localDate(new Date(Date.parse(day) - DAY_MS).toISOString());
+
+const shortDate = (iso: string | null) =>
+  iso ? formatDate(iso).slice(0, 5) : "Không ghi ngày";
+
+const signature = (lines: TeaQty[]) =>
+  lines
+    .map((l) => `${l.item_id} ${l.mfg_date} ${l.qty}`)
+    .sort()
+    .join("|");
+
+export function TeaExport({ branchId, branchName }: Props) {
+  const { palette } = useTheme();
+  const online = useOnline();
+  const { saving, runSave } = useSaveGuard(online);
+  const { width: screenW } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState(false);
+  const [tab, setTab] = useState<"out" | "stock">("out");
+  const [back, setBack] = useState<0 | 1>(0);
+  const [picked, setPicked] = useState<TeaSlot | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [editingDay, setEditingDay] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [shots, setShots] = useState<Shot[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const shot = useRef<ComponentRef<typeof View>>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [catalog, movements, settings, saved] = await Promise.all([
+        loadCatalog(branchId),
+        loadMovements(branchId),
+        loadBranchSettings(branchId),
+        loadTeaOut(branchId, dayAgo(1)),
+      ]);
+      if (settings.error) throw new Error(settings.error);
+      setData({
+        groups: [...catalog.groups].sort(compareGroups),
+        items: catalog.items,
+        movements,
+        sheet: settings.sheet,
+        shifts: settings.shifts,
+        saved,
+      });
+      setError(false);
+      return true;
+    } catch {
+      setError(true);
+      return false;
+    }
+  }, [branchId]);
+
+  useEffect(() => {
+    void load();
+    const reload = debounce(() => void load());
+    const off = subscribeTables(
+      "tea",
+      branchId,
+      ["tea_out_lines", "stock_movements"],
+      reload
+    );
+    return () => {
+      reload.cancel();
+      off();
+    };
+  }, [branchId, load]);
+
+  if (!data)
+    return error ? (
+      <View style={styles.center}>
+        <Text style={styles.error}>Không tải được dữ liệu.</Text>
+        <Pressable
+          style={styles.primary}
+          onPress={() => void load()}
+          accessibilityRole="button"
+        >
+          <Text style={styles.primaryText}>Thử lại</Text>
+        </Pressable>
+      </View>
+    ) : (
+      <Loading />
+    );
+
+  const groupAt = new Map(data.groups.map((g, i) => [g.id, i]));
+  const teas = data.items
+    .filter((i) => isTea(i) && !i.is_hidden)
+    .sort(
+      (a, b) =>
+        (groupAt.get(a.group_id) ?? 0) - (groupAt.get(b.group_id) ?? 0) ||
+        compareItems(a, b)
+    );
+  if (teas.length === 0)
+    return (
+      <View style={styles.center}>
+        <Text style={styles.note}>Quán chưa có món nào trong phiếu trà.</Text>
+      </View>
+    );
+
+  const ids = teas.map((t) => t.id);
+  const now = new Date().toISOString();
+  const today =
+    anchor !== null && Object.keys(drafts).length > 0 ? anchor : dayAgo(0);
+  const day =
+    tab === "stock" ? dayAgo(0) : back === 0 ? today : dayBefore(today);
+  const saved = data.saved.filter((s) => s.day === day);
+  const auto = teaOutAuto(data.movements, ids, day, data.shifts);
+  const out = teaOut(saved, auto);
+  const slot = picked ?? teaSlot(now, data.shifts);
+  const key = `${day}:${slot}`;
+  const draft = drafts[key];
+  const savedSlot = saved.filter((s) => s.slot === slot);
+  const base = signature(savedSlot);
+  const overwritten = draft !== undefined && draft.base !== base;
+  const source =
+    draft?.lines ??
+    teaSlotPrefill(slot, saved, auto, teaUsedGuess(data.movements, ids, day));
+  const rows = teas.map((item) => {
+    const dates = teaDates(data.movements, item.id, day);
+    const own = source.filter((l) => l.item_id === item.id);
+    const lines: TeaQty[] =
+      own.length > 0
+        ? own
+        : [{ item_id: item.id, mfg_date: dates[0] ?? null, qty: 0 }];
+    const choices = [
+      ...new Set([...dates, ...lines.map((l) => l.mfg_date), null]),
+    ];
+    return { item, lines, choices };
+  });
+  const all = rows.flatMap((r) => r.lines);
+  const dirty = Object.keys(drafts).some((k) => k.startsWith(`${day}:`));
+  const form = tab === "out" && (out.source !== "auto" || editingDay === day);
+  const unchecked = teas.filter(
+    (t) => !checkedSince(data.movements, now).has(t.id)
+  );
+  const blocked =
+    tab === "stock"
+      ? unchecked.length > 0
+        ? `Chưa Kiểm kho từ 7h sáng: ${unchecked.map((t) => t.name).join(", ")}.`
+        : null
+      : dirty
+        ? "Lưu số đang sửa rồi mới xem được ảnh."
+        : out.lines.length === 0
+          ? "Chưa có số đã lưu để làm ảnh."
+          : null;
+  const status =
+    out.source === "auto"
+      ? "Lấy tự động từ Ghi dùng, đủ cả hai ca."
+      : out.source === "manual"
+        ? out.missing.length === 0
+          ? "Đủ cả hai ca."
+          : `Còn thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}.`
+        : `Ghi dùng trà chưa đủ (thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}). Nhập tay rồi bấm Lưu.`;
+
+  const model = teaSheetModel({
+    kind: tab,
+    branchName,
+    branchSheet: data.sheet,
+    items: teas,
+    catalog: data.items,
+    date: formatDate(day),
+    lines: out.lines,
+    stock: tab === "stock" ? teaStock(data.movements, ids) : [],
+  });
+
+  const edit = (change: (lines: TeaQty[]) => TeaQty[]) => {
+    if (saving) return;
+    setMessage(null);
+    setAnchor(today);
+    setPicked(slot);
+    setDrafts((d) => ({
+      ...d,
+      [key]: { lines: change(all), base: d[key]?.base ?? base },
+    }));
+  };
+
+  const handleSave = () =>
+    runSave(async () => {
+      const lines = teaPayload(all);
+      const failure = await saveTeaOut(branchId, day, slot, lines);
+      if (failure) {
+        setMessage(failure);
+        return;
+      }
+      if (!(await load())) {
+        setMessage(
+          "Đã lưu nhưng chưa tải lại được. Kiểm mạng rồi bấm Lưu lại."
+        );
+        return;
+      }
+      setDrafts((d) => omitKeys(d, [key]));
+      setPicking(null);
+      setMessage(
+        lines.length > 0
+          ? `Đã lưu ${SLOT_NAME[slot]}.`
+          : auto.some((l) => l.slot === slot)
+            ? `Phiếu không ghi được ca toàn số 0: ${SLOT_NAME[slot]} vẫn lấy số từ Ghi dùng.`
+            : `Đã để trống ${SLOT_NAME[slot]}.`
+      );
+    });
+
+  const saveImage = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    const name = imageFileName(
+      "Phiếu",
+      tab === "out" ? "Xuất trà" : "Tồn trà",
+      formatDate(day)
+    );
+    try {
+      if (Platform.OS === "web") {
+        setShots([{ name, uri: renderTeaDataUri(teaLayout(model, 1240)) }]);
+        return;
+      }
+      const perm = await MediaLibrary.requestPermissionsAsync(true);
+      if (!perm.granted) {
+        setMessage("Cần cho phép lưu ảnh vào Thư viện.");
+        return;
+      }
+      await MediaLibrary.saveToLibraryAsync(
+        await captureRef(shot, {
+          format: "png",
+          quality: 1,
+          width: 1240,
+          height: 1754,
+          result: "tmpfile",
+        })
+      );
+      setMessage("Đã lưu ảnh vào Thư viện.");
+    } catch {
+      setMessage("Không lưu được ảnh. Kiểm tra quyền Thư viện rồi thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const previewButton = (main: boolean) => (
+    <Pressable
+      style={[
+        main ? styles.primary : [styles.secondary, styles.grow],
+        blocked && styles.off,
+      ]}
+      disabled={blocked !== null}
+      onPress={() => {
+        setMessage(null);
+        setPreview(true);
+      }}
+      accessibilityRole="button"
+    >
+      <Text style={main ? styles.primaryText : styles.secondaryText}>
+        Xem ảnh phiếu
+      </Text>
+    </Pressable>
+  );
+
+  return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.pad}>
+        <Segment
+          value={tab}
+          options={[
+            ["out", "Xuất trà"],
+            ["stock", "Tồn trà"],
+          ]}
+          onChange={(v) => {
+            setTab(v);
+            setMessage(null);
+          }}
+        />
+        {tab === "stock" ? (
+          <Text style={styles.note}>
+            {blocked ?? "Đã Kiểm kho đủ trà. Số lấy theo Tồn kho hiện tại."}
+          </Text>
+        ) : (
+          <>
+            <Segment
+              value={back === 0 ? "0" : "1"}
+              options={[
+                ["0", `Hôm nay ${shortDate(today)}`],
+                ["1", `Hôm qua ${shortDate(dayBefore(today))}`],
+              ]}
+              onChange={(v) => {
+                setBack(v === "0" ? 0 : 1);
+                setPicking(null);
+                setMessage(null);
+              }}
+            />
+            <Text style={styles.note}>{status}</Text>
+          </>
+        )}
+        {form ? (
+          <>
+            <Segment
+              value={slot}
+              options={(["ca12", "ca3"] as const).map((s) => [
+                s,
+                `${SLOT_NAME[s]} · ${saved.some((l) => l.slot === s) ? "đã lưu" : "chưa lưu"}`,
+              ])}
+              onChange={(v) => {
+                setPicked(v);
+                setPicking(null);
+                setMessage(null);
+              }}
+            />
+            {rows.map(({ item, lines, choices }) => (
+              <View key={item.id} style={styles.row}>
+                <View style={styles.rowHead}>
+                  <Text style={[styles.name, styles.grow]}>
+                    {item.name} <Text style={styles.unit}>({item.unit})</Text>
+                  </Text>
+                  {lines.length < 2 && choices.length > 1 ? (
+                    <Pressable
+                      style={styles.add}
+                      onPress={() =>
+                        edit((list) => [
+                          ...list,
+                          {
+                            item_id: item.id,
+                            mfg_date:
+                              choices.find((d) => d !== lines[0].mfg_date) ??
+                              null,
+                            qty: 0,
+                          },
+                        ])
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Thêm Ngày sản xuất khác cho ${item.name}`}
+                    >
+                      <Text style={styles.addText}>+ Ngày khác</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                {lines.map((line, n) => {
+                  const id = `${item.id}:${n}`;
+                  const change = (patch: Partial<TeaQty>) =>
+                    edit((list) =>
+                      list.map((l) => (l === line ? { ...l, ...patch } : l))
+                    );
+                  return (
+                    <View key={id} style={styles.line}>
+                      <View style={styles.lineTop}>
+                        <View style={styles.stepper}>
+                          <Pressable
+                            style={[styles.step, line.qty <= 0 && styles.off]}
+                            disabled={line.qty <= 0}
+                            onPress={() =>
+                              change({ qty: Math.max(0, round4(line.qty - 1)) })
+                            }
+                            accessibilityRole="button"
+                            accessibilityLabel={`Bớt 1 ${item.name}`}
+                          >
+                            <Glyph
+                              name="minus"
+                              color={palette.accentDeep}
+                              size={22}
+                            />
+                          </Pressable>
+                          <Text style={styles.qty}>
+                            {String(line.qty).replace(".", ",")}
+                          </Text>
+                          <Pressable
+                            style={styles.step}
+                            onPress={() =>
+                              change({ qty: round4(line.qty + 1) })
+                            }
+                            accessibilityRole="button"
+                            accessibilityLabel={`Thêm 1 ${item.name}`}
+                          >
+                            <Glyph
+                              name="plus"
+                              color={palette.accentDeep}
+                              size={22}
+                            />
+                          </Pressable>
+                        </View>
+                        <Pressable
+                          style={styles.date}
+                          onPress={() => setPicking(picking === id ? null : id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ngày sản xuất ${item.name}: ${shortDate(line.mfg_date)}, chạm để đổi`}
+                          aria-expanded={picking === id}
+                        >
+                          <Text style={styles.dateText}>
+                            NSX {shortDate(line.mfg_date)}
+                          </Text>
+                        </Pressable>
+                      </View>
+                      {picking === id ? (
+                        <View style={styles.chips}>
+                          {choices.map((date) => (
+                            <Pressable
+                              key={date ?? "none"}
+                              style={[
+                                styles.chip,
+                                date === line.mfg_date && styles.on,
+                              ]}
+                              onPress={() => {
+                                change({ mfg_date: date });
+                                setPicking(null);
+                              }}
+                              accessibilityRole="button"
+                              aria-selected={date === line.mfg_date}
+                            >
+                              <Text
+                                style={[
+                                  styles.chipText,
+                                  date === line.mfg_date && styles.onText,
+                                ]}
+                              >
+                                {shortDate(date)}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </>
+        ) : null}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {message && !preview ? (
+          <Text style={styles.note} accessibilityLiveRegion="polite">
+            {message}
+          </Text>
+        ) : null}
+        {form ? (
+          <>
+            {overwritten ? (
+              <View style={styles.warnBox}>
+                <Text style={styles.warn}>
+                  Máy khác vừa lưu ca này. Bấm Lưu sẽ ghi đè số của máy đó.
+                </Text>
+                <Pressable
+                  style={styles.secondary}
+                  onPress={() => setDrafts((d) => omitKeys(d, [key]))}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.secondaryText}>
+                    Bỏ số đang gõ, xem số mới
+                  </Text>
+                </Pressable>
+              </View>
+            ) : draft ? (
+              <Text style={styles.warn}>
+                Có số chưa lưu. Lưu rồi mới xem được ảnh.
+              </Text>
+            ) : dirty ? (
+              <Text style={styles.warn}>
+                Ca kia còn số chưa lưu. Lưu ca đó rồi mới xem được ảnh.
+              </Text>
+            ) : savedSlot.length === 0 && all.some((l) => l.qty > 0) ? (
+              <Text style={styles.warn}>
+                Số điền sẵn, chưa lưu. Kiểm lại rồi bấm Lưu.
+              </Text>
+            ) : null}
+            <View style={styles.footerRow}>
+              {previewButton(false)}
+              <Pressable
+                style={[
+                  styles.primary,
+                  styles.grow,
+                  (saving || !online) && styles.off,
+                ]}
+                disabled={saving || !online}
+                onPress={() => void handleSave()}
+                accessibilityRole="button"
+              >
+                <Text style={styles.primaryText}>
+                  {saving ? "Đang lưu…" : `Lưu ${SLOT_NAME[slot]}`}
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <>
+            {previewButton(true)}
+            {tab === "out" ? (
+              <Pressable
+                style={styles.secondary}
+                onPress={() => setEditingDay(day)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.secondaryText}>Sửa tay</Text>
+              </Pressable>
+            ) : null}
+          </>
+        )}
+      </View>
+
+      <Modal
+        visible={preview}
+        animationType="slide"
+        onRequestClose={() => setPreview(false)}
+        statusBarTranslucent
+        navigationBarTranslucent
+      >
+        <View
+          style={[
+            styles.modal,
+            { paddingTop: top + 12, paddingBottom: bottom },
+          ]}
+        >
+          <View style={styles.modalHead}>
+            <CloseButton onPress={() => setPreview(false)} />
+          </View>
+          <ScrollView contentContainerStyle={styles.paperWrap}>
+            <TeaPaper
+              shotRef={shot}
+              sheet={model}
+              width={Math.min(screenW - 24, 560)}
+            />
+          </ScrollView>
+          <View style={styles.footer}>
+            {message ? <Text style={styles.note}>{message}</Text> : null}
+            <Pressable
+              style={styles.primary}
+              onPress={() => void saveImage()}
+              disabled={busy}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryText}>
+                {busy ? "Đang lưu…" : "Lưu ảnh"}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+      <WebShots shots={shots} onClose={() => setShots(null)} />
+    </View>
+  );
+}
+
+function Segment<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.segment} accessibilityRole="tablist">
+      {options.map(([key, label]) => (
+        <Pressable
+          key={key}
+          style={[styles.seg, value === key && styles.on]}
+          onPress={() => onChange(key)}
+          accessibilityRole="tab"
+          aria-selected={value === key}
+        >
+          <Text style={[styles.segText, value === key && styles.onText]}>
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const styles = themedStyles((c: Palette) => ({
+  container: { flex: 1 },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    gap: 12,
+  },
+  pad: { padding: 16, gap: 10, paddingBottom: 24 },
+  segment: { flexDirection: "row", gap: 8 },
+  seg: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: c.ink,
+    textAlign: "center",
+  },
+  on: { backgroundColor: c.accentDeep, borderColor: c.accentDeep },
+  onText: { color: c.onAccent },
+  note: { fontSize: 14, color: c.muted, textAlign: "center" },
+  error: { color: c.red, fontSize: 14, textAlign: "center" },
+  warnBox: { gap: 8 },
+  warn: { color: c.amber, fontSize: 14, textAlign: "center" },
+  row: {
+    padding: 10,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 16,
+    backgroundColor: c.surface,
+    gap: 6,
+  },
+  rowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  name: { fontSize: 16, fontWeight: "600", color: c.ink },
+  unit: { fontSize: 14, fontWeight: "400", color: c.muted },
+  line: { gap: 8 },
+  lineTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    backgroundColor: c.accentSoft,
+    overflow: "hidden",
+  },
+  step: {
+    width: 52,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  qty: {
+    minWidth: 40,
+    textAlign: "center",
+    fontSize: 18,
+    fontWeight: "700",
+    color: c.ink,
+    fontVariant: ["tabular-nums"],
+  },
+  date: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dateText: { fontSize: 15, color: c.ink },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    minHeight: 48,
+    minWidth: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: c.accentDeep,
+    backgroundColor: c.accentSoft,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+  },
+  chipText: { fontSize: 15, color: c.ink },
+  add: {
+    minHeight: 48,
+    marginVertical: -12,
+    paddingHorizontal: 4,
+    justifyContent: "center",
+  },
+  addText: { fontSize: 14, fontWeight: "600", color: c.accentDeep },
+  footer: {
+    padding: 16,
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: c.line,
+    backgroundColor: c.surface,
+  },
+  footerRow: { flexDirection: "row", gap: 8 },
+  grow: { flex: 1 },
+  primary: {
+    backgroundColor: c.accentDeep,
+    borderRadius: 16,
+    padding: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 52,
+  },
+  primaryText: { color: c.onAccent, fontSize: 16, fontWeight: "600" },
+  secondary: {
+    borderWidth: 1,
+    borderColor: c.accentDeep,
+    borderRadius: 16,
+    padding: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 48,
+  },
+  secondaryText: { color: c.accentDeep, fontSize: 15, fontWeight: "600" },
+  off: { opacity: 0.5 },
+  modal: { flex: 1, backgroundColor: c.bg },
+  modalHead: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 8,
+  },
+  paperWrap: { alignItems: "center", paddingVertical: 12 },
+}));
