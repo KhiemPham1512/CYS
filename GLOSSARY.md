@@ -95,6 +95,10 @@ _Tránh_: hàng chờ, hàng đặt
 Tồn kho thực tế cộng Hàng đang về; là con số báo cáo cho quản lý trước khi hàng về.
 _Tránh_: tồn dự kiến, tồn ảo
 
+**Đề xuất đặt hàng**:
+Số lượng app tính cho một Nguyên vật liệu tại một lần đặt, từ lượng đã dùng, tồn còn dùng được, Hàng đang về và hạn dùng. Chỉ để Quản trị so với số quán đặt; không tự đặt hàng.
+_Tránh_: đơn tự động
+
 **Chờ nhà cung cấp**:
 Danh sách hàng nhà cung cấp còn nợ quán (Hàng thiếu hoặc Trả hàng hư), không tính vào Tồn kho thực tế hay Tồn kho dự tính cho tới khi nhận.
 _Tránh_: hàng nợ, backorder
