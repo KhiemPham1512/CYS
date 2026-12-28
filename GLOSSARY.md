@@ -104,11 +104,11 @@ Danh sách hàng nhà cung cấp còn nợ quán (Hàng thiếu hoặc Trả hà
 _Tránh_: hàng nợ, backorder
 
 **Hàng thiếu**:
-Phần hàng đã đặt nhưng nhà cung cấp giao thiếu (kể cả hàng hư phát hiện lúc nhận, vd bao bị xì), chờ giao bù; lúc Nhận hàng ghi kèm Lý do.
+Phần hàng đã đặt nhưng nhà cung cấp giao thiếu (kể cả hàng hư phát hiện lúc nhận, vd bao bị xì), chờ giao bù; lúc Nhận hàng bắt buộc ghi Lý do.
 _Tránh_: hàng còn thiếu, giao thiếu
 
 **Trả hàng hư**:
-Hàng bị hư phát hiện sau khi đã vào kho, trả lại nhà cung cấp; luôn được đền bằng hàng tương đương.
+Hàng bị hư phát hiện sau khi đã vào kho, trả lại nhà cung cấp; luôn được đền bằng hàng tương đương. Bắt buộc ghi Lý do.
 _Tránh_: đổi hàng, hoàn hàng, return
 
 **Nhận hàng**:

@@ -9,6 +9,7 @@ import { confirmAction } from "../ui/confirm";
 import type { Tables } from "../lib/database.types";
 import { planReturn, type ReturnPlan } from "../orders/receiving";
 import { returnDamaged } from "../orders/receivingApi";
+import { ReasonField } from "../components/ReasonField";
 import { lotKey, lotLabel } from "./expiry";
 import type { Lot } from "./ledger";
 import { formatQty, parseQty, qtyOptsOf } from "./qty";
@@ -23,6 +24,7 @@ type Props = {
 export function ReturnDamagedPanel({ item, lots, online }: Props) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [qtyInput, setQtyInput] = useState("");
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -41,6 +43,7 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
     if (!parsed.ok) return setError(parsed.error);
     const plan = planReturn(lot, parsed.value);
     if (!plan.ok) return setError(plan.error);
+    if (!reason.trim()) return setError("Cần ghi lý do hàng hư");
     confirmAction({
       title: `Trả ${fmt(plan.qty)} ${item.name}?`,
       message: `Trừ khỏi Lô "${lot ? lotLabel(lot, item) : ""}", chuyển sang Hàng thiếu chờ nhà cung cấp bù.`,
@@ -59,12 +62,14 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
       item.id,
       plan.qty,
       plan.mfgDate,
-      plan.enteredOn
+      plan.enteredOn,
+      reason.trim()
     );
     setSaving(false);
     if (err) return setError(err);
     setDone(`Đã trả ${fmt(plan.qty)}, chuyển sang tab Hàng thiếu chờ đền.`);
     setQtyInput("");
+    setReason("");
     setChosen(null);
   };
 
@@ -99,6 +104,14 @@ export function ReturnDamagedPanel({ item, lots, online }: Props) {
         value={qtyInput}
         onChangeText={(t) => {
           setQtyInput(t);
+          setError(null);
+        }}
+      />
+      <Text style={styles.label}>Lý do (bắt buộc)</Text>
+      <ReasonField
+        value={reason}
+        onChange={(t) => {
+          setReason(t);
           setError(null);
         }}
       />

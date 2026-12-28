@@ -17,9 +17,23 @@ const base = {
   damaged: 0,
   mfgDate: null,
   tracksMfg: false,
+  note: "Giao thiếu",
 };
 
 describe("planReceipt", () => {
+  it("thiếu hoặc hư mà chưa ghi lý do: không cho nhận; đủ hàng thì không cần", () => {
+    const error = "Cần ghi lý do thiếu/hư";
+    expect(planReceipt({ ...base, received: 7, note: "  " })).toEqual({
+      ok: false,
+      error,
+    });
+    expect(planReceipt({ ...base, damaged: 2, note: null })).toEqual({
+      ok: false,
+      error,
+    });
+    expect(planReceipt({ ...base, note: null }).ok).toBe(true);
+  });
+
   it("đủ hàng: toàn bộ vào kho, không thiếu, không hư", () => {
     expect(planReceipt(base)).toEqual({
       ok: true,
@@ -106,6 +120,7 @@ describe("planGroupReceipt (một nút Nhận hàng cho cả Nhóm)", () => {
     damaged: 0,
     mfgDate: null,
     tracksMfg: false,
+    note: "Giao thiếu",
   };
 
   it("mọi món hợp lệ: ra kế hoạch từng dòng, số thiếu quy ra số thực nhận", () => {

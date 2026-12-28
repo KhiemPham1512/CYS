@@ -313,7 +313,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Trả hàng hư",
-            text: "Hàng đã vào kho mới thấy hư thì trả nhà cung cấp: Tồn kho → bấm món → Hàng hư, chọn đúng Lô bị hư, gõ số rồi bấm Trả nhà cung cấp. Lô đó giảm, số này vào Hàng thiếu chờ nhà cung cấp bù.",
+            text: "Hàng đã vào kho mới thấy hư thì trả nhà cung cấp: Tồn kho → bấm món → Hàng hư, chọn đúng Lô bị hư, gõ số, chọn hoặc gõ lý do rồi bấm Trả nhà cung cấp. Lô đó giảm, số này vào Hàng thiếu chờ nhà cung cấp bù.",
             demo: {
               kind: "tap",
               items: ["Vào kho 07/12: 28 ly", "Vào kho 08/12: 8 ly"],
@@ -348,7 +348,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Nhận hàng",
-            text: "Bấm từng món: giao thiếu hay có hàng hư thì gõ Số hàng thiếu / Hàng hư; món theo dõi Ngày sản xuất phải gõ ngày. Xong hết thì bấm Nhận hàng cho cả Nhóm và xác nhận. Nhận nhầm thì Gỡ nhận hàng.",
+            text: "Bấm từng món: giao thiếu hay có hàng hư thì gõ Số hàng thiếu và chọn hoặc gõ lý do; món theo dõi Ngày sản xuất phải gõ ngày. Xong hết thì bấm Nhận hàng cho cả Nhóm và xác nhận. Nhận nhầm thì Gỡ nhận hàng.",
             video: "receive",
           },
           {

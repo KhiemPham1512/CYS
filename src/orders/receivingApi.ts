@@ -61,13 +61,15 @@ export async function returnDamaged(
   itemId: string,
   qty: number,
   mfgDate: string | null,
-  enteredOn: string | null
+  enteredOn: string | null,
+  note: string
 ): Promise<{ error: string | null }> {
   const { error } = await supabase.rpc("return_damaged", {
     p_item_id: itemId,
     p_qty: qty,
     p_mfg: mfgDate,
     p_entered_on: enteredOn,
+    p_note: note,
   });
   return { error: mapRpcError(error) };
 }
