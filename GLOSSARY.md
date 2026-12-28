@@ -170,7 +170,7 @@ _Tránh_: kiểm kê, inventory count
 
 **Đơn đặt hàng**:
 Danh sách Nguyên vật liệu và số lượng quản lý muốn đặt, lập trong app để xuất ảnh gửi cho người đặt hàng.
-_Tránh_: đề xuất đặt hàng, phiếu đặt, order
+_Tránh_: phiếu đặt, order
 
 **Ngày của đơn**:
 Ngày mà một Đơn đặt hàng thuộc về (giờ VN): đặt trước 18h và trước khi Kiểm kho trong ngày thì là đơn hôm nay; đặt sau khi đã Kiểm kho, hoặc từ 18h trở đi (kể cả hôm không Kiểm kho), thì là đơn ngày mai. Ảnh của ngày D gồm Đặt hàng = các đơn ngày D, Tồn kho = Hàng đang về của các đơn trước ngày D cộng Tồn kho thực tế. Ngày của đơn chỉ dùng để gom và xếp thứ tự nhận; **chữ ngày hiện cho người dùng** (tab "Đơn ngày dd/mm", câu xác nhận ở Nhận hàng, chip Đang về, Đọc ảnh đơn) là ngày bấm Đặt hàng sớm nhất của các đơn ngày đó, ảnh Xuất in ngày xuất (hôm nay); không phải ngày nhận. Cùng một hôm đặt sáng rồi đặt tối thì đơn tối ghi "dd/mm tối" (user chốt 11/12/2026).

@@ -12,7 +12,7 @@ import { round4 } from "../stock/qty";
 import {
   periodDays,
   stockDay,
-  usageByItem,
+  itemUsage,
   weekdayIndex,
   type ItemUsage,
 } from "../stock/usage";
@@ -24,6 +24,7 @@ const MIN_DAYS = 7;
 const SCORE_DAYS = 14;
 const DEFAULT_LEAD = 2;
 const DAY_MS = 86_400_000;
+// shortcut: loại Đóng gói theo tên Nhóm; đổi tên Nhóm này thì phải sửa ở đây.
 const EXCLUDED_GROUP = "dong goi";
 
 export type Batch = { qty: number; last: string | null };
@@ -37,13 +38,14 @@ export type Plan = {
   safety: number;
   fresh: string | null;
   arrival: string;
-  careful: number;
+  cautious: number;
   step: number;
 };
 
 export type Suggestion = {
   qty: number;
   consider: boolean;
+  capped: boolean;
   have: number;
   wasted: number;
 };
@@ -85,37 +87,49 @@ export function planQty(plan: Plan): Suggestion {
   const have = round4(total(plan.batches) + total(plan.arrivals));
   let arriving = [...plan.arrivals];
   let wasted = 0;
+  let wastedBefore = 0;
+  let lost = 0;
+  let older: number | null = null;
   let needed = plan.safety;
   for (const day of plan.days) {
     wasted = round4(wasted + expire(stock, day));
-    const demand = plan.demand(day);
-    needed += demand;
-    consume(stock, demand);
     stock.push(
       ...arriving
         .filter((a) => a.day <= day)
         .map(({ qty, last }) => ({ qty, last }))
     );
     arriving = arriving.filter((a) => a.day > day);
+    if (older === null && day >= plan.arrival) {
+      older = total(stock);
+      wastedBefore = wasted;
+    }
+    const demand = plan.demand(day);
+    needed += demand;
+    const unmet = consume(stock, demand);
+    if (day < plan.arrival) lost = round4(lost + unmet);
   }
   const end = plan.days[plan.days.length - 1];
   const dying = (b: Batch) =>
     b.last !== null && end !== undefined && b.last <= end;
   wasted = round4(wasted + total(stock.filter(dying)));
-  const missing = needed - (have - wasted);
-  let qty = Math.max(0, Math.ceil(missing / plan.step - 0.2)) * plan.step;
+  const missing = needed - lost - (have - wasted);
+  let qty = Math.max(0, Math.ceil((missing - 0.2) / plan.step)) * plan.step;
   let consider = false;
+  let capped = false;
   if (qty > 0 && plan.fresh !== null) {
-    const usable = plan.careful * daysBetween(plan.arrival, plan.fresh);
-    if (usable < 1) {
+    const usable = plan.cautious * (daysBetween(plan.arrival, plan.fresh) + 1);
+    if (usable < plan.step) {
       qty = 0;
       consider = true;
     } else {
-      const older = total(stock.filter((b) => !dying(b)));
-      qty = Math.min(qty, Math.max(0, Math.floor(usable - older)));
+      const used = Math.max(0, (older ?? 0) - (wasted - wastedBefore));
+      const room =
+        Math.max(0, Math.floor((usable - used) / plan.step)) * plan.step;
+      capped = room < qty;
+      qty = Math.min(qty, room);
     }
   }
-  return { qty, consider, have, wasted };
+  return { qty, consider, capped, have, wasted };
 }
 
 export const safetyStock = (rate: number, spread: number, days: number) =>
@@ -128,6 +142,7 @@ export function orderStep(past: number[], caseSize: number | null): number {
 }
 
 type PlacedOrder = { id: string; placed_at: string | null };
+type GroupOrder = PlacedOrder & { group_id: string };
 type Receipt = { order_line_id: string; created_at: string };
 
 export function leadDays(
@@ -143,6 +158,30 @@ export function leadDays(
   });
   if (waits.length === 0) return DEFAULT_LEAD;
   return Math.min(4, Math.max(1, median(waits)));
+}
+
+export function reviewDays(orders: GroupOrder[], groupId: string): number {
+  const days = [
+    ...new Set(
+      orders.flatMap((o) =>
+        o.group_id === groupId && o.placed_at ? [stockDay(o.placed_at)] : []
+      )
+    ),
+  ].sort();
+  const gaps = days.slice(1).map((day, i) => daysBetween(days[i], day));
+  return gaps.length > 0 ? Math.min(7, median(gaps)) : 1;
+}
+
+export function realDemand(usage: ItemUsage | undefined) {
+  const stocked = [...(usage?.used ?? [])].flatMap(([day, used]) =>
+    usage!.empty.has(day) ? [] : [used]
+  );
+  const usual = stocked.length > 0 ? round4(mean(stocked)) : 0;
+  return (day: string): number => {
+    const used = usage?.used.get(day);
+    if (used === undefined) return usual;
+    return usage!.empty.has(day) ? Math.max(used, usual) : used;
+  };
 }
 
 export type Model = {
@@ -172,15 +211,14 @@ export function learn(
 
   const groupDays = periodDays(today, WEEKDAY_DAYS).flatMap((day) => {
     const values = groupIds.flatMap((id) => usage.get(id)?.used.get(day) ?? []);
-    return values.length > 0
-      ? [{ day, sum: values.reduce((s, v) => s + v, 0) }]
-      : [];
+    return values.length > 0 ? [{ day, level: mean(values) }] : [];
   });
-  const overall = groupDays.length > 0 ? mean(groupDays.map((d) => d.sum)) : 0;
+  const overall =
+    groupDays.length > 0 ? mean(groupDays.map((d) => d.level)) : 0;
   const factors = Array.from({ length: 7 }, (_, weekday) => {
     const same = groupDays
       .filter((d) => weekdayIndex(d.day) === weekday)
-      .map((d) => d.sum);
+      .map((d) => d.level);
     if (same.length === 0 || overall <= 0) return 1;
     return 1 + (mean(same) / overall - 1) * (same.length / (same.length + 4));
   });
@@ -216,7 +254,7 @@ export type ReplayData = {
   groups: { id: string; name: string }[];
   items: ReplayItem[];
   movements: Movement[];
-  orders: (PlacedOrder & { group_id: string })[];
+  orders: GroupOrder[];
   lines: OrderLine[];
   receipts: Receipt[];
 };
@@ -226,6 +264,8 @@ export type Row = Suggestion & {
   actual: number;
   incoming: number;
   rate: number;
+  shelfDays: number | null;
+  estimated: boolean;
 };
 export type Moment = {
   day: string;
@@ -237,7 +277,13 @@ export type Moment = {
 export type Result = { stockouts: number; wasted: number; stock: number };
 export type Replay = {
   moments: Moment[];
-  score: { days: number; items: number; suggested: Result; actual: Result };
+  score: {
+    days: number;
+    lastDay: string;
+    items: number;
+    suggested: Result;
+    actual: Result;
+  };
 };
 
 const expiryItem = (item: ReplayItem) => ({
@@ -292,9 +338,17 @@ function knownAt(data: ReplayData, at: string) {
   const placed = new Map(orders.map((o) => [o.id, o.placed_at!]));
   const lines = data.lines.filter((l) => placed.has(l.order_id));
   const received = new Set(receipts.map((r) => r.order_line_id));
+  const byItem = groupByItem(movements);
+  const usage = new Map<string, ItemUsage>();
   return {
-    movements: groupByItem(movements),
-    usage: usageByItem(movements),
+    movements: byItem,
+    usageOf: (ids: string[]) => {
+      for (const id of ids)
+        if (!usage.has(id) && byItem.has(id))
+          usage.set(id, itemUsage(byItem.get(id)!));
+      return usage;
+    },
+    orders,
     lead: leadDays(orders, lines, receipts),
     lines,
     placed,
@@ -330,10 +384,14 @@ function suggest(
   today: string,
   from: string
 ) {
-  const model = learn(known.usage, groupIds, item.id, today);
+  const model = learn(known.usageOf(groupIds), groupIds, item.id, today);
   if (!model) return null;
   const arrival = addDuration(today, known.lead, "day");
-  const end = addDuration(arrival, 1, "day");
+  const end = addDuration(
+    arrival,
+    reviewDays(known.orders, item.group_id),
+    "day"
+  );
   const days = periodDays(end, daysBetween(from, end) + 1);
   const age = ageAtReceipt(item, known.movements.get(item.id) ?? []);
   const result = planQty({
@@ -343,13 +401,13 @@ function suggest(
     safety: safetyStock(model.rate, model.spread, days.length),
     fresh: freshLast(item, arrival, age),
     arrival,
-    careful: model.rate * 0.8,
+    cautious: model.rate * 0.8,
     step: orderStep(
       known.lines.filter((l) => l.item_id === item.id).map((l) => l.qty),
       item.case_size
     ),
   });
-  return { ...result, rate: model.rate, lead: known.lead, age };
+  return { ...result, rate: model.rate };
 }
 
 export function replay(data: ReplayData): Replay {
@@ -376,7 +434,7 @@ export function replay(data: ReplayData): Replay {
   if (!lastDay)
     return {
       moments: [],
-      score: { days: 0, items: 0, suggested, actual },
+      score: { days: 0, lastDay: "", items: 0, suggested, actual },
     };
   const window = periodDays(lastDay, SCORE_DAYS);
 
@@ -443,6 +501,13 @@ export function replay(data: ReplayData): Replay {
                   itemId: item.id,
                   qty: result.qty,
                   consider: result.consider,
+                  capped: result.capped,
+                  shelfDays:
+                    item.shelf_life_unit === "day" ? item.shelf_life : null,
+                  estimated:
+                    item.shelf_life_unit === "day" &&
+                    item.shelf_life !== null &&
+                    stockLots(own).some((lot) => !lot.mfgDate),
                   have: result.have,
                   wasted: result.wasted,
                   rate: result.rate,
@@ -458,25 +523,38 @@ export function replay(data: ReplayData): Replay {
 
   const startsAt = `${window[0]}T07:00:00+07:00`;
   const start = at(startsAt);
-  const usage = usageByItem(data.movements);
+  const usage = new Map(
+    [...groupByItem(data.movements)].map(([id, list]) => [id, itemUsage(list)])
+  );
   const movements = groupByItem(data.movements);
   const scored = new Set(moments.flatMap((m) => m.rows.map((r) => r.itemId)));
 
   for (const item of items.filter((i) => scored.has(i.id))) {
+    const own = (movements.get(item.id) ?? []).filter((m) => !voided.has(m.id));
     const real = usage.get(item.id);
+    const demand = realDemand(real);
     const closing = new Map(
-      (movements.get(item.id) ?? [])
-        .filter((m) => m.kind === "count" && !voided.has(m.id))
+      own
+        .filter((m) => m.kind === "count")
         .sort((a, b) => a.seq - b.seq)
         .map((m) => [stockDay(m.created_at), m.qty])
     );
-    const stock = batchesOf(item, start.movements.get(item.id) ?? []);
+    const firstCount = [...closing.keys()].sort()[0];
+    let stock = batchesOf(item, start.movements.get(item.id) ?? []);
     let pending = arrivalsOf(item, start, window[0]);
     let counted = total(stock);
     for (const day of window) {
+      if (firstCount === undefined || day <= firstCount) {
+        const next = addDuration(day, 1, "day");
+        const known = at(`${next}T07:00:00+07:00`);
+        stock = batchesOf(item, known.movements.get(item.id) ?? []);
+        pending = arrivalsOf(item, known, next);
+        counted = closing.get(day) ?? total(stock);
+        continue;
+      }
       stock.push(...pending.filter((a) => a.day <= day));
       pending = pending.filter((a) => a.day > day);
-      consume(stock, real?.used.get(day) ?? 0);
+      consume(stock, demand(day));
       const moment = firstOrder.get(`${day}|${item.group_id}`);
       if (moment) {
         const known = at(moment.at);
@@ -488,25 +566,26 @@ export function replay(data: ReplayData): Replay {
           day,
           addDuration(day, 1, "day")
         );
-        if (result && result.qty > 0) {
-          const arrival = addDuration(day, result.lead, "day");
+        const qty = result ? result.qty : orderedOn(day, item.id);
+        if (qty > 0) {
+          const arrival = addDuration(day, known.lead, "day");
+          const age = ageAtReceipt(item, known.movements.get(item.id) ?? []);
           pending.push({
             day: arrival,
-            qty: result.qty,
-            last: freshLast(item, arrival, result.age),
+            qty,
+            last: freshLast(item, arrival, age),
           });
         }
       }
+      const left = total(stock);
       suggested.wasted = round4(
         suggested.wasted + expire(stock, addDuration(day, 1, "day"))
       );
-      const left = total(stock);
+      counted = closing.get(day) ?? counted;
+      actual.wasted = round4(actual.wasted + (real?.discarded.get(day) ?? 0));
       if (left <= 0) suggested.stockouts += 1;
       suggested.stock += left / window.length;
-
-      counted = closing.get(day) ?? counted;
       if (counted <= 0) actual.stockouts += 1;
-      actual.wasted = round4(actual.wasted + (real?.discarded.get(day) ?? 0));
       actual.stock += counted / window.length;
     }
   }
@@ -514,6 +593,12 @@ export function replay(data: ReplayData): Replay {
   actual.stock = round4(actual.stock);
   return {
     moments,
-    score: { days: window.length, items: scored.size, suggested, actual },
+    score: {
+      days: window.length,
+      lastDay,
+      items: scored.size,
+      suggested,
+      actual,
+    },
   };
 }

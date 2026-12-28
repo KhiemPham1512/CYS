@@ -3,6 +3,8 @@ import type { Movement } from "../stock/ledger";
 import { itemUsage, periodDays } from "../stock/usage";
 import {
   leadDays,
+  realDemand,
+  reviewDays,
   learn,
   orderStep,
   planQty,
@@ -20,7 +22,7 @@ const plan = (extra: Partial<Plan> = {}): Plan => ({
   safety: 0,
   fresh: null,
   arrival: "2026-12-04",
-  careful: 1.6,
+  cautious: 1.6,
   step: 1,
   ...extra,
 });
@@ -40,7 +42,7 @@ describe("planQty", () => {
 
   it("phần hết hạn trước khi dùng kịp thì đặt bù", () => {
     const result = planQty(plan({ batches: [{ qty: 6, last: "2026-12-02" }] }));
-    expect(result).toMatchObject({ have: 6, wasted: 4, qty: 4 });
+    expect(result).toMatchObject({ have: 6, wasted: 4, qty: 2 });
   });
 
   it("dùng Lô cũ trước", () => {
@@ -67,16 +69,55 @@ describe("planQty", () => {
 
   it("chặn theo hạn của hàng mới", () => {
     const result = planQty(
-      plan({ demand: () => 0.45, careful: 0.36, fresh: "2026-12-07" })
+      plan({ demand: () => 0.45, cautious: 0.36, fresh: "2026-12-07" })
     );
-    expect(result).toMatchObject({ qty: 1, consider: false });
+    expect(result).toMatchObject({ qty: 1, consider: false, capped: false });
   });
 
   it("một đơn vị cũng khó dùng kịp thì để người đặt cân nhắc", () => {
     const result = planQty(
-      plan({ demand: () => 0.2, careful: 0.16, fresh: "2026-12-07" })
+      plan({ demand: () => 1, cautious: 0.2, fresh: "2026-12-07" })
     );
     expect(result).toMatchObject({ qty: 0, consider: true });
+  });
+
+  it("không đặt bù lượng đã lỡ trước khi hàng này về", () => {
+    expect(planQty(plan()).qty).toBe(2);
+  });
+
+  it("ngày hạn cuối vẫn là ngày dùng được", () => {
+    const result = planQty(
+      plan({ demand: () => 1, cautious: 1, fresh: "2026-12-04" })
+    );
+    expect(result).toMatchObject({ qty: 1, consider: false });
+  });
+
+  it("trần hạn dùng cắt bớt và báo là đã cắt", () => {
+    const result = planQty(
+      plan({ demand: () => 4, cautious: 0.5, fresh: "2026-12-07" })
+    );
+    expect(result).toMatchObject({ qty: 2, capped: true });
+  });
+
+  it("một thùng dùng không kịp hạn thì không đặt lẻ thùng", () => {
+    const result = planQty(
+      plan({ step: 12, cautious: 2, fresh: "2026-12-07" })
+    );
+    expect(result).toMatchObject({ qty: 0, consider: true });
+  });
+
+  it("thiếu quá 0,2 đơn vị là đặt, kể cả món đặt theo thùng", () => {
+    expect(planQty(plan({ step: 24, safety: 0.3, demand: () => 0 })).qty).toBe(
+      24
+    );
+  });
+
+  it("hàng đang về đã đủ hoặc món không bán thì không đặt", () => {
+    expect(
+      planQty(plan({ arrivals: [{ day: "2026-12-02", qty: 8, last: null }] }))
+        .qty
+    ).toBe(0);
+    expect(planQty(plan({ demand: () => 0 })).qty).toBe(0);
   });
 });
 
@@ -94,6 +135,30 @@ describe("orderStep", () => {
     expect(orderStep([12, 2, 3, 12, 1], 12)).toBe(1);
     expect(orderStep([12, 12], 12)).toBe(1);
     expect(orderStep([2, 3, 2, 3, 2], null)).toBe(1);
+  });
+});
+
+describe("reviewDays", () => {
+  it("số ngày giữa hai lần đặt của Nhóm, mặc định 1", () => {
+    const at = (day: string) => ({
+      id: day,
+      group_id: "g",
+      placed_at: `2026-12-${day}T21:00:00+07:00`,
+    });
+    expect(reviewDays([at("01"), at("04"), at("07")], "g")).toBe(3);
+    expect(reviewDays([at("01")], "g")).toBe(1);
+  });
+});
+
+describe("realDemand", () => {
+  it("ngày hết hàng hoặc thiếu số lấy theo mức bán thường", () => {
+    const usage = itemUsage(steady("a", 3));
+    usage.used.set("2026-12-30", 1);
+    usage.empty.add("2026-12-30");
+    const demand = realDemand(usage);
+    expect(demand("2026-12-29")).toBe(3);
+    expect(demand("2026-12-30")).toBe(3);
+    expect(demand("2027-01-05")).toBe(3);
   });
 });
 
@@ -220,6 +285,42 @@ describe("replay", () => {
   it("chỉ dùng số trước giờ đặt", () => {
     const later = mv("a", "receive", 500, "2026-12-29T22:00");
     expect(replay(data([later])).moments[0].rows[0].have).toBe(113);
+  });
+
+  it("ngày chưa đủ số liệu thì mô phỏng theo đơn thật của quán", () => {
+    const recent = DAYS.filter((day) => day >= "2026-12-18");
+    const fresh: ReplayData = {
+      ...data(),
+      movements: recent.flatMap((day) => [
+        mv("a", "receive", 3, `${day}T15:00`),
+        mv("a", "count", 1, `${day}T21:00`),
+      ]),
+      orders: ["2026-12-10", ...recent].map((day) => ({
+        id: day,
+        group_id: "g",
+        placed_at: `${day}T21:30:00+07:00`,
+      })),
+      lines: ["2026-12-10", ...recent].map((day) => ({
+        id: `l${day}`,
+        order_id: day,
+        item_id: "a",
+        qty: 3,
+      })),
+      receipts: [
+        {
+          order_line_id: "l2026-12-10",
+          created_at: "2026-12-11T15:00:00+07:00",
+        },
+        ...recent.slice(1).map((day, i) => ({
+          order_line_id: `l${recent[i]}`,
+          created_at: `${day}T15:00:00+07:00`,
+        })),
+      ],
+    };
+    const { score } = replay(fresh);
+    expect(score.actual.stockouts).toBe(0);
+    expect(score.suggested.stockouts).toBe(0);
+    expect(score.lastDay).toBe("2026-12-30");
   });
 
   it("chấm điểm: đặt theo đề xuất thì hết hàng, bỏ, tồn ra sao", () => {

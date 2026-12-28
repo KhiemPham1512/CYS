@@ -106,7 +106,8 @@ export function SuggestPanel({ branchId }: { branchId: string }) {
     <View style={styles.stack}>
       <View style={styles.panel}>
         <Text style={styles.title}>
-          Nếu đặt theo đề xuất, {score.days} ngày qua ({score.items} món)
+          Nếu đặt theo đề xuất, {score.days} ngày tính tới{" "}
+          {shortDay(score.lastDay)} ({score.items} món)
         </Text>
         <Line name="" suggested="Theo đề xuất" actual="Quán đã làm" head />
         <Line
@@ -173,7 +174,13 @@ function reason(row: Row): string {
     row.incoming > 0 ? `đang về ${num(row.incoming)}` : null,
     row.wasted > 0 ? `${num(row.wasted)} hết hạn trước khi dùng kịp` : null,
     `dùng ${num(row.rate)}/ngày`,
-    row.consider ? "cân nhắc: một đơn vị cũng khó dùng kịp hạn" : null,
+    row.capped
+      ? row.shelfDays
+        ? `giảm bớt vì hạn ${row.shelfDays} ngày`
+        : "giảm bớt vì hạn dùng"
+      : null,
+    row.consider ? "cân nhắc: đặt mức nhỏ nhất cũng khó dùng kịp hạn" : null,
+    row.estimated ? "hạn ước tính từ ngày nhận" : null,
   ]
     .filter(Boolean)
     .join(" · ");
