@@ -43,6 +43,8 @@ Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không 
 
 - Khung: thanh bên trái (≥ 900px) gồm logo + "Quản trị" (hoặc "Quản trị cấp cao"), ô chọn Chi nhánh dạng menu (`src/ui/Menu.tsx`) cho Quản trị cấp cao hoặc tên quán cho Quản trị quán, danh sách trang có icon, Hệ thống (Quản trị cấp cao), Mở app tồn kho, tài khoản và Đăng xuất ở đáy; hẹp hơn thì thanh trên gồm ô chọn quán và hàng tab cuộn ngang. Mục đang chọn: nền `accentSoft` + chữ `accentDeep` đậm (không chỉ đổi màu).
 - Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Dòng bảng chỉ có dữ liệu + nút ba chấm (`src/ui/Menu.tsx`); thao tác nguy hiểm (Khóa, Hủy) nằm trong menu, chữ đỏ, có hộp xác nhận. Một thao tác duy nhất thì để nút thường. Nút thêm (Thêm người dùng, Tạo Chi nhánh) ở đầu trang, mở hộp nổi; không để form hiện sẵn. Bộ lọc gọn một hàng (ô tìm + bộ chọn dạng menu + nhóm nút ngày).
+- Trang Tổng quan (Quản trị cấp cao, trang mở đầu): 4 ô số bấm để đổi danh sách bên dưới → thẻ từng quán, quán gấp nhất trước, bấm để chỉ xem quán đó → bảng chờ nhà cung cấp hoặc Lô hết hạn, cạnh cột "Hết hạn 7 ngày tới" (≥ 1200px, hẹp hơn thì xếp dưới).
+- Ngoại lệ chuyển động cho Tổng quan và Số liệu (user duyệt 29/12/2026, `src/ui/entrance.tsx`): thẻ trồi lên so le, số chạy lên, cột mọc từ đáy; chạy một lần khi mở, chỉ transform/opacity, bật giảm chuyển động thì hiện ngay. Rê chuột thì viền đổi sang `accent`.
 - Mỗi màn có trạng thái đang tải (`Loading`), lỗi (nêu lý do + nút Thử lại), rỗng (nói vì sao rỗng).
 
 ## Chuyển động

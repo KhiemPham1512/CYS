@@ -290,6 +290,14 @@ describe("owedBreakdown (tách Thiếu / Hư / Đã nhận bù theo món)", () =
 });
 
 describe("owedNotes (ghi chú lý do thiếu theo món)", () => {
+  it("dòng Trả hàng hư tự mang lý do, không cần phiếu nhận", () => {
+    const notes = owedNotes(
+      [{ item_id: "x", receipt_id: null, note: " Rách bao " }],
+      []
+    );
+    expect(notes.get("x")).toEqual(["Rách bao"]);
+  });
+
   it("gom ghi chú không trùng, bỏ qua null/rỗng và dòng không có receipt_id", () => {
     const notes = owedNotes(
       [

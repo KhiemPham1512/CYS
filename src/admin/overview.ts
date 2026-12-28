@@ -137,3 +137,42 @@ export function sortByUrgency<T extends Urgency>(branches: T[]): T[] {
       a.name.localeCompare(b.name, "vi")
   );
 }
+
+type Listed = { id: string };
+
+export function waitingList<
+  B extends Listed & {
+    waiting: { kind: Waiting["kind"]; days: number }[];
+  },
+>(
+  branches: B[],
+  filter: {
+    branchId?: string | null;
+    kind?: Waiting["kind"] | null;
+    late?: boolean;
+  }
+): { branch: B; entry: B["waiting"][number] }[] {
+  return branches
+    .filter((b) => !filter.branchId || b.id === filter.branchId)
+    .flatMap((branch) => branch.waiting.map((entry) => ({ branch, entry })))
+    .filter(
+      ({ entry }) =>
+        (!filter.kind || entry.kind === filter.kind) &&
+        (!filter.late || entry.days > LATE_DAYS)
+    )
+    .sort((a, b) => b.entry.days - a.entry.days);
+}
+
+export function expiryList<
+  R extends { until: string | null },
+  B extends Listed & { expired: R[]; soon: R[] },
+>(
+  branches: B[],
+  tone: "expired" | "soon",
+  branchId: string | null
+): { branch: B; row: B["expired"][number] }[] {
+  return branches
+    .filter((b) => !branchId || b.id === branchId)
+    .flatMap((branch) => branch[tone].map((row) => ({ branch, row })))
+    .sort((a, b) => (a.row.until ?? "").localeCompare(b.row.until ?? ""));
+}

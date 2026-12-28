@@ -20,7 +20,16 @@ export async function loadReceivingData(branchId: string): Promise<{
   owed: OwedRow[];
   owedNotes: Map<string, string[]>;
 }> {
-  const [receiptRows, owed] = await Promise.all([
+  const { receipts, owed } = await loadOwedLedger(branchId);
+  return {
+    receivedLineIds: new Set(receipts.map((r) => r.order_line_id)),
+    owed: owed.map(({ item_id, kind, qty }) => ({ item_id, kind, qty })),
+    owedNotes: owedNotes(owed, receipts),
+  };
+}
+
+export async function loadOwedLedger(branchId: string) {
+  const [receipts, owed] = await Promise.all([
     fetchAllById((after, limit) =>
       supabase
         .from("purchase_receipts")
@@ -30,18 +39,20 @@ export async function loadReceivingData(branchId: string): Promise<{
         .order("id")
         .limit(limit)
     ),
-    supabase
-      .from("supplier_owed")
-      .select("item_id, kind, qty, receipt_id")
-      .eq("branch_id", branchId),
+    fetchAllById((after, limit) =>
+      supabase
+        .from("supplier_owed")
+        .select(
+          "id, item_id, kind, qty, receipt_id, note, created_by, created_at"
+        )
+        .eq("branch_id", branchId)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
   ]);
-  if (owed.error) throw owed.error;
-  const owedRows = owed.data ?? [];
-  return {
-    receivedLineIds: new Set(receiptRows.map((r) => r.order_line_id)),
-    owed: owedRows.map(({ item_id, kind, qty }) => ({ item_id, kind, qty })),
-    owedNotes: owedNotes(owedRows, receiptRows),
-  };
+  owed.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return { receipts, owed: owed.map((o) => ({ ...o, qty: Number(o.qty) })) };
 }
 
 export async function loadReceiptTimes(branchId: string) {

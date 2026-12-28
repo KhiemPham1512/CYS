@@ -108,4 +108,17 @@ describe("loadReceivingData", () => {
     const { receivedLineIds } = await loadReceivingData("b1");
     expect(receivedLineIds.size).toBe(1200);
   });
+
+  it("cộng đủ Chờ nhà cung cấp khi có hơn 1000 dòng", async () => {
+    tables.supplier_owed = many(1100, () => ({
+      item_id: "x",
+      kind: "short",
+      qty: 1,
+      receipt_id: null,
+      note: null,
+      created_at: "2026-12-01T00:00:00Z",
+    }));
+    const { owed } = await loadReceivingData("b1");
+    expect(owed).toHaveLength(1100);
+  });
 });

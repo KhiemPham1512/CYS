@@ -20,6 +20,7 @@ import {
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Choices } from "../ui/Choices";
+import { Grow, Rise, useCountUp } from "../ui/entrance";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { Pressable } from "../ui/Pressable";
@@ -246,8 +247,10 @@ function BranchReport({
     <>
       <View style={styles.cards}>
         <Card
+          index={0}
           title="Đã dùng"
-          value={`${num(now.total)} ${unit}`}
+          amount={now.total}
+          unit={unit}
           note={
             now.average === null
               ? "Chưa có số trong kỳ này"
@@ -259,14 +262,18 @@ function BranchReport({
           }
         />
         <Card
+          index={1}
           title="Đã bỏ vì hết hạn"
-          value={`${num(now.discarded)} ${unit}`}
+          amount={now.discarded}
+          unit={unit}
           note={`Kỳ trước ${num(before.discarded)} ${unit}`}
         />
         {cups === null ? null : (
           <Card
+            index={2}
             title="Ước tính ly, 7 ngày"
-            value={`${num(cups)} ly`}
+            amount={cups}
+            unit="ly"
             note={
               cupsBefore === null
                 ? "Tính từ số cây Ly, mỗi cây 25 ly"
@@ -276,6 +283,7 @@ function BranchReport({
         )}
       </View>
       <Columns
+        index={3}
         title="Theo ngày"
         unit={unit}
         bars={days.map((day, i) => ({
@@ -286,6 +294,7 @@ function BranchReport({
         }))}
       />
       <Columns
+        index={4}
         title="Trung bình theo thứ"
         unit={unit}
         bars={now.weekdays.map((value, i) => ({
@@ -295,7 +304,7 @@ function BranchReport({
           name: WEEKDAYS[i],
         }))}
       />
-      <View style={styles.panel}>
+      <Rise index={5} style={styles.panel} hoverStyle={styles.hover}>
         <Text style={styles.panelTitle}>Dùng nhiều nhất</Text>
         {now.items.length === 0 ? (
           <Text style={styles.empty}>Không có số trong kỳ này.</Text>
@@ -328,34 +337,46 @@ function BranchReport({
             );
           })
         )}
-      </View>
+      </Rise>
     </>
   );
 }
 
 function Card({
+  index,
   title,
-  value,
+  amount,
+  unit,
   note,
 }: {
+  index: number;
   title: string;
-  value: string;
+  amount: number;
+  unit: string;
   note: string;
 }) {
+  const shown = useCountUp(amount);
   return (
-    <View style={styles.card}>
+    <Rise index={index} style={styles.card} hoverStyle={styles.hover}>
       <Text style={styles.cardTitle}>{title}</Text>
-      <Text style={styles.cardValue}>{value}</Text>
+      <Text
+        style={styles.cardValue}
+        accessibilityLabel={`${num(amount)} ${unit}`}
+      >
+        {num(shown)} {unit}
+      </Text>
       <Text style={styles.cardNote}>{note}</Text>
-    </View>
+    </Rise>
   );
 }
 
 function Columns({
+  index,
   title,
   unit,
   bars,
 }: {
+  index: number;
   title: string;
   unit: string;
   bars: { key: string; value: number | null; axis: string; name: string }[];
@@ -369,7 +390,7 @@ function Columns({
     value === null ? "chưa có số" : `${num(value)} ${unit}`;
 
   return (
-    <View style={styles.panel}>
+    <Rise index={index} style={styles.panel} hoverStyle={styles.hover}>
       <View style={styles.rowHead}>
         <Text style={styles.panelTitle}>{title}</Text>
         <Text style={styles.rowValue}>
@@ -379,7 +400,7 @@ function Columns({
         </Text>
       </View>
       <View style={styles.plot}>
-        {bars.map((b) => (
+        {bars.map((b, i) => (
           <Pressable
             key={b.key}
             style={styles.column}
@@ -391,7 +412,8 @@ function Columns({
             accessibilityLabel={`${b.name}: ${read(b.value)}`}
           >
             <View style={styles.columnArea}>
-              <View
+              <Grow
+                index={i}
                 style={[
                   styles.bar,
                   picked === b.key && styles.barOn,
@@ -410,7 +432,7 @@ function Columns({
           </Pressable>
         ))}
       </View>
-    </View>
+    </Rise>
   );
 }
 
@@ -430,7 +452,7 @@ function Comparison({
   if (rows.length === 0)
     return <Text style={styles.empty}>Không có số trong kỳ này.</Text>;
   return (
-    <View style={styles.panel}>
+    <Rise style={styles.panel} hoverStyle={styles.hover}>
       <Text style={styles.panelTitle}>Trung bình mỗi ngày</Text>
       {wide ? (
         <View>
@@ -470,7 +492,7 @@ function Comparison({
           </View>
         ))
       )}
-    </View>
+    </Rise>
   );
 }
 
@@ -499,6 +521,7 @@ const styles = themedStyles((c: Palette) => ({
     borderRadius: 16,
     backgroundColor: c.surface,
   },
+  hover: { borderColor: c.accent },
   panelTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
   rowHead: {
     flexDirection: "row",

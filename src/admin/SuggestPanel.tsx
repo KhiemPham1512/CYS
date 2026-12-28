@@ -17,6 +17,7 @@ import { Choices } from "../ui/Choices";
 import { Loading } from "../ui/Loading";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
+import { Rise } from "../ui/entrance";
 
 const DAYS_SHOWN = 7;
 
@@ -104,7 +105,7 @@ export function SuggestPanel({ branchId }: { branchId: string }) {
 
   return (
     <View style={styles.stack}>
-      <View style={styles.panel}>
+      <Rise style={styles.panel}>
         <Text style={styles.title}>
           Nếu đặt theo đề xuất, {score.days} ngày tính tới{" "}
           {shortDay(score.lastDay)} ({score.items} món)
@@ -130,7 +131,7 @@ export function SuggestPanel({ branchId }: { branchId: string }) {
           ghi từ khi có nút Bỏ, trước đó đang nằm trong lượng đã dùng. Chưa tính
           nhóm Đóng gói.
         </Text>
-      </View>
+      </Rise>
       <Choices
         label="Ngày đặt"
         options={days.map((d) => ({ key: d, label: shortDay(d) }))}

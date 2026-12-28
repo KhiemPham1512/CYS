@@ -84,7 +84,7 @@ export function owedBreakdown(
 
 // Gom tối đa 3 lý do thiếu gần nhất (không trùng) từ phiếu nhận gắn với từng món đang chờ.
 export function owedNotes(
-  owed: { item_id: string; receipt_id: string | null }[],
+  owed: { item_id: string; receipt_id: string | null; note?: string | null }[],
   receipts: { id: string; note: string | null }[]
 ): Map<string, string[]> {
   const noteByReceipt = new Map<string, string>();
@@ -94,8 +94,9 @@ export function owedNotes(
   }
   const out = new Map<string, string[]>();
   for (const o of owed) {
-    if (!o.receipt_id) continue;
-    const note = noteByReceipt.get(o.receipt_id);
+    const note =
+      o.note?.trim() ||
+      (o.receipt_id ? noteByReceipt.get(o.receipt_id) : undefined);
     if (!note) continue;
     const list = (out.get(o.item_id) ?? []).filter((n) => n !== note);
     list.push(note);

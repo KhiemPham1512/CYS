@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   branchOverview,
+  expiryList,
   sortByUrgency,
+  waitingList,
   waitingEntries,
   type SupplierRow,
 } from "./overview";
@@ -149,5 +151,43 @@ describe("branchOverview", () => {
         branch("Hạn", 1, 0, 0),
       ]).map((b) => b.name)
     ).toEqual(["Hạn", "Chờ", "Gần"]);
+  });
+});
+
+describe("danh sách gộp nhiều quán", () => {
+  const waiting = (id: string, kind: "short" | "damaged", days: number) => ({
+    id,
+    kind,
+    days,
+  });
+  const branches = [
+    {
+      id: "a",
+      waiting: [waiting("1", "short", 2), waiting("2", "damaged", 5)],
+      expired: [{ key: "k1", until: "2026-12-09" }],
+      soon: [],
+    },
+    {
+      id: "b",
+      waiting: [waiting("3", "short", 7)],
+      expired: [{ key: "k2", until: "2026-12-01" }],
+      soon: [],
+    },
+  ];
+
+  it("hàng chờ: lâu nhất lên đầu, lọc theo quán, loại và chờ quá 3 ngày", () => {
+    const ids = (filter: Parameters<typeof waitingList>[1]) =>
+      waitingList(branches, filter).map((r) => `${r.branch.id}${r.entry.id}`);
+    expect(ids({})).toEqual(["b3", "a2", "a1"]);
+    expect(ids({ branchId: "a" })).toEqual(["a2", "a1"]);
+    expect(ids({ kind: "short" })).toEqual(["b3", "a1"]);
+    expect(ids({ late: true })).toEqual(["b3", "a2"]);
+  });
+
+  it("hạn: quá lâu nhất lên đầu, lọc theo quán", () => {
+    const keys = (branchId: string | null) =>
+      expiryList(branches, "expired", branchId).map((r) => r.row.key);
+    expect(keys(null)).toEqual(["k2", "k1"]);
+    expect(keys("a")).toEqual(["k1"]);
   });
 });
