@@ -8,7 +8,7 @@ Dùng mô hình thống kê ít tham số, học riêng từng quán: mức dùn
 
 Cập nhật 29/12/2026, khi đưa vào app:
 
-- Chỉ đề xuất cho hôm nay, tính từ lần Kiểm kho gần nhất.
+- Đề xuất cho hôm nay, tính từ lần Kiểm kho gần nhất. Mai và ngày kia chỉ để xem trước: cho tồn chạy tiếp theo mức dùng, coi như hôm trước đặt đúng đề xuất (30/12/2026).
 - Giữ trung bình 14 ngày × hệ số thứ. Đã chấm 16 cách đoán mức dùng (trung bình 7 đến 28 ngày, san bằng mũ, bỏ ngoại lệ, gộp nhiều cách) trên hai quán: sai số gộp 3 ngày gần như bằng nhau, nên đổi cách đoán không đáng. Hệ số ngày lễ chưa làm.
 - Thứ làm giảm hết hàng là mức dự phòng: 1,28 × độ lệch thật của món × căn số ngày phải chờ (khoảng 90% nếu sai số theo phân phối chuẩn).
 - Ngày đông đột xuất: ngày dùng nhiều nhất trong 14 ngày được hạ về bằng ngày nhiều thứ hai trước khi tính; hệ số thứ cũng hạ như vậy trên 56 ngày, nếu không một thứ Hai đông sẽ thổi mọi thứ Hai sau.

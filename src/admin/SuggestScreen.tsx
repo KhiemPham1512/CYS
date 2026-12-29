@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { loadCatalog } from "../catalog/api";
 import { useNow } from "../lib/useNow";
@@ -7,6 +7,8 @@ import { loadReceiptTimes } from "../orders/receivingApi";
 import { SuggestBlock } from "../orders/SuggestBlock";
 import {
   countWarning,
+  GUESS_NOTE,
+  planDays,
   suggestGroups,
   suggestSize,
   type SuggestGroup,
@@ -20,6 +22,7 @@ import type { Palette } from "../theme/themes";
 import { Rise } from "../ui/entrance";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { Segmented } from "../ui/Segmented";
 import { Text } from "../ui/Text";
 import { Figures, SideFigure } from "./Figures";
 import { shortDay } from "./format";
@@ -47,6 +50,7 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
   const { data, failed, reload } = useLive(branchId, loadData, subscribe);
   const width = useWindowDimensions().width;
   const today = stockDay(useNow());
+  const [ahead, setAhead] = useState(0);
 
   const plan = useMemo(
     () => (data && today ? forecast(data, new Date().toISOString()) : null),
@@ -56,7 +60,9 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
     () => new Map(data?.items.map((i) => [i.id, i])),
     [data]
   );
-  const groups = data && plan ? suggestGroups(plan, data.groups) : [];
+  const days = plan ? planDays(plan) : [];
+  const shown = days[ahead];
+  const groups = data && shown ? suggestGroups(shown, data.groups) : [];
   const warning = plan ? countWarning(plan, items) : null;
 
   return (
@@ -78,10 +84,16 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
         </Text>
       ) : (
         <>
+          <Segmented
+            label="Ngày đề xuất"
+            options={days.map((d, i) => ({ key: i, label: d.name }))}
+            value={ahead}
+            onChange={setAhead}
+          />
           <Rise>
             <Figures
-              label={`Cần đặt hôm nay, ${shortDay(plan.day)}`}
-              value={plan.rows.filter((r) => r.qty > 0).length}
+              label={`${ahead > 0 ? "Đoán cần đặt ngày" : "Cần đặt hôm nay,"} ${shortDay(shown.day)}`}
+              value={shown.rows.filter((r) => r.qty > 0).length}
               unit="món"
               note={
                 plan.countedOn
@@ -90,7 +102,7 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
               }
             >
               <SideFigure
-                value={plan.rows.filter((r) => r.learned !== 0).length}
+                value={shown.rows.filter((r) => r.learned !== 0).length}
                 label="món đã chỉnh theo thói quen đặt của quán"
               />
             </Figures>
@@ -108,7 +120,7 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
             ))}
           </View>
           <Text style={styles.muted}>
-            Chưa tính nhóm Đóng gói
+            {ahead > 0 ? `${GUESS_NOTE} ` : ""}Chưa tính nhóm Đóng gói
             {plan.unknown > 0 ? `, ${plan.unknown} món chưa đủ số để đoán` : ""}
             .
           </Text>

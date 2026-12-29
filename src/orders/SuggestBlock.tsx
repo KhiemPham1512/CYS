@@ -25,7 +25,9 @@ export function SuggestBlock({
     <View style={styles.panel}>
       <View style={styles.head}>
         <Text style={[styles.title, styles.name]}>{group.name}</Text>
-        <Text style={styles.headText}>Nên đặt</Text>
+        <Text style={styles.headText}>
+          {group.rows[0].guessed ? "Đoán đặt" : "Nên đặt"}
+        </Text>
       </View>
       {shown.map((row) => {
         const item = items.get(row.itemId)!;

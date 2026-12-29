@@ -7,9 +7,15 @@ import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { CloseButton } from "../ui/CloseButton";
 import { Pressable } from "../ui/Pressable";
+import { Segmented } from "../ui/Segmented";
 import { Text } from "../ui/Text";
 import { SuggestBlock } from "./SuggestBlock";
-import { countWarning, suggestGroups, type SuggestGroup } from "./suggestText";
+import {
+  countWarning,
+  GUESS_NOTE,
+  planDays,
+  suggestGroups,
+} from "./suggestText";
 import {
   forecast,
   type Forecast,
@@ -38,9 +44,11 @@ export function SuggestSheet({
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const [plan, setPlan] = useState<Forecast | null>(null);
+  const [ahead, setAhead] = useState(0);
   useEffect(() => {
     if (!visible) {
       setPlan(null);
+      setAhead(0);
       return;
     }
     const timer = setTimeout(
@@ -54,7 +62,8 @@ export function SuggestSheet({
     () => new Map(data.items.map((i) => [i.id, i])),
     [data.items]
   );
-  const groups: SuggestGroup[] = plan ? suggestGroups(plan, data.groups) : [];
+  const days = plan ? planDays(plan) : [];
+  const groups = plan ? suggestGroups(days[ahead], data.groups) : [];
   const picked = plan?.rows.filter((r) => r.qty > 0) ?? [];
   const warning = plan ? countWarning(plan, items) : null;
 
@@ -93,6 +102,12 @@ export function SuggestSheet({
         ) : (
           <>
             <ScrollView contentContainerStyle={styles.list}>
+              <Segmented
+                label="Ngày đề xuất"
+                options={days.map((d, i) => ({ key: i, label: d.name }))}
+                value={ahead}
+                onChange={setAhead}
+              />
               {warning ? <Text style={styles.warn}>{warning}</Text> : null}
               {groups.map((group) => (
                 <SuggestBlock
@@ -111,21 +126,25 @@ export function SuggestSheet({
               </Text>
             </ScrollView>
             <View style={styles.footer}>
-              <Pressable
-                style={[
-                  styles.primary,
-                  (disabled || picked.length === 0) && styles.disabled,
-                ]}
-                disabled={disabled || picked.length === 0}
-                onPress={() => onApply(picked)}
-                accessibilityRole="button"
-              >
-                <Text style={styles.primaryText}>
-                  {picked.length === 0
-                    ? "Hôm nay đủ hàng, không cần đặt"
-                    : `Áp dụng tất cả ${picked.length} món`}
-                </Text>
-              </Pressable>
+              {ahead > 0 ? (
+                <Text style={styles.muted}>{GUESS_NOTE}</Text>
+              ) : (
+                <Pressable
+                  style={[
+                    styles.primary,
+                    (disabled || picked.length === 0) && styles.disabled,
+                  ]}
+                  disabled={disabled || picked.length === 0}
+                  onPress={() => onApply(picked)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.primaryText}>
+                    {picked.length === 0
+                      ? "Hôm nay đủ hàng, không cần đặt"
+                      : `Áp dụng tất cả ${picked.length} món`}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </>
         )}

@@ -471,7 +471,7 @@ const styles = themedStyles((c: Palette) => ({
     borderColor: c.line,
     backgroundColor: c.surface,
     borderRadius: 14,
-    padding: 12,
+    paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "center",
   },

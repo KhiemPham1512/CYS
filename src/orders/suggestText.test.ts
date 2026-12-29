@@ -18,6 +18,7 @@ const row = (itemId: string, extra: Partial<ForecastRow> = {}) =>
     shelfDays: null,
     estimated: false,
     countedOn: "2026-12-29",
+    guessed: false,
     ...extra,
   }) satisfies ForecastRow;
 
@@ -25,6 +26,7 @@ const plan = (rows: ForecastRow[]): Forecast => ({
   day: "2026-12-29",
   countedOn: "2026-12-29",
   rows,
+  later: [],
   unknown: 0,
 });
 
@@ -65,6 +67,16 @@ describe("suggestReason", () => {
     expect(suggestReason(row("a"), item(), "2026-12-29")).toBe(
       "Còn 5 bao, dùng 2 bao mỗi ngày"
     );
+  });
+
+  it("ngày sau thì nói rõ là đoán, không nhắc chưa kiểm", () => {
+    expect(
+      suggestReason(
+        row("a", { guessed: true, incoming: 4, countedOn: "2026-12-28" }),
+        item(),
+        "2026-12-29"
+      )
+    ).toBe("Cuối ngày đoán còn 5 bao, đang về 4 bao, dùng 2 bao mỗi ngày");
   });
 
   it("nêu hàng đang về, thói quen đặt và món chưa kiểm", () => {
