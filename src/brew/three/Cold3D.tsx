@@ -140,7 +140,10 @@ export function Cold3D({ isOpen, lifted, reduceMotion }: Cold3DProps) {
   return (
     <group>
       <Shadows spots={shadows} />
-      <group position={[freezer.x, 0, freezer.z]} userData={{ block: true }}>
+      <group
+        position={[freezer.x, 0, freezer.z]}
+        userData={{ pick: FREEZER_DOOR_TARGET }}
+      >
         <Model3D of={freezerModel(freezer)} />
       </group>
       <group
