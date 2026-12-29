@@ -17,8 +17,8 @@ import { confirmAction } from "../ui/confirm";
 import { useNow } from "../lib/useNow";
 import { useOnline } from "../lib/useOnline";
 import { loadOrders } from "../orders/api";
-import { incomingDaysOf, placedDayLabels } from "../orders/orders";
-import { loadReceivingData } from "../orders/receivingApi";
+import { dueOrderDay, placedDayLabels } from "../orders/orders";
+import { loadReceiptTimes } from "../orders/receivingApi";
 import { assignMfg, loadMovements, saveCount } from "./api";
 import { loadCountDraft, storeCountDraft } from "./countDraft";
 import { parseShortDate } from "./date";
@@ -217,23 +217,23 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
         rows.filter((r) => r.qty > r.expected_qty).map((r) => r.item_id)
       );
       if (!skipReceiveCheck && surplus.size > 0) {
-        const [{ orders, lines }, { receivedLineIds }] = await Promise.all([
+        const [{ orders, lines }, receipts] = await Promise.all([
           loadOrders(branchId),
-          loadReceivingData(branchId),
+          loadReceiptTimes(branchId),
         ]);
         const times = countTimes(latestMovements);
-        const days = incomingDaysOf(
+        const day = dueOrderDay(
           surplus,
           orders,
           lines,
-          receivedLineIds,
-          times
+          receipts,
+          times,
+          new Date().toISOString()
         );
-        if (days.length > 0) {
-          const labels = placedDayLabels(orders, times);
+        if (day !== null) {
           if (inputsRef.current === inputs)
             setAskReceive(
-              days.map((d) => labels.get(d) ?? formatDayMonth(d)).join(", ")
+              placedDayLabels(orders, times).get(day) ?? formatDayMonth(day)
             );
           savingRef.current = false;
           setSaving(false);

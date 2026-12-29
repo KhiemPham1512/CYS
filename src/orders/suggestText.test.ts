@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import type { Forecast, ForecastRow } from "./suggest";
+import { countWarning, suggestReason } from "./suggestText";
+
+const row = (itemId: string, extra: Partial<ForecastRow> = {}) =>
+  ({
+    itemId,
+    groupId: "g",
+    qty: 3,
+    consider: false,
+    capped: false,
+    have: 5,
+    wasted: 0,
+    onHand: 5,
+    incoming: 0,
+    rate: 2,
+    learned: 0,
+    shelfDays: null,
+    estimated: false,
+    countedOn: "2026-12-29",
+    ...extra,
+  }) satisfies ForecastRow;
+
+const plan = (rows: ForecastRow[]): Forecast => ({
+  day: "2026-12-29",
+  countedOn: "2026-12-29",
+  rows,
+  unknown: 0,
+});
+
+const item = (skip_count = false) => ({
+  case_size: null,
+  unit: "Bao",
+  record_by_percent: false,
+  skip_count,
+});
+
+describe("countWarning: báo khi số có thể lệch vì chưa Kiểm kho", () => {
+  const items = new Map([
+    ["a", item()],
+    ["b", item()],
+    ["c", item(true)],
+  ]);
+  const old = { countedOn: "2026-12-28" };
+
+  it("đã kiểm hết thì không báo, món Không cần kiểm kho không tính", () => {
+    expect(countWarning(plan([row("a"), row("c", old)]), items)).toBeNull();
+  });
+
+  it("chưa kiểm món nào thì nhắc Kiểm kho trước", () => {
+    expect(countWarning(plan([row("a", old), row("c")]), items)).toMatch(
+      /^Hôm nay chưa Kiểm kho/
+    );
+  });
+
+  it("kiểm thiếu thì nêu số món", () => {
+    expect(countWarning(plan([row("a", old), row("b")]), items)).toMatch(
+      /^1 món chưa kiểm hôm nay/
+    );
+  });
+});
+
+describe("suggestReason", () => {
+  it("chỉ nêu điều có thật", () => {
+    expect(suggestReason(row("a"), item(), "2026-12-29")).toBe(
+      "Còn 5 bao, dùng 2 bao mỗi ngày"
+    );
+  });
+
+  it("nêu hàng đang về, thói quen đặt và món chưa kiểm", () => {
+    expect(
+      suggestReason(
+        row("a", { incoming: 4, learned: 2, countedOn: "2026-12-28" }),
+        item(),
+        "2026-12-29"
+      )
+    ).toBe(
+      "Còn 5 bao, đang về 4 bao, dùng 2 bao mỗi ngày, tăng theo thói quen đặt của quán, chưa kiểm hôm nay"
+    );
+  });
+});

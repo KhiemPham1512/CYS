@@ -1,6 +1,7 @@
 import { formatDayMonth } from "../stock/expiry";
 import { localDate, localTime } from "../stock/ledger";
 import { round4 } from "../stock/qty";
+import { stockDay } from "../stock/usage";
 import { activeDayOf } from "../ui/activeDay";
 
 export type Order = { id: string; placed_at: string | null };
@@ -276,6 +277,33 @@ export function draftGoneElsewhere(
   return !old || old.group_id === groupId;
 }
 
+export function suggestedDrafts<
+  O extends { id: string; group_id: string; placed_at: string | null },
+  L extends { order_id: string; item_id: string; qty: number },
+>(
+  rows: { itemId: string; groupId: string; qty: number }[],
+  orders: O[],
+  lines: L[],
+  open: { groupId: string | null; wanted: Map<string, number> }
+) {
+  return [...new Set(rows.map((r) => r.groupId))].map((groupId) => {
+    const order =
+      orders.find((o) => o.group_id === groupId && o.placed_at === null) ??
+      null;
+    const own = order ? lines.filter((l) => l.order_id === order.id) : [];
+    const wanted =
+      groupId === open.groupId
+        ? new Map(open.wanted)
+        : new Map(own.map((l) => [l.item_id, l.qty]));
+    let replaced = 0;
+    for (const { itemId, qty } of rows.filter((r) => r.groupId === groupId)) {
+      if (wanted.has(itemId) && wanted.get(itemId) !== qty) replaced += 1;
+      wanted.set(itemId, qty);
+    }
+    return { groupId, existing: { order, lines: own }, wanted, replaced };
+  });
+}
+
 // Nhận hàng theo thứ tự (máy chủ receive_order_line kiểm cùng luật): chỉ đơn ngày cũ nhất còn chờ, và chỉ khi
 // đã đặt đơn cho ngày sau (hàng đơn ngày D về sau khi đặt đơn D+1), tính chung mọi Nhóm. "noNext": chỉ Quản trị nhận.
 export function receiveLock(
@@ -300,19 +328,38 @@ export const recentGroupReceipt = (
       Date.parse(nowIso) - Date.parse(b.receivedAt) <= RECENT_GROUP_MS
   ) ?? null;
 
-export const incomingDaysOf = (
+export function dueOrderDay(
   itemIds: Set<string>,
   orders: { id: string; group_id: string; placed_at: string | null }[],
   lines: { id: string; order_id: string; item_id: string; qty: number }[],
-  received: Set<string>,
-  countTimes: string[]
-): string[] => [
-  ...new Set(
-    pendingBlocks(orders, lines, received, countTimes)
-      .filter((b) => b.lines.some((l) => itemIds.has(l.item_id)))
-      .map((b) => b.day)
-  ),
-];
+  receipts: { order_line_id: string; created_at: string }[],
+  countTimes: string[],
+  now: string
+): string | null {
+  const received = new Set(receipts.map((r) => r.order_line_id));
+  const blocks = pendingBlocks(orders, lines, received, countTimes);
+  if (blocks.length === 0) return null;
+  const { day } = blocks[0];
+  const dayOf = new Map(
+    orders.flatMap((o) =>
+      o.placed_at ? [[o.id, businessDay(o.placed_at, countTimes)]] : []
+    )
+  );
+  if (receiveLock(day, [day], [...dayOf.values()]) !== "ok") return null;
+  if (
+    !blocks.some(
+      (b) => b.day === day && b.lines.some((l) => itemIds.has(l.item_id))
+    )
+  )
+    return null;
+  const orderOf = new Map(lines.map((l) => [l.id, l.order_id]));
+  const earlierCameToday = receipts.some(
+    (r) =>
+      stockDay(r.created_at) === stockDay(now) &&
+      (dayOf.get(orderOf.get(r.order_line_id) ?? "") ?? day) < day
+  );
+  return earlierCameToday ? null : day;
+}
 
 export const receiveDayOf = (
   days: string[],

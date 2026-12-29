@@ -343,7 +343,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Đặt hàng",
-            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
+            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Nút AI ở góc dưới đề xuất số tối thiểu cho hôm nay, bấm sau khi Kiểm kho; Áp dụng tất cả chỉ điền vào nháp, vẫn sửa được từng món. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
             video: "order",
           },
           {
