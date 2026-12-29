@@ -1,10 +1,12 @@
 import { useFrame, useThree } from "@react-three/fiber/native";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-
-const MIN_FPS = 45;
-const SETTLE_S = 3;
-const SLOW_S = 4;
+import {
+  holdFrameEnd,
+  nextPace,
+  START_PACE,
+  type NativeContext,
+} from "./edgePace";
 
 const VERTEX = `
 varying vec2 vUv;
@@ -44,9 +46,6 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-type NativeContext = { endFrameEXP?: () => void };
-const skipFrame = () => undefined;
-
 export function SmoothEdges() {
   const { gl, scene, camera, size, viewport } = useThree();
   const width = Math.max(1, Math.round(size.width * viewport.dpr));
@@ -85,23 +84,30 @@ export function SmoothEdges() {
     [screen]
   );
 
-  const pace = useRef({ age: 0, slow: 0, off: false });
+  const pace = useRef(START_PACE);
+  const drawable = useRef(false);
 
   useFrame((_, dt) => {
-    const p = pace.current;
-    p.age += dt;
-    if (p.age > SETTLE_S)
-      p.slow = Math.max(0, p.slow + (dt > 1 / MIN_FPS ? dt : -dt));
-    if (p.slow > SLOW_S) p.off = true;
-    if (p.off) return gl.render(scene, camera);
+    pace.current = nextPace(pace.current, dt);
+    const context = gl.getContext();
+    if (!pace.current.off && !drawable.current) {
+      gl.setRenderTarget(target);
+      drawable.current =
+        context.checkFramebufferStatus(context.FRAMEBUFFER) ===
+        context.FRAMEBUFFER_COMPLETE;
+      gl.setRenderTarget(null);
+      if (!drawable.current) pace.current = { ...pace.current, off: true };
+    }
+    if (pace.current.off) return gl.render(scene, camera);
 
-    const context = gl.getContext() as unknown as NativeContext;
-    const endFrame = context.endFrameEXP;
-    if (endFrame) context.endFrameEXP = skipFrame;
-    gl.setRenderTarget(target);
-    gl.render(scene, camera);
-    gl.setRenderTarget(null);
-    if (endFrame) context.endFrameEXP = endFrame;
+    holdFrameEnd(context as NativeContext, () => {
+      gl.setRenderTarget(target);
+      try {
+        gl.render(scene, camera);
+      } finally {
+        gl.setRenderTarget(null);
+      }
+    });
 
     const { uniforms } = screen.material;
     uniforms.scene.value = target.texture;

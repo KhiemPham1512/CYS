@@ -1,6 +1,8 @@
 import { Mesh, Raycaster, Vector3, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
+import type { CupSegment } from "./bench";
 import {
+  cupContents,
   cupIceGeometry,
   cupToppingGeometry,
   iceBinWalls,
@@ -152,5 +154,52 @@ describe("khay và thùng đá", () => {
     expect(b.max.x).toBeLessThanOrEqual(0.176);
     expect(b.max.z).toBeLessThanOrEqual(0.176);
     expect(b.max.y).toBeLessThanOrEqual(0.05);
+  });
+});
+
+describe("cupContents", () => {
+  const cup = { bottom: 0.13, top: 0.175, height: 0.5 };
+  const tea = (y1: number): CupSegment => ({
+    y0: 0,
+    y1,
+    color: "#C1440E",
+    kind: "liquid",
+  });
+  const cheese: CupSegment = {
+    y0: 0.3,
+    y1: 0.33,
+    color: "#FFF4D6",
+    kind: "extra",
+  };
+  const floating = (parts: ReturnType<typeof cupContents>) =>
+    parts.filter((c) => c.key === "da-noi");
+  const topOf = (g: BufferGeometry) => {
+    g.computeBoundingBox();
+    return g.boundingBox!.max.y;
+  };
+
+  it("ly không đá thì không có đá nổi", () => {
+    expect(floating(cupContents([tea(0.3)], cup, false))).toHaveLength(0);
+  });
+
+  it("nước ngập đá thì đá nổi trên mặt nước", () => {
+    const [ice] = floating(cupContents([tea(0.3)], cup, true));
+    expect(topOf(ice.geometry)).toBeGreaterThan(0.3);
+  });
+
+  it("thêm kem lên trên nước, đá nổi vẫn còn", () => {
+    expect(floating(cupContents([tea(0.3), cheese], cup, true))).toHaveLength(
+      1
+    );
+  });
+
+  it("đá đã nhô khỏi nước thì không vẽ thêm đá nổi", () => {
+    const ice: CupSegment = { y0: 0.3, y1: 0.4, color: "#fff", kind: "ice" };
+    expect(floating(cupContents([tea(0.3), ice], cup, true))).toHaveLength(0);
+  });
+
+  it("ly đầy nước, đá không chọc qua miệng ly", () => {
+    const [ice] = floating(cupContents([tea(cup.height)], cup, true));
+    expect(topOf(ice.geometry)).toBeLessThanOrEqual(cup.height + 1e-6);
   });
 });

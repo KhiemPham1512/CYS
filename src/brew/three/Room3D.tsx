@@ -1,5 +1,5 @@
 import { useThree } from "@react-three/fiber/native";
-import { useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 import {
   brickTexture,
@@ -16,23 +16,19 @@ const WALL_H = 3.4;
 const BENCH_WALL_Z = -0.8;
 const PEARL_WALL_Z = PEARL_Z + 1;
 const FLOOR_COLOR = "#C9B49A";
+const SHADOW_OPACITY = 0.36;
 
 const throughTap = () => null;
 
-export function Shadows({
-  spots,
-  opacity = 0.36,
-}: {
-  spots: readonly ShadowSpot[];
-  opacity?: number;
-}) {
+export function Shadows({ spots }: { spots: readonly ShadowSpot[] }) {
   const geometry = useMemo(() => shadowGeometry(spots), [spots]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} raycast={throughTap} renderOrder={-1}>
       <meshBasicMaterial
         map={shadowTexture()}
         transparent
-        opacity={opacity}
+        opacity={SHADOW_OPACITY}
         depthWrite={false}
       />
     </mesh>

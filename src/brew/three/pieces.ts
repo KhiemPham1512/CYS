@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR, TOPPING_PIECE, type Piece } from "../art/palette";
+import type { CupSegment } from "./bench";
 import { hash, roundedBox, slabGeometry } from "./look";
 
 export type RadiusAt = (y: number) => number;
@@ -345,3 +346,46 @@ export const iceBinWalls = () =>
     const floor = new THREE.BoxGeometry(0.4, 0.05, 0.4).translate(0, 0.025, 0);
     return mergeGeometries([flat(walls), flat(floor)]);
   });
+
+const FLOAT_DEEP = 0.045;
+const FLOAT_OVER = 0.012;
+
+export function cupContents(
+  segments: CupSegment[],
+  cup: { bottom: number; top: number; height: number },
+  hasIce: boolean
+) {
+  const radiusAt = (y: number) =>
+    (cup.bottom + (cup.top - cup.bottom) * (y / cup.height)) * 0.95;
+  const liquids = segments.filter((g) => g.kind === "liquid");
+  const solids = segments
+    .filter((g) => g.kind !== "liquid")
+    .map((g, i) => ({
+      key: `${g.kind}-${i}`,
+      ice: g.kind === "ice",
+      geometry:
+        g.kind === "ice"
+          ? cupIceGeometry(g.y0, g.y1, radiusAt)
+          : g.item
+            ? cupToppingGeometry(g.item, g.y0, g.y1, radiusAt)
+            : liquidGeometry([g], radiusAt),
+    }));
+  if (!liquids.length) return solids;
+  const contents = [
+    { key: "nuoc", ice: false, geometry: liquidGeometry(liquids, radiusAt) },
+    ...solids,
+  ];
+  if (hasIce && !solids.some((g) => g.ice)) {
+    const { y0, y1 } = liquids[liquids.length - 1];
+    const geometry = cupIceGeometry(
+      Math.max(y0, y1 - FLOAT_DEEP),
+      y1 + FLOAT_OVER,
+      radiusAt
+    );
+    geometry.computeBoundingBox();
+    const over = geometry.boundingBox!.max.y - cup.height;
+    if (over > 0) geometry.translate(0, -over, 0);
+    contents.push({ key: "da-noi", ice: true, geometry });
+  }
+  return contents;
+}

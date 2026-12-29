@@ -1,17 +1,10 @@
 import { useEffect, useMemo } from "react";
-import type { Size } from "../../recipes/types";
 import { cupLayers } from "../art/cupLayers";
 import type { Cup } from "../engine/types";
 import { GAME } from "../play/gameTheme";
-import {
-  COUNTER_Y,
-  CUP_STAND_Z,
-  cupHeight,
-  cupMeshLayers,
-  type CupSegment,
-} from "./bench";
+import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
 import { CLEAR_LOOK, cupShell, WET_LOOK } from "./look";
-import { cupIceGeometry, cupToppingGeometry, liquidGeometry } from "./pieces";
+import { cupContents } from "./pieces";
 import { Shadows } from "./Room3D";
 
 export type Cup3DProps = {
@@ -39,42 +32,6 @@ const CUP_SHADOW = {
   L: cupShadow(CUP_RADII.L.bottom),
 };
 
-const FLOAT_DEEP = 0.045;
-const FLOAT_OVER = 0.012;
-
-function cupContents(segments: CupSegment[], size: Size, hasIce: boolean) {
-  const { bottom, top } = CUP_RADII[size];
-  const height = cupHeight(size);
-  const radiusAt = (y: number) =>
-    (bottom + (top - bottom) * (y / height)) * 0.95;
-  const liquids = segments.filter((g) => g.kind === "liquid");
-  const solids = segments
-    .filter((g) => g.kind !== "liquid")
-    .map((g, i) => ({
-      key: `${g.kind}-${i}`,
-      ice: g.kind === "ice",
-      geometry:
-        g.kind === "ice"
-          ? cupIceGeometry(g.y0, g.y1, radiusAt)
-          : g.item
-            ? cupToppingGeometry(g.item, g.y0, g.y1, radiusAt)
-            : liquidGeometry([g], radiusAt),
-    }));
-  if (!liquids.length) return solids;
-  const geometry = liquidGeometry(liquids, radiusAt);
-  const contents = [{ key: "nuoc", ice: false, geometry }, ...solids];
-  const last = segments[segments.length - 1];
-  if (hasIce && last.kind === "liquid") {
-    const from = Math.max(last.y0, last.y1 - FLOAT_DEEP);
-    contents.push({
-      key: "da-noi",
-      ice: true,
-      geometry: cupIceGeometry(from, last.y1 + FLOAT_OVER, radiusAt),
-    });
-  }
-  return contents;
-}
-
 export function Cup3D({
   cup,
   x,
@@ -91,7 +48,7 @@ export function Cup3D({
       layers: computed,
       contents: cupContents(
         cupMeshLayers(computed, cup.size),
-        cup.size,
+        { ...CUP_RADII[cup.size], height: cupHeight(cup.size) },
         computed.iceMl > 0
       ),
     };
