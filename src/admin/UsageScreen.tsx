@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import type { Branch } from "../branches/api";
 import { loadCatalog } from "../catalog/api";
 import { normalizeVi } from "../catalog/search";
-import { debounce } from "../lib/debounce";
 import type { Tables } from "../lib/database.types";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { loadMovements, subscribeMovements } from "../stock/api";
@@ -12,6 +11,7 @@ import {
   compareUsage,
   cupEstimate,
   periodDays,
+  previousDays,
   usageByItem,
   usageRows,
   type ItemUsage,
@@ -29,6 +29,7 @@ import { LoadError } from "./LoadError";
 import { UsageCompare } from "./UsageCompare";
 import { UsageDetail } from "./UsageDetail";
 import { UsageTable } from "./UsageTable";
+import { useLive } from "./useLive";
 
 const PERIODS = [7, 14, 30];
 const SIDE_BY_SIDE = 1200;
@@ -46,6 +47,10 @@ async function loadData(branchId: string): Promise<Data> {
   ]);
   return { ...catalog, usage: usageByItem(movements) };
 }
+
+const loadBranches = (ids: string) => Promise.all(ids.split(",").map(loadData));
+const subscribeBranches = (ids: string, onChange: () => void) =>
+  ids.split(",").map((id) => subscribeMovements(id, onChange));
 
 function usedGroups(data: Data[]) {
   const names = new Map<string, Tables<"item_groups">>();
@@ -78,38 +83,16 @@ export function UsageScreen({
   const [comparing, setComparing] = useState(false);
   const [length, setLength] = useState(7);
   const [groupName, setGroupName] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<{ key: string; data: Data[] } | null>(
-    null
-  );
-  const [failed, setFailed] = useState(false);
   const width = useWindowDimensions().width;
 
-  const key = (
+  const ids = (
     comparing && branches ? branches.map((b) => b.branch_id) : [branchId]
   ).join();
-  const latest = useRef(0);
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    const data = await Promise.all(key.split(",").map(loadData)).catch(
-      () => null
-    );
-    if (request !== latest.current) return;
-    setFailed(!data);
-    if (data) setLoaded({ key, data });
-  }, [key]);
-
-  useEffect(() => {
-    setFailed(false);
-    void load();
-    const reload = debounce(() => void load());
-    const stops = key.split(",").map((id) => subscribeMovements(id, reload));
-    return () => {
-      reload.cancel();
-      stops.forEach((stop) => stop());
-    };
-  }, [key, load]);
-
-  const data = loaded?.key === key ? loaded.data : null;
+  const { data, failed, reload } = useLive(
+    ids,
+    loadBranches,
+    subscribeBranches
+  );
   const groups = useMemo(() => (data ? usedGroups(data) : []), [data]);
   const lastDay = useMemo(() => lastUsedDay(data ?? []), [data]);
   const days = useMemo(() => periodDays(lastDay, length), [lastDay, length]);
@@ -147,14 +130,7 @@ export function UsageScreen({
         }
       />
       {failed ? (
-        <LoadError
-          text={
-            data
-              ? "Không tải được số mới, đang xem số cũ."
-              : "Không tải được số liệu."
-          }
-          onRetry={() => void load()}
-        />
+        <LoadError stale={!!data} onRetry={() => void reload()} />
       ) : null}
       {!data ? (
         failed ? null : (
@@ -215,10 +191,13 @@ function BranchUsage({
     () => usageRows(data.usage, [...items.keys()], days),
     [data, items, days]
   );
-  const [cups, cupsBefore] = useMemo(() => {
-    const before = periodDays(days[0], days.length + 1).slice(0, -1);
-    return [days, before].map((d) => cupEstimate(data.usage, data.items, d));
-  }, [data, days]);
+  const [cups, cupsBefore] = useMemo(
+    () =>
+      [days, previousDays(days)].map((d) =>
+        cupEstimate(data.usage, data.items, d)
+      ),
+    [data, days]
+  );
 
   const flagged = {
     out: rows.filter((r) => r.emptyDays > 0),

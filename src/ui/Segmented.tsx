@@ -28,6 +28,7 @@ function Options<T extends string | number | boolean>({
   const box = boxes[String(value)];
   return (
     <View
+      key={options.map((o) => o.label).join()}
       style={[line ? styles.tabs : styles.track, touch && styles.touch]}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}

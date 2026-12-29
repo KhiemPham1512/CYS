@@ -5,15 +5,19 @@ import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
 
 export function LoadError({
-  text,
+  stale,
   onRetry,
 }: {
-  text: string;
+  stale: boolean;
   onRetry: () => void;
 }) {
   return (
     <View style={styles.row} accessibilityRole="alert">
-      <Text style={styles.text}>{text}</Text>
+      <Text style={styles.text}>
+        {stale
+          ? "Không tải được số mới, đang xem số cũ."
+          : "Không tải được số liệu."}
+      </Text>
       <Pressable
         style={styles.retry}
         accessibilityRole="button"

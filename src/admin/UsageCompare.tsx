@@ -35,7 +35,7 @@ export function UsageCompare({
       {rows.map((row, i) => {
         const highest = Math.max(...row.averages.map((v) => v ?? 0));
         const cells = row.averages.map((value, n) => {
-          const top = value !== null && value === highest;
+          const top = highest > 0 && value === highest;
           return (
             <View
               key={branches[n].branch_id}
@@ -112,7 +112,7 @@ const styles = themedStyles((c: Palette) => ({
     fontVariant: ["tabular-nums"],
   },
   valueNarrow: { width: 60, textAlign: "right" },
-  valueTop: { fontWeight: "700", color: c.ink },
+  valueTop: { fontSize: 18, fontWeight: "700", color: c.ink },
   track: { height: 4, borderRadius: 2, overflow: "hidden" },
   trackWide: { flex: 1 },
   fill: { height: 4, borderRadius: 2, backgroundColor: c.hubFrom },

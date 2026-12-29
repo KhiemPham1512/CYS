@@ -419,6 +419,17 @@ describe("forecast", () => {
     expect(result.rows[0].have).toBe(7);
   });
 
+  it("máy chạy chậm giờ vẫn tính lần Kiểm kho vừa lưu", () => {
+    const base = low();
+    const fresh = mv("a", "count", 1, "2026-12-31T10:03");
+    const result = forecast(
+      { ...base, movements: [...base.movements, fresh] },
+      NOW
+    );
+    expect(result.countedOn).toBe("2026-12-31");
+    expect(result.rows[0].have).toBe(1);
+  });
+
   it("món chưa đủ số liệu thì đếm riêng, nhóm Đóng gói và món ẩn bỏ qua", () => {
     const result = forecast(
       {

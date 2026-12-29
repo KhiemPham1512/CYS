@@ -131,6 +131,9 @@ export function usageByItem(movements: Movement[]): Map<string, ItemUsage> {
 export const periodDays = (last: string, length: number) =>
   Array.from({ length }, (_, i) => dayText(dayNumber(last) - length + 1 + i));
 
+export const previousDays = (days: string[]) =>
+  periodDays(days[0], days.length + 1).slice(0, -1);
+
 const sum = (values: number[]) => round4(values.reduce((s, v) => s + v, 0));
 const mean = (values: number[]) =>
   values.length > 0 ? round4(sum(values) / values.length) : null;
@@ -152,7 +155,7 @@ export function usageRows(
   itemIds: string[],
   days: string[]
 ): UsageRow[] {
-  const previousDays = periodDays(days[0], days.length + 1).slice(0, -1);
+  const earlier = previousDays(days);
   return itemIds.flatMap((id) => {
     const own = usage.get(id);
     if (!own) return [];
@@ -160,7 +163,7 @@ export function usageRows(
     const discarded = sum(known(days.map((day) => own.discarded.get(day))));
     const average = mean(known(series));
     if (average === null && discarded === 0) return [];
-    const before = mean(known(previousDays.map((day) => own.used.get(day))));
+    const before = mean(known(earlier.map((day) => own.used.get(day))));
     return [
       {
         id,

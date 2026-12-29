@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { loadCatalog } from "../catalog/api";
-import { debounce } from "../lib/debounce";
 import { useNow } from "../lib/useNow";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { loadOrders, subscribeOrders } from "../orders/api";
@@ -24,6 +23,7 @@ import { Text } from "../ui/Text";
 import { Figures, SideFigure } from "./Figures";
 import { num, shortDay } from "./format";
 import { LoadError } from "./LoadError";
+import { useLive } from "./useLive";
 
 const TWO_COLUMNS = 1200;
 const DAY_NAMES = ["Hôm nay", "Mai", "Kia"];
@@ -38,33 +38,15 @@ async function loadData(branchId: string): Promise<ReplayData> {
   return { ...catalog, movements, ...orders, receipts };
 }
 
+const subscribe = (branchId: string, onChange: () => void) => [
+  subscribeMovements(branchId, onChange),
+  subscribeOrders(branchId, onChange),
+];
+
 export function SuggestScreen({ branchId }: { branchId: string }) {
-  const [data, setData] = useState<ReplayData | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data, failed, reload } = useLive(branchId, loadData, subscribe);
   const width = useWindowDimensions().width;
   const today = stockDay(useNow());
-
-  const latest = useRef(0);
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    const next = await loadData(branchId).catch(() => null);
-    if (request !== latest.current) return;
-    setFailed(!next);
-    if (next) setData(next);
-  }, [branchId]);
-
-  useEffect(() => {
-    void load();
-    const reload = debounce(() => void load());
-    const stops = [
-      subscribeMovements(branchId, reload),
-      subscribeOrders(branchId, reload),
-    ];
-    return () => {
-      reload.cancel();
-      stops.forEach((stop) => stop());
-    };
-  }, [branchId, load]);
 
   const plan = useMemo(
     () => (data && today ? forecast(data, new Date().toISOString()) : null),
@@ -91,14 +73,7 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
         sub="Đang chạy thử, nhân viên không thấy"
       />
       {failed ? (
-        <LoadError
-          text={
-            plan
-              ? "Không tải được số mới, đang xem số cũ."
-              : "Không tải được số liệu."
-          }
-          onRetry={() => void load()}
-        />
+        <LoadError stale={!!plan} onRetry={() => void reload()} />
       ) : null}
       {!plan ? (
         failed ? null : (
@@ -340,7 +315,12 @@ const styles = themedStyles((c: Palette) => ({
   amount: { fontSize: 20, fontWeight: "700", color: c.ink },
   unit: { fontSize: 13, fontWeight: "500", color: c.muted },
   amountLater: { fontSize: 14, color: c.muted },
-  consider: { fontSize: 13, fontWeight: "600", color: c.amber },
+  consider: {
+    fontSize: 13,
+    fontWeight: "600",
+    textAlign: "center",
+    color: c.amber,
+  },
   none: { fontSize: 14, color: c.muted },
   enough: { padding: 16, fontSize: 13, lineHeight: 19, color: c.muted },
   empty: { fontSize: 15, color: c.muted },

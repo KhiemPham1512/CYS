@@ -11,7 +11,7 @@ Viết lại từ code đang chạy (`src/theme/themes.ts`, `src/ui/motion.ts`, 
 
 Ấm, gọn, thân thiện như sổ tay của quán; không "công nghệ", không lạnh. Chủ đề mặc định **Hồng nơ** (màu và nơ là dấu nhận diện của quán), đổi được sang **Xanh trắng** trên từng máy.
 
-Dial: ENERGY 1 / RHYTHM 1 / MOTION 1 (công cụ làm việc hằng ngày: yên, đều, chỉ chuyển cảnh ngắn có lý do). Riêng Tổng quan, Số liệu và AI đặt hàng: ENERGY 1 / RHYTHM 2 / MOTION 2, xem mục Trang số.
+Dial: ENERGY 1 / RHYTHM 1 / MOTION 1 (công cụ làm việc hằng ngày: yên, đều, chỉ chuyển cảnh ngắn có lý do). Riêng Số liệu và AI đặt hàng: ENERGY 1 / RHYTHM 2 / MOTION 2, xem mục Trang số.
 
 ## Màu (giữ 1 màu nhấn + trạng thái)
 
@@ -42,22 +42,21 @@ Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không 
 ## Web admin
 
 - Khung: thanh bên trái (≥ 900px) gồm logo + "Quản trị" (hoặc "Quản trị cấp cao"), ô chọn Chi nhánh dạng menu (`src/ui/Menu.tsx`) cho Quản trị cấp cao hoặc tên quán cho Quản trị quán, danh sách trang có icon, Hệ thống (Quản trị cấp cao), Mở app tồn kho, tài khoản và Đăng xuất ở đáy; hẹp hơn thì thanh trên gồm ô chọn quán và hàng tab cuộn ngang. Mục đang chọn: nền `accentSoft` + chữ `accentDeep` đậm (không chỉ đổi màu).
-- Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Dòng bảng chỉ có dữ liệu + nút ba chấm (`src/ui/Menu.tsx`); thao tác nguy hiểm (Khóa, Hủy) nằm trong menu, chữ đỏ, có hộp xác nhận. Một thao tác duy nhất thì để nút thường. Nút thêm (Thêm người dùng, Tạo Chi nhánh) ở đầu trang, mở hộp nổi; không để form hiện sẵn. Bộ lọc gọn một hàng (ô tìm + bộ chọn dạng menu + nhóm nút ngày). Trang số dùng `Segmented` và `Tabs` (`src/ui/Segmented.tsx`) thay cho `Choices`.
+- Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Dòng bảng chỉ có dữ liệu + nút ba chấm (`src/ui/Menu.tsx`); thao tác nguy hiểm (Khóa, Hủy) nằm trong menu, chữ đỏ, có hộp xác nhận. Một thao tác duy nhất thì để nút thường. Nút thêm (Thêm người dùng, Tạo Chi nhánh) ở đầu trang, mở hộp nổi; không để form hiện sẵn. Bộ lọc gọn một hàng (ô tìm + bộ chọn dạng menu + nhóm nút ngày). Số liệu dùng `Segmented` và `Tabs` (`src/ui/Segmented.tsx`) thay cho `Choices`.
 - Trang Tổng quan (Quản trị cấp cao, trang mở đầu): 4 ô số bấm để đổi danh sách bên dưới → thẻ từng quán, quán gấp nhất trước, bấm để chỉ xem quán đó → bảng chờ nhà cung cấp hoặc Lô hết hạn, cạnh cột "Hết hạn 7 ngày tới" (≥ 1200px, hẹp hơn thì xếp dưới).
 - Mỗi màn có trạng thái đang tải (`Loading`), lỗi (nêu lý do + nút Thử lại), rỗng (nói vì sao rỗng).
 
-## Trang số (Số liệu, So các quán, AI đặt hàng, Tổng quan)
+## Trang số (Số liệu, So các quán, AI đặt hàng)
 
-User chốt 29/12/2026 sau khi chê bản cũ: rối, bảng không nổi, nút 7/14/30 ngày to hơn cả số. Quy tắc dưới áp dụng cho mọi trang số làm sau này.
+User chốt 29/12/2026 sau khi chê bản cũ: rối, bảng không nổi, nút 7/14/30 ngày to hơn cả số. Quy tắc dưới áp dụng cho mọi trang số làm sau này. Tổng quan có trước nên vẫn giữ 4 ô số và nút lọc `Choices`; nó chỉ dùng chung phần chuyển động lúc mở trang.
 
 ### Mỗi trang trả lời một câu hỏi
 
-| Trang       | Câu hỏi                                              | Thứ nổi nhất              |
-| ----------- | ---------------------------------------------------- | ------------------------- |
-| Số liệu     | Món nào dùng nhiều, món nào đang đổi bất thường?     | Bảng món, cột "Mỗi ngày"  |
-| So các quán | Cùng một món, quán nào dùng nhiều hơn?               | Quán cao nhất ở từng dòng |
-| AI đặt hàng | Hôm nay đặt gì, bao nhiêu? Mai và ngày kia ra sao?   | Cột "Hôm nay"             |
-| Tổng quan   | Quán nào cần gọi nhà cung cấp hoặc xử lý hàng trước? | Quán gấp nhất, đứng đầu   |
+| Trang       | Câu hỏi                                            | Thứ nổi nhất              |
+| ----------- | -------------------------------------------------- | ------------------------- |
+| Số liệu     | Món nào dùng nhiều, món nào đang đổi bất thường?   | Bảng món, cột "Mỗi ngày"  |
+| So các quán | Cùng một món, quán nào dùng nhiều hơn?             | Quán cao nhất ở từng dòng |
+| AI đặt hàng | Hôm nay đặt gì, bao nhiêu? Mai và ngày kia ra sao? | Cột "Hôm nay"             |
 
 Khác câu hỏi thì khác trang: AI đặt hàng tách khỏi Số liệu vì một bên là việc phải làm hôm nay, một bên là nhìn lại. AI chỉ đoán hôm nay và 2 ngày kế, không có phần xem lại ngày cũ. Quán Mẫu không bao giờ vào Tổng quan hay So các quán.
 
@@ -93,20 +92,20 @@ Không dùng bánh, vành khuyên, đồng hồ đo, hai trục, hay mỗi món 
 - Thứ tự từ trên xuống: tên trang và nút lọc nhỏ cùng một hàng → số chính và 2 số phụ → tab Nhóm dạng chữ gạch chân → bảng. Bảng phải thấy được ngay, không cuộn, ở màn 1024×768.
 - Từ 1200px: bảng bên trái, khung chi tiết 380px bên phải, bám theo khi cuộn. Hẹp hơn: chi tiết mở ngay dưới dòng vừa bấm, bấm lại để đóng.
 - Dưới 900px: bỏ cột nhỏ theo ngày, giữ Món, Mỗi ngày, Thay đổi. Vùng chạm của nút lọc cao 44px dù khung nhìn thấy vẫn nhỏ.
-- Dòng bảng cao 52px (có chỗ cho nhãn hết hàng), chữ số cùng bề ngang (`tabular-nums`), số căn phải để dễ so.
+- Dòng bảng cao 52px (có chỗ cho nhãn hết hàng; AI đặt hàng 56px vì có thêm dòng lý do), chữ số cùng bề ngang (`tabular-nums`), số căn phải để dễ so.
 
 ### Chuyển động (`src/ui/entrance.tsx`, `src/ui/Segmented.tsx`)
 
 Mỗi chuyển động phải trả lời "cái gì vừa đổi". Chỉ dùng transform và opacity.
 
-| Lúc                     | Chuyển động                                                                    | Thời gian                             |
-| ----------------------- | ------------------------------------------------------------------------------ | ------------------------------------- |
-| Mở trang                | Từng khối trồi lên 10px và rõ dần, theo thứ tự đọc                             | 240 ms, cách nhau 40 ms, tối đa 8 bậc |
-| Đổi số ngày             | Cột có sẵn đổi chiều cao từ số cũ, ngày mới mọc từ đáy; số chính chạy từ số cũ | 400 ms                                |
-| Chọn món khác           | Cột vẽ lại từ đáy (dữ liệu của món khác, không biến hình)                      | 400 ms                                |
-| Bấm đầu cột             | Từng dòng trượt tới chỗ mới để mắt theo kịp                                    | 280 ms                                |
-| Bấm nút lọc, đổi tab    | Nền chọn hoặc gạch chân trượt sang mục mới                                     | 280 ms                                |
-| Rê chuột hoặc focus cột | Đổi màu và số đọc ngay                                                         | tức thì                               |
+| Lúc                     | Chuyển động                                                                                                                                | Thời gian                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Mở trang                | Từng khối trồi lên 10px và rõ dần, theo thứ tự đọc                                                                                         | 240 ms, cách nhau 40 ms, tối đa 8 bậc |
+| Đổi số ngày             | Biểu đồ của món đang xem: cột có sẵn đổi chiều cao từ số cũ, ngày mới mọc từ đáy. Cột nhỏ trong bảng vẽ lại từ đáy. Số chính chạy từ số cũ | 400 ms                                |
+| Chọn món khác           | Cột vẽ lại từ đáy (dữ liệu của món khác, không biến hình)                                                                                  | 400 ms                                |
+| Bấm đầu cột             | Từng dòng trượt tới chỗ mới để mắt theo kịp; đang mở chi tiết dưới dòng thì đổi chỗ ngay                                                   | 280 ms                                |
+| Bấm nút lọc, đổi tab    | Nền chọn hoặc gạch chân trượt sang mục mới                                                                                                 | 280 ms                                |
+| Rê chuột hoặc focus cột | Đổi màu và số đọc ngay                                                                                                                     | tức thì                               |
 
 Vào trang dùng đường cong (0, 0, 0.38, 0.9), đổi chỗ dùng (0.2, 0, 0.38, 0.9). Cả trang đứng yên trong khoảng 1 giây. Không có gì chạy lặp. Bật giảm chuyển động thì hiện thẳng kết quả.
 

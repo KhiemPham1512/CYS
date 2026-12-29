@@ -79,7 +79,7 @@ export function UsageTable({
           .filter(Boolean)
           .join(", ");
         return (
-          <Slot key={row.id} top={i * ROW}>
+          <Slot key={row.id} top={i * ROW} glide={!detail || !picked}>
             <Pressable
               style={(state) => {
                 const { pressed, hovered } = state as {
@@ -131,7 +131,13 @@ export function UsageTable({
                   <Spark series={row.series} color={palette.hubFrom} />
                 </Grow>
               ) : null}
-              <Text style={[average, styles.averageText]}>
+              <Text
+                style={[
+                  average,
+                  styles.averageText,
+                  !row.average && styles.zero,
+                ]}
+              >
                 {row.average === null ? "" : num(row.average)}{" "}
                 <Text style={styles.unit}>{unit}</Text>
               </Text>
@@ -224,6 +230,7 @@ const styles = themedStyles((c: Palette) => ({
     color: c.ink,
     fontVariant: ["tabular-nums"],
   },
+  zero: { color: c.muted },
   unit: { fontSize: 13, fontWeight: "500", color: c.muted },
   change: { width: 92, justifyContent: "flex-end", textAlign: "right" },
   changeNarrow: { width: 68, justifyContent: "flex-end", textAlign: "right" },

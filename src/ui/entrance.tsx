@@ -84,7 +84,7 @@ export function Grow({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
-  const progress = useEnter(index, 340);
+  const progress = useEnter(index, VALUE_MS);
   return (
     <Animated.View
       style={[
@@ -198,13 +198,21 @@ export function Stretch({
   );
 }
 
-export function Slot({ top, children }: { top: number; children: ReactNode }) {
+export function Slot({
+  top,
+  glide,
+  children,
+}: {
+  top: number;
+  glide: boolean;
+  children: ReactNode;
+}) {
   const shift = useRef(new Animated.Value(0)).current;
   const last = useRef(top);
   useLayoutEffect(() => {
     const from = last.current;
     last.current = top;
-    if (from === top || still()) return;
+    if (from === top || !glide || still()) return;
     shift.setValue(from - top);
     Animated.timing(shift, {
       toValue: 0,
@@ -212,7 +220,7 @@ export function Slot({ top, children }: { top: number; children: ReactNode }) {
       easing: moveEase,
       useNativeDriver: true,
     }).start();
-  }, [shift, top]);
+  }, [shift, top, glide]);
   return (
     <Animated.View style={{ transform: [{ translateY: shift }] }}>
       {children}

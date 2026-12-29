@@ -330,8 +330,7 @@ const freshLast = (item: ReplayItem, arrival: string, age: number) =>
 const before = (at: string) => (iso: string | null) =>
   iso !== null && Date.parse(iso) < Date.parse(at);
 
-function knownAt(data: ReplayData, at: string) {
-  const past = before(at);
+function knownAt(data: ReplayData, past: (iso: string | null) => boolean) {
   const movements = data.movements.filter((m) => past(m.created_at));
   const orders = data.orders.filter((o) => past(o.placed_at));
   const receipts = data.receipts.filter((r) => past(r.created_at));
@@ -452,7 +451,7 @@ export type Forecast = {
 
 export function forecast(data: ReplayData, now: string): Forecast {
   const { items, idsOf } = orderable(data);
-  const known = knownAt(data, now);
+  const known = knownAt(data, (iso) => iso !== null);
   const today = stockDay(now);
   const days = [0, 1, 2].map((n) => addDuration(today, n, "day"));
   const rows = items.flatMap((item): ForecastRow[] => {
@@ -558,7 +557,7 @@ export function replay(data: ReplayData): Replay {
 
   const knownCache = new Map<string, Known>();
   const at = (iso: string) => {
-    const cached = knownCache.get(iso) ?? knownAt(data, iso);
+    const cached = knownCache.get(iso) ?? knownAt(data, before(iso));
     knownCache.set(iso, cached);
     return cached;
   };
