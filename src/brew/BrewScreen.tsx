@@ -63,6 +63,10 @@ const playRandomMusic = () => {
   lastTrack = pickTrack(lastTrack);
   playMusic(lastTrack);
 };
+const playShiftMusic = () => {
+  lastTrack = pickTrack(lastTrack);
+  playMusic(lastTrack, playShiftMusic);
+};
 
 export function BrewScreen({
   branchId,
@@ -141,7 +145,7 @@ export function BrewScreen({
   const play = () => {
     if (data.status !== "ready") return;
     const seed = Date.now() % 2 ** 31;
-    playRandomMusic();
+    playShiftMusic();
     setPhase({
       at: "play",
       setup: buildSetup(prefs.difficulty, data.data, data.data.layout, seed),

@@ -306,15 +306,18 @@ describe("mỗi lỗi bị trừ đúng lý do", () => {
   });
 
   it("customer_left: chờ hết kiên nhẫn → bỏ đi, rồi mất cùng ly dở", () => {
-    const { s: s0, x } = withCup(); // vua: 60 s, khách tới lúc 1000
-    let s = run(s0, { type: "tick", ms: 37_000 });
+    const { s: s0, x } = withCup();
+    let s = run(s0, {
+      type: "tick",
+      ms: 0.6 * DIFFICULTY.vua.patienceMs + 1000,
+    });
     expect(s.customers[0].mood).toBe("impatient");
     expect(s.events).toContainEqual({
       type: "say",
       customerId: x.id,
       situation: "waitLong",
     });
-    s = run(s, { type: "tick", ms: 23_000 });
+    s = run(s, { type: "tick", ms: 0.4 * DIFFICULTY.vua.patienceMs });
     expect(penalties(s)).toEqual(["customer_left"]);
     expect(s.customers.find((k) => k.id === x.id)?.state).toBe("left");
     s = run(s, { type: "tick", ms: LEAVE_ANIM_MS });

@@ -99,6 +99,9 @@ describe("stepMatches", () => {
 
 it("sao theo điểm", () => {
   expect(starsFor("de", 0)).toBe(0);
-  expect(starsFor("de", 100)).toBe(1);
+  expect(starsFor("de", 249)).toBe(0);
+  expect(starsFor("de", 250)).toBe(1);
+  expect(starsFor("vua", 1125)).toBe(2);
+  expect(starsFor("kho", 2640)).toBe(3);
   expect(starsFor("de", 10_000)).toBe(3);
 });

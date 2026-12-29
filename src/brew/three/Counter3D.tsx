@@ -30,6 +30,7 @@ import { idleHint } from "../play/feed";
 import { GAME, GAME_FONT } from "../play/gameTheme";
 import { HandPitcher, type HandHandle } from "../play/HandPitcher";
 import { IceGauge } from "../play/IceGauge";
+import { bubbleSpot } from "../play/layout";
 import {
   dropTea,
   FILL_RATE,
@@ -93,9 +94,6 @@ import {
 } from "./rig";
 import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
 import { Tea3D } from "./Tea3D";
-
-// Ly đứng trước tủ đá (bên phải), không che lưới khay topping ở giữa.
-const CUP_OFFSET_X = 0.7;
 
 export type Counter3DProps = {
   state: GameState;
@@ -503,16 +501,14 @@ export function Counter3D({
   ).current;
 
   const selectedCup = state.cups.find((c) => c.id === state.selectedCupId);
-  const frontX =
-    (ZONE_X[zone] ?? 0) +
-    (zone === COLD_ZONE
-      ? COLD_CUP_OFFSET_X
-      : zone === TEA_ZONE
-        ? TEA_CUP_OFFSET_X
-        : CUP_OFFSET_X);
-  const [cupX, , cupZ] = back
+  const shelfSpot = benchLayout().cupSpot;
+  const [cupX, cupY, cupZ] = back
     ? pearlWorld(PEARL_CUP.x, COUNTER_Y, PEARL_CUP.z)
-    : [frontX, COUNTER_Y, zone === TEA_ZONE ? TEA_CUP_Z : CUP_STAND_Z];
+    : zone === COLD_ZONE
+      ? [ZONE_X[zone] + COLD_CUP_OFFSET_X, COUNTER_Y, CUP_STAND_Z]
+      : zone === TEA_ZONE
+        ? [ZONE_X[zone] + TEA_CUP_OFFSET_X, COUNTER_Y, TEA_CUP_Z]
+        : [shelfSpot.x, shelfSpot.y, shelfSpot.z];
   const hasCup = selectedCup !== undefined && !selectedCup.sealed;
   const mix = pitcherFill(selectedCup?.pitcher ?? []);
 
@@ -522,7 +518,7 @@ export function Counter3D({
     const h = cupHeight(selectedCup?.size ?? "M");
     const at = (y: number) =>
       projectToScreen([cupX, y, cupZ], pose, width, height);
-    return { top: at(COUNTER_Y + h), bottom: at(COUNTER_Y) };
+    return { top: at(cupY + h), bottom: at(cupY) };
   };
   const near = (
     x: number,
@@ -832,11 +828,13 @@ export function Counter3D({
 
   const pending = pendingAction(state);
   const bubbleAt = () => {
-    const { top } = cupOnScreen();
-    return {
-      left: clamp(top.x - BUBBLE_W / 2, 4, width - BUBBLE_W - 4),
-      top: clamp(top.y - BUBBLE_H - 8, 4, height - BUBBLE_H - 4),
-    };
+    const { top, bottom } = cupOnScreen();
+    return bubbleSpot(
+      top,
+      bottom,
+      { w: BUBBLE_W, h: BUBBLE_H },
+      { width, height }
+    );
   };
 
   const scoopButton = () => {
@@ -928,6 +926,7 @@ export function Counter3D({
             <Cup3D
               cup={selectedCup}
               x={cupX}
+              y={cupY}
               z={cupZ}
               glow={
                 (dragging !== undefined ||

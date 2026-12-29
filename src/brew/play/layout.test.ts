@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playHeights } from "./layout";
+import { bubbleSpot, playHeights } from "./layout";
 
 const FIXED = 174 + 88; // khay ly + thanh dưới
 const total = (h: ReturnType<typeof playHeights>) =>
@@ -33,5 +33,26 @@ describe("playHeights", () => {
     const h = playHeights(360, 688, 1, true, FIXED);
     expect(h.cardH).toBe(100);
     expect(h.slotMax).toBeLessThan(130);
+  });
+});
+
+describe("bubbleSpot", () => {
+  const scene = { width: 360, height: 200 };
+  const bubble = { w: 72, h: 84 };
+
+  it("còn chỗ trên miệng ly thì nằm giữa, ngay phía trên", () => {
+    const at = bubbleSpot(
+      { x: 180, y: 120 },
+      { x: 180, y: 170 },
+      bubble,
+      scene
+    );
+    expect(at).toEqual({ left: 144, top: 28 });
+  });
+
+  it("ly sát đỉnh khung thì sang bên phải, không che ly", () => {
+    const at = bubbleSpot({ x: 160, y: 6 }, { x: 160, y: 46 }, bubble, scene);
+    expect(at.left).toBeGreaterThan(160 + 20);
+    expect(at.top).toBe(4);
   });
 });

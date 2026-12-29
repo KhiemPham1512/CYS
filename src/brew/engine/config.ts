@@ -4,10 +4,10 @@ import type { Difficulty, DifficultyConfig } from "./types";
 export const DIFFICULTY: Record<Difficulty, DifficultyConfig> = {
   de: {
     difficulty: "de",
-    shiftMs: 180_000,
+    shiftMs: 480_000,
     maxCustomers: 1,
     maxCups: 1,
-    patienceMs: 90_000,
+    patienceMs: 240_000,
     tolerance: 0.25,
     inputMode: "buttons",
     hint: "always",
@@ -20,10 +20,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyConfig> = {
   },
   vua: {
     difficulty: "vua",
-    shiftMs: 240_000,
+    shiftMs: 600_000,
     maxCustomers: 3,
     maxCups: 2,
-    patienceMs: 60_000,
+    patienceMs: 180_000,
     tolerance: 0.15,
     inputMode: "guided",
     hint: "peek",
@@ -36,10 +36,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyConfig> = {
   },
   kho: {
     difficulty: "kho",
-    shiftMs: 300_000,
+    shiftMs: 720_000,
     maxCustomers: 5,
     maxCups: 3,
-    patienceMs: 40_000,
+    patienceMs: 120_000,
     tolerance: 0.08,
     inputMode: "free",
     hint: "peek",
@@ -75,9 +75,9 @@ export const POINTS = {
 
 /** Điểm tối thiểu cho 1, 2, 3 sao. */
 export const STARS: Record<Difficulty, [number, number, number]> = {
-  de: [100, 300, 500],
-  vua: [150, 450, 800],
-  kho: [200, 600, 1100],
+  de: [250, 800, 1300],
+  vua: [375, 1125, 2000],
+  kho: [480, 1440, 2640],
 };
 
 export const FIRST_ARRIVAL_MS = 500;

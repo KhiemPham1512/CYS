@@ -17,7 +17,7 @@ export type AudioSettings = { music: boolean; sfx: boolean; volume: number }; //
 
 const FADE = 0.8; // giây, chuyển bài
 const MUSIC_LEVEL = 0.5; // nhạc nhỏ hơn hiệu ứng
-const ONCE: MusicTrack = "result"; // đoạn kết ca phát một lần, mọi bài khác lặp
+const ONCE: MusicTrack = "result";
 
 type Engine = {
   ctx: AudioContext;
@@ -36,6 +36,7 @@ let unlocked = false;
 let settings: AudioSettings = { music: true, sfx: true, volume: 0.8 };
 let wanted: MusicTrack | null = null; // bài game muốn phát (giữ cả khi nhạc đang tắt)
 let playing: Playing | null = null;
+let onTrackEnd: (() => void) | undefined;
 let loadSeq = 0;
 const sfxBuffers = new Map<SfxName, AudioBuffer>();
 
@@ -128,7 +129,7 @@ async function startTrack(track: MusicTrack) {
     gain.connect(en.music);
     const src = en.ctx.createBufferSource();
     src.buffer = buf;
-    if (track !== ONCE) {
+    if (track !== ONCE && !onTrackEnd) {
       const ch = Array.from({ length: buf.numberOfChannels }, (_, i) =>
         buf.getChannelData(i)
       );
@@ -136,6 +137,12 @@ async function startTrack(track: MusicTrack) {
       src.loop = true;
       src.loopStart = start;
       src.loopEnd = end;
+    } else {
+      src.onended = () => {
+        if (playing?.src !== src) return;
+        playing = null;
+        onTrackEnd?.();
+      };
     }
     src.connect(gain);
     src.start();
@@ -145,8 +152,9 @@ async function startTrack(track: MusicTrack) {
   }
 }
 
-export function playMusic(track: MusicTrack): void {
+export function playMusic(track: MusicTrack, onEnd?: () => void): void {
   wanted = track;
+  onTrackEnd = onEnd;
   if (!settings.music || (playing?.track === track && track !== ONCE)) return;
   void startTrack(track);
 }
