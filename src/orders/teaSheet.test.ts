@@ -11,6 +11,7 @@ import {
   teaSlotPrefill,
   teaStock,
   teaUsedGuess,
+  undatedTeas,
 } from "./teaSheet";
 
 const SHIFTS = [
@@ -359,7 +360,7 @@ describe("teaSlotPrefill", () => {
 });
 
 describe("teaDates", () => {
-  it("gồm Lô đầu ngày, Lô nhận trong ngày và Lô còn lại, cũ trước", () => {
+  it("gồm Lô đầu ngày, Lô nhận trong ngày và Lô còn lại, cũ trước, bỏ Lô không ngày", () => {
     const list = [
       receive("green", 1, at("09:00", "2026-12-20"), "2026-12-10"),
       receive("green", 1, at("09:00", "2026-12-21"), "2026-12-01"),
@@ -374,7 +375,6 @@ describe("teaDates", () => {
       "2026-12-01",
       "2026-12-10",
       "2026-12-20",
-      null,
     ]);
     expect(teaDates(list, "milk", DAY)).toEqual([]);
   });
@@ -396,5 +396,24 @@ describe("teaPayload", () => {
         line("black", null, 1),
       ])
     ).toEqual([line("green", "2026-12-01", 3), line("black", null, 1)]);
+  });
+});
+
+describe("undatedTeas", () => {
+  it("nêu mỗi món có số mà chưa có Ngày sản xuất một lần, bỏ qua dòng 0", () => {
+    const line = (item_id: string, mfg_date: string | null, qty: number) => ({
+      item_id,
+      mfg_date,
+      qty,
+    });
+
+    expect(
+      undatedTeas([
+        line("green", null, 1),
+        line("green", null, 2),
+        line("black", "2026-12-01", 1),
+        line("oolong", null, 0),
+      ])
+    ).toEqual(["green"]);
   });
 });

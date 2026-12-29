@@ -25,7 +25,7 @@ import { subscribeTables } from "../lib/subscribeTables";
 import { useOnline } from "../lib/useOnline";
 import { useSaveGuard } from "../lib/useSaveGuard";
 import { loadMovements } from "../stock/api";
-import { formatDate } from "../stock/date";
+import { formatDate, parseShortDate } from "../stock/date";
 import { checkedSince, localDate } from "../stock/ledger";
 import { round4 } from "../stock/qty";
 import { useTheme } from "../theme/ThemeContext";
@@ -36,6 +36,7 @@ import { Glyph } from "../ui/icons";
 import { Loading } from "../ui/Loading";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
+import { TextInput } from "../ui/TextInput";
 import { loadTeaOut, saveTeaOut } from "./api";
 import { renderTeaDataUri } from "./sheetCanvas";
 import { teaLayout, teaSheetModel } from "./teaLayout";
@@ -50,6 +51,7 @@ import {
   teaSlotPrefill,
   teaStock,
   teaUsedGuess,
+  undatedTeas,
   type TeaQty,
   type TeaSlot,
 } from "./teaSheet";
@@ -65,7 +67,8 @@ type Data = {
   shifts: string[];
   saved: Awaited<ReturnType<typeof loadTeaOut>>;
 };
-type Draft = { lines: TeaQty[]; base: string };
+type TeaRow = TeaQty & { typed?: string };
+type Draft = { lines: TeaRow[]; base: string };
 
 const SLOT_NAME: Record<TeaSlot, string> = { ca12: "Ca 1+2", ca3: "Ca 3" };
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -76,8 +79,7 @@ const dayAgo = (days: number) =>
 const dayBefore = (day: string) =>
   localDate(new Date(Date.parse(day) - DAY_MS).toISOString());
 
-const shortDate = (iso: string | null) =>
-  iso ? formatDate(iso).slice(0, 5) : "Không ghi ngày";
+const shortDate = (iso: string) => formatDate(iso).slice(0, 5);
 
 const signature = (lines: TeaQty[]) =>
   lines
@@ -198,18 +200,21 @@ export function TeaExport({ branchId, branchName }: Props) {
   const rows = teas.map((item) => {
     const dates = teaDates(data.movements, item.id, day);
     const own = source.filter((l) => l.item_id === item.id);
-    const lines: TeaQty[] =
+    const lines: TeaRow[] =
       own.length > 0
         ? own
         : [{ item_id: item.id, mfg_date: dates[0] ?? null, qty: 0 }];
-    const choices = [
-      ...new Set([...dates, ...lines.map((l) => l.mfg_date), null]),
-    ];
-    return { item, lines, choices };
+    return { item, lines, dates };
   });
   const all = rows.flatMap((r) => r.lines);
   const dirty = Object.keys(drafts).some((k) => k.startsWith(`${day}:`));
-  const form = tab === "out" && (out.source !== "auto" || editingDay === day);
+  const nameOf = (id: string) => data.items.find((i) => i.id === id)?.name;
+  const undated = out.lines
+    .filter((l) => l.mfg_date === null)
+    .map((l) => `${nameOf(l.item_id)} (${SLOT_NAME[l.slot]})`);
+  const form =
+    tab === "out" &&
+    (out.source !== "auto" || editingDay === day || undated.length > 0);
   const unchecked = teas.filter(
     (t) => !checkedSince(data.movements, now).has(t.id)
   );
@@ -222,15 +227,19 @@ export function TeaExport({ branchId, branchName }: Props) {
         ? "Lưu số đang sửa rồi mới xem được ảnh."
         : out.lines.length === 0
           ? "Chưa có số đã lưu để làm ảnh."
-          : null;
+          : undated.length > 0
+            ? "Chưa đủ Ngày sản xuất để làm ảnh."
+            : null;
   const status =
-    out.source === "auto"
-      ? "Lấy tự động từ Ghi dùng, đủ cả hai ca."
-      : out.source === "manual"
-        ? out.missing.length === 0
-          ? "Đủ cả hai ca."
-          : `Còn thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}.`
-        : `Ghi dùng trà chưa đủ (thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}). Nhập tay rồi bấm Lưu.`;
+    undated.length > 0
+      ? `Chưa có Ngày sản xuất: ${undated.join(", ")}. Nhập ngày rồi bấm Lưu.`
+      : out.source === "auto"
+        ? "Lấy tự động từ Ghi dùng, đủ cả hai ca."
+        : out.source === "manual"
+          ? out.missing.length === 0
+            ? "Đủ cả hai ca."
+            : `Còn thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}.`
+          : `Ghi dùng trà chưa đủ (thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}). Nhập tay rồi bấm Lưu.`;
 
   const model = teaSheetModel({
     kind: tab,
@@ -243,7 +252,7 @@ export function TeaExport({ branchId, branchName }: Props) {
     stock: tab === "stock" ? teaStock(data.movements, ids) : [],
   });
 
-  const edit = (change: (lines: TeaQty[]) => TeaQty[]) => {
+  const edit = (change: (lines: TeaRow[]) => TeaRow[]) => {
     if (saving) return;
     setMessage(null);
     setAnchor(today);
@@ -254,8 +263,13 @@ export function TeaExport({ branchId, branchName }: Props) {
     }));
   };
 
-  const handleSave = () =>
-    runSave(async () => {
+  const handleSave = () => {
+    const missing = undatedTeas(all);
+    if (missing.length > 0) {
+      setMessage(`Chưa có Ngày sản xuất: ${missing.map(nameOf).join(", ")}.`);
+      return;
+    }
+    return runSave(async () => {
       const lines = teaPayload(all);
       const failure = await saveTeaOut(branchId, day, slot, lines);
       if (failure) {
@@ -278,6 +292,7 @@ export function TeaExport({ branchId, branchName }: Props) {
             : `Đã để trống ${SLOT_NAME[slot]}.`
       );
     });
+  };
 
   const saveImage = async () => {
     if (busy) return;
@@ -336,7 +351,10 @@ export function TeaExport({ branchId, branchName }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView
+        contentContainerStyle={styles.pad}
+        keyboardShouldPersistTaps="handled"
+      >
         <Segment
           value={tab}
           options={[
@@ -383,13 +401,13 @@ export function TeaExport({ branchId, branchName }: Props) {
                 setMessage(null);
               }}
             />
-            {rows.map(({ item, lines, choices }) => (
+            {rows.map(({ item, lines, dates }) => (
               <View key={item.id} style={styles.row}>
                 <View style={styles.rowHead}>
                   <Text style={[styles.name, styles.grow]}>
                     {item.name} <Text style={styles.unit}>({item.unit})</Text>
                   </Text>
-                  {lines.length < 2 && choices.length > 1 ? (
+                  {lines.length < 2 ? (
                     <Pressable
                       style={styles.add}
                       onPress={() =>
@@ -398,7 +416,7 @@ export function TeaExport({ branchId, branchName }: Props) {
                           {
                             item_id: item.id,
                             mfg_date:
-                              choices.find((d) => d !== lines[0].mfg_date) ??
+                              dates.find((d) => d !== lines[0].mfg_date) ??
                               null,
                             qty: 0,
                           },
@@ -413,7 +431,9 @@ export function TeaExport({ branchId, branchName }: Props) {
                 </View>
                 {lines.map((line, n) => {
                   const id = `${item.id}:${n}`;
-                  const change = (patch: Partial<TeaQty>) =>
+                  const typed =
+                    line.typed && parseShortDate(line.typed, new Date());
+                  const change = (patch: Partial<TeaRow>) =>
                     edit((list) =>
                       list.map((l) => (l === line ? { ...l, ...patch } : l))
                     );
@@ -454,32 +474,48 @@ export function TeaExport({ branchId, branchName }: Props) {
                             />
                           </Pressable>
                         </View>
-                        <Pressable
+                        <TextInput
                           style={styles.date}
-                          onPress={() => setPicking(picking === id ? null : id)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Ngày sản xuất ${item.name}: ${shortDate(line.mfg_date)}, chạm để đổi`}
-                          aria-expanded={picking === id}
-                        >
-                          <Text style={styles.dateText}>
-                            NSX {shortDate(line.mfg_date)}
-                          </Text>
-                        </Pressable>
+                          placeholder="NSX dd/mm"
+                          placeholderTextColor={palette.muted}
+                          accessibilityLabel={`Ngày sản xuất ${item.name}`}
+                          value={
+                            line.typed ??
+                            (line.mfg_date ? shortDate(line.mfg_date) : "")
+                          }
+                          editable={!saving}
+                          onFocus={() => setPicking(id)}
+                          onChangeText={(text) => {
+                            const parsed = parseShortDate(text, new Date());
+                            change({
+                              typed: text,
+                              mfg_date: parsed.ok ? parsed.value : null,
+                            });
+                          }}
+                          onBlur={() => {
+                            if (line.typed && line.mfg_date)
+                              change({ typed: undefined });
+                          }}
+                        />
                       </View>
-                      {picking === id ? (
+                      {typed && !typed.ok ? (
+                        <Text style={styles.error}>{typed.error}</Text>
+                      ) : null}
+                      {picking === id && dates.length > 0 ? (
                         <View style={styles.chips}>
-                          {choices.map((date) => (
+                          {dates.map((date) => (
                             <Pressable
-                              key={date ?? "none"}
+                              key={date}
                               style={[
                                 styles.chip,
                                 date === line.mfg_date && styles.on,
                               ]}
                               onPress={() => {
-                                change({ mfg_date: date });
+                                change({ mfg_date: date, typed: undefined });
                                 setPicking(null);
                               }}
                               accessibilityRole="button"
+                              accessibilityLabel={`Chọn ${shortDate(date)}`}
                               aria-selected={date === line.mfg_date}
                             >
                               <Text
@@ -714,14 +750,16 @@ const styles = themedStyles((c: Palette) => ({
   },
   date: {
     flex: 1,
+    minWidth: 0,
     minHeight: 48,
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    paddingHorizontal: 12,
+    textAlign: "center",
+    fontSize: 16,
+    color: c.ink,
   },
-  dateText: { fontSize: 15, color: c.ink },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     minHeight: 48,

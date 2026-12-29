@@ -116,7 +116,7 @@ export function teaDates(
   movements: Movement[],
   itemId: string,
   day: string
-): (string | null)[] {
+): string[] {
   const own = ofItem(movements, itemId);
   const lots = [
     ...stockLots(own.filter((m) => localDate(m.created_at) < day)),
@@ -125,8 +125,14 @@ export function teaDates(
   const received = own
     .filter((m) => m.kind === "receive" && localDate(m.created_at) === day)
     .map((m) => m.mfg_date);
-  return [...new Set([...lots, ...received])].sort(dateOrder);
+  return [...new Set([...lots, ...received])].filter((d) => d !== null).sort();
 }
+
+export const undatedTeas = (lines: TeaQty[]): string[] => [
+  ...new Set(
+    lines.filter((l) => l.qty > 0 && l.mfg_date === null).map((l) => l.item_id)
+  ),
+];
 
 export function teaPayload(lines: TeaQty[]): TeaQty[] {
   const merged = new Map<string, TeaQty>();
