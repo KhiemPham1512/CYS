@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import { itemsAt } from "../play/zones/logic";
 import { TEA_DOORS } from "../engine/game";
-import { COUNTER_Y } from "./bench";
+import { COUNTER_Y, CUP_SIZE } from "./bench";
 import { TEA_ZONE, ZONE_X } from "./rig";
 import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
 
@@ -26,13 +26,11 @@ describe("teaLayout", () => {
       else expect(b.x).toBeGreaterThan(mid);
     }
     const at = (id: IngredientId) => buckets.find((b) => b.item === id)!;
-    // Nửa trái: trong 2 thùng to (có đường), ngoài 3 thùng nhỏ (không đường).
     expect(at("hong_tra_co").x).toBeLessThan(at("tra_xanh_co").x);
     expect(at("hong_tra_co").z).toBeLessThan(at("hong_tra_khong").z);
     expect(at("hong_tra_co").r).toBeGreaterThan(at("hong_tra_khong").r);
     expect(at("hong_tra_khong").x).toBeLessThan(at("tra_xanh_khong").x);
     expect(at("tra_xanh_khong").x).toBeLessThan(at("olong_khong").x);
-    // Nửa phải 2×2: xí muội, vải thiều / ô long, bí đao.
     expect(at("xi_muoi").x).toBeLessThan(at("vai_thieu").x);
     expect(at("olong_co").x).toBeLessThan(at("bi_dao").x);
     expect(at("xi_muoi").z).toBeLessThan(at("olong_co").z);
@@ -58,11 +56,10 @@ describe("teaLayout", () => {
   it("ly, ca trà, máy ép trên quầy bên phải tủ, không đè nhau", () => {
     const { chest, pitcher, sealer } = teaLayout();
     const cupX = ZONE_X[TEA_ZONE] + TEA_CUP_OFFSET_X;
-    const cupR = 0.175; // miệng ly L
+    const cupR = CUP_SIZE.L.top;
     const chestRight = chest.x + chest.width / 2;
     for (const o of [pitcher, sealer]) expect(o.y).toBe(COUNTER_Y);
     expect(cupX - cupR).toBeGreaterThan(chestRight);
-    // Ca trà trước mặt ly (vẫn trên quầy); máy ép ở hàng sau, sau lưng ly.
     const { counter } = teaLayout();
     expect(pitcher.z - pitcher.r).toBeGreaterThan(TEA_CUP_Z + cupR);
     expect(pitcher.z + pitcher.r).toBeLessThan(counter.z + counter.depth / 2);

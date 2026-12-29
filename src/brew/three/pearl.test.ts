@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { itemsAt } from "../play/zones/logic";
-import { COUNTER_Y, cupHeight } from "./bench";
+import { COUNTER_Y, CUP_SIZE } from "./bench";
+import { cupPlace } from "./cupPlace";
 import { PEARL_CUP, pearlLayout, pearlWorld } from "./pearl";
 import { BENCH_ZONE, cameraFor, PEARL_Z, projectToScreen } from "./rig";
 
@@ -28,7 +29,7 @@ describe("pearlLayout", () => {
 
   it("không món nào chạm nhau, chạm ly hay lòi khỏi bàn", () => {
     const { slots, table } = pearlLayout();
-    const cup = { x: PEARL_CUP.x, z: PEARL_CUP.z, w: 0.35, d: 0.35 };
+    const cup = { x: PEARL_CUP.x, z: PEARL_CUP.z, w: 0.3, d: 0.3 };
     const boxes = [...slots, cup];
     for (const a of boxes) {
       expect(Math.abs(a.x) + a.w / 2).toBeLessThanOrEqual(table.width / 2);
@@ -68,9 +69,10 @@ describe("khung nhìn bàn trân châu", () => {
           }
         }
       }
+      const { scale } = cupPlace(w / h, BENCH_ZONE, true);
       const rim = at(
-        PEARL_CUP.x + 0.175,
-        COUNTER_Y + cupHeight("L"),
+        PEARL_CUP.x + CUP_SIZE.L.top * scale,
+        COUNTER_Y + CUP_SIZE.L.height * scale,
         PEARL_CUP.z
       );
       const foot = at(PEARL_CUP.x, COUNTER_Y, PEARL_CUP.z);

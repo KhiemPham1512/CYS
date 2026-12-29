@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { INGREDIENTS } from "../../recipes/ingredients";
 import { cupLayers, type CupLayers } from "../art/cupLayers";
 import { CUP_FULL_MARK, type Cup } from "../engine/types";
-import { benchLayout, cupHeight, cupMeshLayers } from "./bench";
+import { benchLayout, CUP_SIZE, cupHeight, cupMeshLayers } from "./bench";
 
 function makeCup(size: "M" | "L", done: Cup["done"] = []): Cup {
   return {
@@ -98,9 +98,11 @@ describe("benchLayout", () => {
 });
 
 describe("cupHeight & cupMeshLayers", () => {
-  it("trả về chiều cao chuẩn cho ly M và L", () => {
-    expect(cupHeight("M")).toBe(0.42);
-    expect(cupHeight("L")).toBe(0.52);
+  it("ly L cao và rộng hơn ly M, cả hai thuôn về đáy", () => {
+    const { M, L } = CUP_SIZE;
+    expect(L.height).toBeGreaterThan(M.height);
+    expect(L.top).toBeGreaterThan(M.top);
+    for (const size of [M, L]) expect(size.bottom).toBeLessThan(size.top);
   });
 
   it("ly trống không có đoạn nào", () => {

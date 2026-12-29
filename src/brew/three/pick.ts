@@ -295,6 +295,9 @@ export type PickNode = {
  * Điểm trúng của tia (gần → xa) → vật được chọn. Vật không có pick thì tia đi xuyên (vách mỏng, kệ kính);
  * vật thuộc nhóm `block` (vỏ tủ đặc, gờ tủ đông) chặn tia để vùng chạm vô hình phía sau không bắt nhầm.
  */
+export const bodyData = (open: boolean, door: PickTarget) =>
+  open ? { pick: door } : { block: true };
+
 export function pickFromHits(
   objects: readonly PickNode[]
 ): PickTarget | undefined {

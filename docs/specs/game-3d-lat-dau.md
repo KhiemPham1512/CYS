@@ -11,10 +11,10 @@ Lát đầu: **Bàn đá vẽ 3D** + dải khách ghim trên + dải dưới 2D 
 ## Bàn đá 3D (x = 0, `benchLayout()` trả vị trí, thuần TS để test)
 
 - 9 khay topping lưới 3×3 ở giữa, ô 0.38, x ∈ [-0.6, 0.6], z ∈ [-0.35, 0.35], **chìm** trong lòng bàn (miệng khay ngang mặt quầy, thân sâu 0.12 xuống dưới). Ô `i` → hàng `floor(i/3)` (0 là xa camera), cột `i % 3` (0 là trái) — khớp thứ tự `toppingLayout` của bản 2D. Lòng khay màu `INGREDIENT_COLOR[layout[i]]` (`src/brew/art/palette.ts`). Mỗi khay có nắp mỏng, bản lề ở cạnh xa: mở = xoay quanh trục x tới -1.9 rad (nội suy mượt, giảm chuyển động thì nhảy thẳng).
-- Trái `x = -1.05`: ngăn sốt nằm ở **mặt quầy** (thân quầy khuất khỏi khung camera); mở = nắp trượt `+0.25` về phía người chơi và các chai (`itemsAt("ngan_sot")`) trồi lên `+0.15` từ trong quầy.
+- Trái `x = -1.05`: ngăn sốt nằm ở **mặt quầy** (thân quầy khuất khỏi khung camera); mở = nắp inox lật sang trái và các chai (`itemsAt("ngan_sot")`) trồi lên `+0.18` từ trong hộc.
 - Phải `x = 1.05`: tủ đá có nắp lật bản lề; mở thì thấy đá (vài khối trắng trong) trong thùng.
-- Ngăn trên (kệ `y = 1.35`, `z = -0.55`, x từ -1.2 tới 1.2): chồng ly M (`x = -0.5`) và chồng ly L (`x = -0.15`, cao hơn), mỗi chồng 4 ly trong suốt lồng nhau. Khay: lớp topping nằm trên mặt thân khay, nắp nhựa trong (thấy topping); chai sốt socola `x = 0.2`. `glowSize` (size của tem đang chọn) → chồng ly đó sáng (emissive).
-- Ly đang chọn (`Cup3D`) đứng ở `(cameraX + 0.7, 0.9, 0.3)`, trước tủ đá (không che lưới khay), đi theo camera. Lớp trong ly từ `cupLayers(cup)` (`src/brew/art/cupLayers.ts`): topping dưới đáy, các lớp nước từ đáy lên, đá tới vạch, phần thêm, nắp; `sealed` có màng trên miệng. Chiều cao ly: M 0.42, L 0.52; chiều cao lớp = `ml / fullMl` × chiều cao ly.
+- Ngăn trên (kệ `y = 1.35`, `z = -0.55`, x từ -1.2 tới 1.2): chồng ly M (`x = -0.98`) và chồng ly L (`x = -0.62`, cao hơn) trên khay gỗ, 14 và 9 ly lồng nhau, đỉnh chồng không vượt khung hình (test ở `cupPlace.test.ts`). Khay: lớp topping nằm trên mặt thân khay, nắp inox có nhãn hình miếng topping (G17-10); chai sốt socola `x = 0.2`. `glowSize` (size của tem đang chọn) → chồng ly đó sáng (emissive).
+- Ly đang chọn (`Cup3D`) đứng trên kệ, bên phải chồng ly (`cupSpot`); sang khu khác thì đứng ở mặt quầy khu đó. Lớp trong ly từ `cupLayers(cup)` (`src/brew/art/cupLayers.ts`): topping dưới đáy, các lớp nước từ đáy lên, đá tới vạch, phần thêm, nắp; `sealed` có màng trên miệng. Cỡ ly ở `CUP_SIZE` (`bench.ts`), dùng chung cho chồng ly và ly đang pha: M cao 0.31, L cao 0.38 (G17-10); chỗ đứng và tỉ lệ từng khu ở `cupPlace.ts`; chiều cao lớp = `ml / fullMl` × chiều cao ly.
 
 ## Chạm và vuốt (không dùng sự kiện của r3f)
 
