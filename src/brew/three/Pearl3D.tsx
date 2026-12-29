@@ -9,10 +9,12 @@ import {
   roundedBox,
   STEEL_LOOK,
   THIN_STEEL_LOOK,
+  WET_LOOK,
 } from "./look";
 import { MeasureCup3D } from "./MeasureCup3D";
 import { pearlLayout, type PearlSlot } from "./pearl";
 import type { PickTarget } from "./pick";
+import { pieceColor, toppingGeometry } from "./pieces";
 import { PEARL_Z } from "./rig";
 import { Shadows } from "./Room3D";
 
@@ -22,40 +24,6 @@ const NAVY = "#2F4A7A";
 const NAVY_LIGHT = "#8FA6C9";
 const TABLE_BODY = "#AEB8C1";
 const TABLE_TOP = "#B4C3CE";
-
-const FIVE_COLORS = ["#E86FA0", "#F2C14E", "#7DBE6A", "#5AA9D6", "#F4F0E6"];
-const pieceColor = (item: IngredientId, i: number) =>
-  item === "tc_ngu_sac"
-    ? FIVE_COLORS[i % FIVE_COLORS.length]
-    : INGREDIENT_COLOR[item];
-
-const PIECES: readonly (readonly [number, number])[] = [
-  [-0.09, -0.06],
-  [0, -0.08],
-  [0.09, -0.05],
-  [-0.05, 0.01],
-  [0.045, 0.02],
-  [-0.1, 0.07],
-  [0.01, 0.085],
-  [0.1, 0.07],
-];
-
-function Pieces({ item, y }: { item: IngredientId; y: number }) {
-  return (
-    <group position={[0, y, 0]}>
-      {PIECES.map(([x, z], i) => (
-        <mesh key={i} position={[x, 0.008, z]} rotation={[0, i * 0.7, 0]}>
-          {item === "banh_vuong" ? (
-            <boxGeometry args={[0.048, 0.03, 0.048]} />
-          ) : (
-            <sphereGeometry args={[0.027, 10, 8]} />
-          )}
-          <meshStandardMaterial color={pieceColor(item, i)} roughness={0.3} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 function Sticker({ item, y, z }: { item: IngredientId; y: number; z: number }) {
   const square = item === "banh_vuong";
@@ -107,7 +75,18 @@ function PearlSlotMesh({ slot, open, closable, reduceMotion }: SlotProps) {
     <group position={[slot.x, COUNTER_Y, slot.z]}>
       <group userData={{ pick }}>
         {pot ? <PotBody item={item} /> : <TrayBody item={item} w={w} d={d} />}
-        {open ? <Pieces item={item} y={lidY} /> : null}
+        {open ? (
+          <mesh
+            geometry={
+              pot
+                ? toppingGeometry(item, 0.34, 0.34, true)
+                : toppingGeometry(item, 0.28, 0.22)
+            }
+            position={[0, lidY - (pot ? 0.004 : 0.002), 0]}
+          >
+            <meshStandardMaterial vertexColors {...WET_LOOK} />
+          </mesh>
+        ) : null}
         <mesh position={[0, h / 2, 0]} visible={false}>
           <boxGeometry args={[w, h, d]} />
         </mesh>

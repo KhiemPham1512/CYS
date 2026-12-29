@@ -24,19 +24,27 @@ import {
   slabGeometry,
   STEEL_LOOK,
   stoneTexture,
+  WET_LOOK,
 } from "./look";
 import { lidData, useLidSwing } from "./lid";
 import { MeasureCup3D } from "./MeasureCup3D";
 import { Pitcher3D } from "./Pitcher3D";
 import type { PickTarget } from "./pick";
+import {
+  iceBinWalls,
+  iceGeometry,
+  PAN_FLOOR,
+  panGeometry,
+  toppingGeometry,
+} from "./pieces";
 import { Shadows } from "./Room3D";
 
 export type IceBench3DProps = {
   toppingLayout: readonly IngredientId[];
   isOpen: (t: PickTarget) => boolean;
-  closable: boolean; // Khó: chạm nắp đang mở để khép; Dễ/Vừa tia chạm đi xuyên nắp
+  closable: boolean;
   glowSize?: Size;
-  pitcher: readonly PerformedStep[]; // ca trà của ly đang chọn
+  pitcher: readonly PerformedStep[];
   reduceMotion: boolean;
 };
 
@@ -63,17 +71,8 @@ const CUP_STACK_TARGETS: Record<Size, PickTarget> = {
   L: { kind: "cupStack", size: "L" },
 };
 
-const ICE_CUBES: readonly [number, number, number][] = [
-  [-0.08, 0.04, -0.06],
-  [0.07, 0.045, -0.04],
-  [-0.03, 0.055, 0.05],
-  [0.08, 0.04, 0.07],
-  [0, 0.08, 0],
-];
-
 const STACK_COUNT = 4;
 
-/** Viền nắp nhựa (một lưới cho mỗi khay): nắp trong suốt, không viền thì mở ra không nhìn thấy. */
 const LID_RIM = (() => {
   const [w, d, rim] = [0.35, 0.21, 0.018];
   const box = (hw: number, hd: number) => [
@@ -115,27 +114,19 @@ function TrayMesh({
   return (
     <group position={[slot.x, COUNTER_Y, slot.z]}>
       <group userData={{ pick }}>
-        {/* Khay chìm 0.12 m dưới mặt quầy (mặt quầy chừa lỗ quanh lưới khay) */}
-        <mesh
-          geometry={roundedBox([0.32, 0.12, 0.19])}
-          position={[0, -0.06, 0]}
-        >
+        <mesh geometry={panGeometry(0.32, 0.12, 0.19)}>
           <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
         </mesh>
-        {/* Lớp topping nằm trên mặt thân khay (thân là khối đặc, đặt thấp hơn sẽ bị che) */}
-        <mesh position={[0, 0.004, 0]}>
-          <boxGeometry args={[0.29, 0.008, 0.16]} />
-          <meshStandardMaterial
-            color={INGREDIENT_COLOR[item]}
-            roughness={0.5}
-          />
+        <mesh
+          geometry={toppingGeometry(item, 0.29, 0.16)}
+          position={[0, PAN_FLOOR, 0]}
+        >
+          <meshStandardMaterial vertexColors {...WET_LOOK} />
         </mesh>
-        {/* Vùng chạm cả ô: khe giữa hai khay không bị chạm hụt */}
         <mesh position={[0, 0.002, 0]} visible={false}>
           <boxGeometry args={[0.37, 0.01, 0.235]} />
         </mesh>
       </group>
-      {/* Bản lề nắp nằm ở cạnh xa (-z) để lật lên khi xoay quanh trục x */}
       <group
         ref={lidRef}
         position={[0, 0.016, -0.105]}
@@ -143,7 +134,6 @@ function TrayMesh({
       >
         <mesh position={[0, 0, 0.105]}>
           <boxGeometry args={[0.35, 0.014, 0.21]} />
-          {/* Nắp nhựa trong: nhìn qua thấy topping (Dễ cần nhận ra khay) */}
           <meshStandardMaterial
             color="#EAF3F8"
             roughness={0.2}
@@ -204,8 +194,6 @@ function SauceDrawerMesh({
   });
 
   return (
-    // Ngăn sốt nằm ở mặt quầy (camera nhìn chếch xuống không thấy thân quầy): nắp trượt về phía
-    // người chơi, chai trồi lên từ trong quầy.
     <group position={[x, COUNTER_Y, 0.05]} userData={{ pick: SAUCE_TARGET }}>
       <group ref={drawerRef}>
         <mesh
@@ -271,28 +259,15 @@ function IceBinMesh({
   return (
     <group position={[x, COUNTER_Y, z]}>
       <group userData={{ pick: ICE_TARGET }}>
-        <mesh geometry={roundedBox([0.42, 0.1, 0.42])} position={[0, 0.05, 0]}>
+        <mesh geometry={iceBinWalls()}>
           <meshStandardMaterial color="#E4EEF3" {...PLASTIC_LOOK} />
         </mesh>
-        <mesh position={[0, 0.102, 0]}>
-          <boxGeometry args={[0.35, 0.01, 0.35]} />
-          <meshStandardMaterial color="#7FA8BD" roughness={0.5} />
+        <mesh geometry={iceGeometry(0.36, 0.36)} position={[0, 0.05, 0]}>
+          <meshStandardMaterial vertexColors {...PLASTIC_LOOK} />
         </mesh>
-        {ICE_CUBES.map(([cx, cy, cz], idx) => (
-          <mesh
-            key={idx}
-            position={[cx, cy + 0.08, cz]}
-            rotation={[0.2 * idx, 0.4 * idx, 0]}
-          >
-            <boxGeometry args={[0.075, 0.065, 0.075]} />
-            <meshStandardMaterial
-              color={INGREDIENT_COLOR.da}
-              transparent
-              opacity={0.78}
-              roughness={0.15}
-            />
-          </mesh>
-        ))}
+        <mesh position={[0, 0.05, 0]} visible={false}>
+          <boxGeometry args={[0.42, 0.1, 0.42]} />
+        </mesh>
       </group>
       <group
         ref={lidRef}
@@ -394,7 +369,6 @@ export function IceBench3D({
 
   return (
     <group>
-      {/* Thân quầy bạc hà nhạt */}
       <mesh geometry={roundedBox([2.6, 0.86, 1.26])} position={[0, 0.43, 0]}>
         <meshStandardMaterial color={COUNTER_BODY_COLOR} roughness={0.65} />
       </mesh>
@@ -408,7 +382,6 @@ export function IceBench3D({
       </mesh>
       <Shadows spots={shadows} />
 
-      {/* 9 khay topping */}
       {layout.trays.map((slot) => {
         const item =
           toppingLayout[slot.index] ??
@@ -426,7 +399,6 @@ export function IceBench3D({
         );
       })}
 
-      {/* Ngăn sốt cửa kéo bên trái */}
       <SauceDrawerMesh
         x={layout.sauceDrawer.x}
         openDz={layout.sauceDrawer.openDz}
@@ -435,7 +407,6 @@ export function IceBench3D({
         reduceMotion={reduceMotion}
       />
 
-      {/* Tủ đá nắp lật bên phải */}
       <IceBinMesh
         x={layout.iceBin.x}
         z={layout.iceBin.z}
@@ -458,7 +429,6 @@ export function IceBench3D({
         </mesh>
       </group>
 
-      {/* Ngăn trên: kệ + trụ đỡ + chồng ly M/L, chai sốt socola, ca trà, bình nước lọc */}
       <mesh
         geometry={roundedBox([layout.shelf.width, 0.03, 0.32])}
         position={[layout.shelf.x, layout.shelf.y, layout.shelf.z]}
@@ -496,7 +466,6 @@ export function IceBench3D({
       <Pitcher3D p={layout.pitcher} steps={pitcher} />
       <WaterMesh w={layout.water} />
 
-      {/* Chai sốt socola trên kệ */}
       <group
         position={[layout.socola.x, layout.socola.y + 0.015, layout.socola.z]}
         userData={{ pick: SOCOLA_TARGET }}

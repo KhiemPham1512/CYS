@@ -1,6 +1,3 @@
-// Khu Tủ trà + máy ép 3D (x = 3.6): tủ mát nằm 2 cánh kính kéo, 9 thùng inox có ca đong; quầy nhỏ bên phải
-// có ly, ca trà, máy ép, bình nước lọc. Không nhãn chữ (user chốt 22/12/2026): nhận trà bằng màu + vị trí,
-// chạm thùng thì tên hiện ~1 giây.
 import { useFrame } from "@react-three/fiber/native";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -23,7 +20,7 @@ import { teaLayout, type TeaBucket, type TeaLayout } from "./tea";
 export type Tea3DProps = {
   isOpen: (t: PickTarget) => boolean;
   lifted?: IngredientId;
-  pitcher: readonly PerformedStep[]; // ca trà của ly đang chọn
+  pitcher: readonly PerformedStep[];
   reduceMotion: boolean;
 };
 
@@ -47,7 +44,6 @@ function Chest({ c }: { c: TeaLayout["chest"] }) {
   const sideX = (c.width - c.wall) / 2;
   const endZ = (c.depth - c.wall) / 2;
   return (
-    // Vỏ tủ đặc: chạm vào viền không trúng nhầm thùng bên trong.
     <group position={[c.x, 0, c.z]} userData={{ block: true }}>
       <mesh
         geometry={roundedBox([c.width, c.floorY, c.depth])}
@@ -73,7 +69,6 @@ function Chest({ c }: { c: TeaLayout["chest"] }) {
           <meshStandardMaterial color={SHELL_INNER} roughness={0.5} />
         </mesh>
       ))}
-      {/* Viền đen mép trên + đèn tuýp trong vách sau (như tủ thật) */}
       {[-1, 1].map((k) => (
         <mesh
           geometry={roundedBox([c.width, 0.02, c.wall + 0.02])}
@@ -104,7 +99,6 @@ function Chest({ c }: { c: TeaLayout["chest"] }) {
   );
 }
 
-/** Một cánh kính kéo: mở = trượt sang nửa kia (cánh trái ray dưới, cánh phải ray trên). */
 function GlassDoor({
   c,
   door,
@@ -115,7 +109,7 @@ function GlassDoor({
   c: TeaLayout["chest"];
   door: TeaDoor;
   open: boolean;
-  tapDoor: TeaDoor; // cánh mà chạm vào tấm kính này nhắm tới (glassTapDoor)
+  tapDoor: TeaDoor;
   reduceMotion: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
@@ -136,7 +130,6 @@ function GlassDoor({
   });
 
   return (
-    // Đóng: chạm cả tấm kính để mở (hoặc khép cánh đang mở chồng lên nó). Mở: tia đi xuyên, chỉ tay nắm còn nhận chạm.
     <group
       ref={ref}
       position={[homeX, y, c.z]}
@@ -152,7 +145,6 @@ function GlassDoor({
           depthWrite={false}
         />
       </mesh>
-      {/* Khung viền đen: thấy rõ cánh đang ở đâu dù kính trong */}
       {[-1, 1].map((k) => (
         <mesh
           geometry={roundedBox([half + 0.04, 0.02, 0.03])}
@@ -171,7 +163,6 @@ function GlassDoor({
           <meshStandardMaterial color={RIM} roughness={0.4} />
         </mesh>
       ))}
-      {/* Tay nắm mép ngoài: khi cánh đã mở, chạm tay nắm để đóng */}
       <mesh
         geometry={roundedBox([0.05, 0.03, depth * 0.45])}
         position={[(left ? -1 : 1) * (half / 2 - 0.06), 0.022, 0]}
@@ -209,7 +200,6 @@ function Bucket({
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* Mặt nước trà */}
         <mesh position={[0, h * 0.82, 0]}>
           <cylinderGeometry args={[r * 0.97, r * 0.97, 0.01, 20]} />
           <meshStandardMaterial
@@ -217,7 +207,6 @@ function Bucket({
             roughness={0.3}
           />
         </mesh>
-        {/* Ca đong nhựa ngâm trong thùng, quai chìa ra trước */}
         <group position={[r * 0.3, h * 0.82, r * 0.15]}>
           <mesh position={[0, 0.03, 0]}>
             <cylinderGeometry args={[jugR, jugR * 0.9, 0.1, 14, 1, true]} />
@@ -239,7 +228,6 @@ function Bucket({
           </mesh>
         </group>
       </Lift>
-      {/* Vùng chạm vô hình cả ô, cao tới miệng thùng (dưới cánh kính) */}
       <mesh position={[0, h / 2, 0]} visible={false}>
         <boxGeometry args={[b.hit.w, h, b.hit.d]} />
       </mesh>
@@ -254,7 +242,6 @@ function Sealer({ m }: { m: TeaLayout["sealer"] }) {
       <mesh geometry={roundedBox([m.w, 0.06, m.d])} position={[0, 0.03, 0]}>
         <meshStandardMaterial color="#EDE7DE" roughness={0.5} />
       </mesh>
-      {/* Khuôn đặt ly */}
       <mesh position={[0, 0.07, m.d * 0.12]}>
         <cylinderGeometry args={[0.1, 0.1, 0.02, 16]} />
         <meshStandardMaterial color="#8D9298" {...STEEL_LOOK} />
@@ -271,7 +258,6 @@ function Sealer({ m }: { m: TeaLayout["sealer"] }) {
       >
         <meshStandardMaterial color={SEALER_RED} {...PLASTIC_LOOK} />
       </mesh>
-      {/* Cần ép */}
       <mesh
         geometry={roundedBox([0.03, 0.03, 0.24])}
         position={[m.w / 2 + 0.02, m.h - 0.05, 0.06]}
@@ -311,7 +297,6 @@ export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
           reduceMotion={reduceMotion}
         />
       ))}
-      {/* Quầy nhỏ bên phải: ly, ca trà, máy ép */}
       <group position={[counter.x, 0, counter.z]} userData={{ block: true }}>
         <mesh
           geometry={roundedBox([counter.width, 0.88, counter.depth])}

@@ -4,8 +4,15 @@ import * as THREE from "three";
 import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { coldLayout, type ColdLayout, type ColdSlot } from "./cold";
-import { coldShadows, PLASTIC_LOOK, roundedBox, STEEL_LOOK } from "./look";
+import {
+  coldShadows,
+  PLASTIC_LOOK,
+  roundedBox,
+  STEEL_LOOK,
+  WET_LOOK,
+} from "./look";
 import type { PickTarget } from "./pick";
+import { PAN_FLOOR, panGeometry, toppingGeometry } from "./pieces";
 import { Shadows } from "./Room3D";
 
 export type Cold3DProps = {
@@ -60,7 +67,6 @@ function FreezerMesh({
 
   return (
     <group>
-      {/* Thân tủ đông đặc (block): chặn tia chạm vào gờ/vách đi xuyên tới hộp kem khi nắp đóng */}
       <group position={[freezer.x, 0, freezer.z]} userData={{ block: true }}>
         <mesh
           geometry={roundedBox([freezer.width, freezer.floorY, freezer.depth])}
@@ -86,7 +92,6 @@ function FreezerMesh({
         >
           <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
-        {/* Gờ đặc phía trước: ly đang làm đứng ở đây (mặt trên = mặt quầy) */}
         <mesh
           geometry={roundedBox([freezer.width, wallH, freezer.ledgeDepth])}
           position={[0, wallY, ledgeZ]}
@@ -101,7 +106,6 @@ function FreezerMesh({
         </mesh>
       </group>
 
-      {/* Nắp bản lề cạnh xa: gắn pick trên group xoay để khi mở không chắn hộp kem */}
       <group
         ref={lidRef}
         position={[freezer.x, freezer.height, freezer.hingeZ]}
@@ -135,7 +139,7 @@ function FridgeDoor({
   reduceMotion,
 }: {
   fridge: ColdLayout["fridge"];
-  side: 1 | -1; // 1: cánh trái (bản lề mép trái), -1: cánh phải
+  side: 1 | -1;
   open: boolean;
   reduceMotion: boolean;
 }) {
@@ -145,7 +149,6 @@ function FridgeDoor({
   const midY = (y0 + y1) / 2;
   const frameW = 0.05;
   const z = thickness / 2;
-  // Tâm cánh nằm phía trong bản lề: cánh trái kéo sang +x, cánh phải sang -x.
   const cx = (side * width) / 2;
 
   useFrame((_, dt) => {
@@ -206,7 +209,6 @@ function FridgeDoor({
           depthWrite={false}
         />
       </mesh>
-      {/* Tay nắm dọc ở mép giữa tủ */}
       <mesh
         geometry={roundedBox([0.022, 0.32, 0.028])}
         position={[side * (width - 0.05), midY, thickness + 0.018]}
@@ -238,9 +240,7 @@ function FridgeMesh({
 
   return (
     <group>
-      {/* Vỏ đặc (chân, hộp đèn, vách hông) chặn tia; lòng tủ và kệ kính để tia đi qua tới món */}
       <group userData={{ block: true }}>
-        {/* Chân máy nén + lưới tản nhiệt */}
         <mesh
           geometry={roundedBox([fridge.width, fridge.plinth, fridge.depth])}
           position={[fridge.x, fridge.plinth / 2, fridge.z]}
@@ -253,7 +253,6 @@ function FridgeMesh({
           />
           <meshStandardMaterial color="#9AA6B2" roughness={0.6} />
         </mesh>
-        {/* Hộp đèn trên nóc, dải màu chủ đề */}
         <mesh
           geometry={roundedBox([fridge.width, roofH, fridge.depth])}
           position={[fridge.x, fridge.innerTop + roofH / 2, fridge.z]}
@@ -289,7 +288,6 @@ function FridgeMesh({
         <meshStandardMaterial color={FRIDGE_INNER_COLOR} roughness={0.4} />
       </mesh>
 
-      {/* Kệ kính mỏng (kệ 0 là đáy lòng tủ) */}
       {fridge.shelfY.map((sy) => (
         <mesh key={sy} position={[fridge.x, sy - 0.01, shelfZ]}>
           <boxGeometry args={[innerW, 0.02, shelfDepth]} />
@@ -303,7 +301,6 @@ function FridgeMesh({
         </mesh>
       ))}
 
-      {/* Hai cánh kính chung một vùng chạm: chạm cánh nào cũng mở/đóng cả tủ */}
       <group userData={{ pick: FRIDGE_DOOR_TARGET }}>
         <FridgeDoor
           fridge={fridge}
@@ -329,13 +326,15 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
   switch (slot.shape) {
     case "tray":
       return (
-        <group>
-          <mesh geometry={roundedBox([w, 0.05, d])} position={[0, 0.025, 0]}>
+        <group position={[0, h, 0]}>
+          <mesh geometry={panGeometry(w, h, d)}>
             <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
           </mesh>
-          <mesh position={[0, 0.055, 0]}>
-            <boxGeometry args={[w - 0.02, 0.01, d - 0.02]} />
-            <meshStandardMaterial color={color} roughness={0.5} />
+          <mesh
+            geometry={toppingGeometry(slot.item, w - 0.03, d - 0.03)}
+            position={[0, PAN_FLOOR, 0]}
+          >
+            <meshStandardMaterial vertexColors {...WET_LOOK} />
           </mesh>
         </group>
       );
@@ -527,7 +526,6 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
   }
 }
 
-/** Món được chạm nhấc lên + nhích về phía camera (khu lạnh, tủ trà). */
 export function Lift({
   lifted,
   height = 0.08,
@@ -564,7 +562,6 @@ export function Lift({
     );
   });
 
-  // Tách group động riêng để React re-render không đặt lại vị trí đang nhấc
   return <group ref={liftRef}>{children}</group>;
 }
 
@@ -591,7 +588,6 @@ function ColdItem({
       >
         <ColdShapeMesh slot={slot} />
       </Lift>
-      {/* Vùng chạm vô hình cả ô kệ (raycast vẫn trúng mesh ẩn), món nhỏ vẫn chạm được bằng ngón tay */}
       <mesh position={[0, slot.hit.h / 2, 0]} visible={false}>
         <boxGeometry args={[slot.hit.w, slot.hit.h, slot.hit.d]} />
       </mesh>

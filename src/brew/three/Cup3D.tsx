@@ -1,9 +1,17 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import type { Size } from "../../recipes/types";
 import { cupLayers } from "../art/cupLayers";
 import type { Cup } from "../engine/types";
 import { GAME } from "../play/gameTheme";
-import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
-import { CLEAR_LOOK, cupShell } from "./look";
+import {
+  COUNTER_Y,
+  CUP_STAND_Z,
+  cupHeight,
+  cupMeshLayers,
+  type CupSegment,
+} from "./bench";
+import { CLEAR_LOOK, cupShell, WET_LOOK } from "./look";
+import { cupIceGeometry, cupToppingGeometry, liquidGeometry } from "./pieces";
 import { Shadows } from "./Room3D";
 
 export type Cup3DProps = {
@@ -11,7 +19,7 @@ export type Cup3DProps = {
   x: number;
   y?: number;
   z?: number;
-  glow?: boolean; // đang cầm ca: ly là chỗ đổ
+  glow?: boolean;
 };
 
 const CUP_RADII = {
@@ -31,6 +39,42 @@ const CUP_SHADOW = {
   L: cupShadow(CUP_RADII.L.bottom),
 };
 
+const FLOAT_DEEP = 0.045;
+const FLOAT_OVER = 0.012;
+
+function cupContents(segments: CupSegment[], size: Size, hasIce: boolean) {
+  const { bottom, top } = CUP_RADII[size];
+  const height = cupHeight(size);
+  const radiusAt = (y: number) =>
+    (bottom + (top - bottom) * (y / height)) * 0.95;
+  const liquids = segments.filter((g) => g.kind === "liquid");
+  const solids = segments
+    .filter((g) => g.kind !== "liquid")
+    .map((g, i) => ({
+      key: `${g.kind}-${i}`,
+      ice: g.kind === "ice",
+      geometry:
+        g.kind === "ice"
+          ? cupIceGeometry(g.y0, g.y1, radiusAt)
+          : g.item
+            ? cupToppingGeometry(g.item, g.y0, g.y1, radiusAt)
+            : liquidGeometry([g], radiusAt),
+    }));
+  if (!liquids.length) return solids;
+  const geometry = liquidGeometry(liquids, radiusAt);
+  const contents = [{ key: "nuoc", ice: false, geometry }, ...solids];
+  const last = segments[segments.length - 1];
+  if (hasIce && last.kind === "liquid") {
+    const from = Math.max(last.y0, last.y1 - FLOAT_DEEP);
+    contents.push({
+      key: "da-noi",
+      ice: true,
+      geometry: cupIceGeometry(from, last.y1 + FLOAT_OVER, radiusAt),
+    });
+  }
+  return contents;
+}
+
 export function Cup3D({
   cup,
   x,
@@ -41,13 +85,21 @@ export function Cup3D({
   const height = cupHeight(cup.size);
   const { bottom, top } = CUP_RADII[cup.size];
 
-  const { layers, segments } = useMemo(() => {
+  const { layers, contents } = useMemo(() => {
     const computed = cupLayers(cup);
     return {
       layers: computed,
-      segments: cupMeshLayers(computed, cup.size),
+      contents: cupContents(
+        cupMeshLayers(computed, cup.size),
+        cup.size,
+        computed.iceMl > 0
+      ),
     };
   }, [cup]);
+  useEffect(
+    () => () => contents.forEach((c) => c.geometry.dispose()),
+    [contents]
+  );
 
   return (
     <group position={[x, y, z]}>
@@ -64,32 +116,21 @@ export function Cup3D({
           </mesh>
         </>
       ) : null}
-      {/* Các lớp nguyên liệu từ đáy lên theo tỉ lệ ml/fullMl */}
-      {segments.map((seg, idx) => {
-        const segH = seg.y1 - seg.y0;
-        const r0 = (bottom + (top - bottom) * (seg.y0 / height)) * 0.94;
-        const r1 = (bottom + (top - bottom) * (seg.y1 / height)) * 0.94;
-        const midY = (seg.y0 + seg.y1) / 2;
-        const isIce = seg.kind === "ice";
-
-        return (
-          <mesh key={idx} position={[0, midY, 0]}>
-            <cylinderGeometry args={[r1, r0, segH, 16]} />
-            <meshStandardMaterial
-              color={seg.color}
-              roughness={isIce ? 0.2 : 0.6}
-              transparent={isIce}
-              opacity={isIce ? 0.72 : 1}
-            />
-          </mesh>
-        );
-      })}
+      {contents.map(({ key, geometry, ice }) => (
+        <mesh key={key} geometry={geometry}>
+          <meshStandardMaterial
+            vertexColors
+            {...WET_LOOK}
+            transparent={ice}
+            opacity={ice ? 0.82 : 1}
+          />
+        </mesh>
+      ))}
 
       <mesh geometry={CUP_SHELL[cup.size]}>
         <meshStandardMaterial {...CLEAR_LOOK} />
       </mesh>
 
-      {/* Màng ép miệng ly */}
       {layers.sealed && (
         <mesh position={[0, height + 0.002, 0]}>
           <cylinderGeometry args={[top * 1.01, top * 1.01, 0.004, 16]} />
@@ -102,7 +143,6 @@ export function Cup3D({
         </mesh>
       )}
 
-      {/* Nắp bằng hoặc nắp cheese trên miệng ly */}
       {layers.lid === "bang" && (
         <mesh position={[0, height + 0.012, 0]}>
           <cylinderGeometry args={[top * 1.03, top * 1.05, 0.02, 16]} />

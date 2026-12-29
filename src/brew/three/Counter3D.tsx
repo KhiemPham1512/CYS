@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   PanResponder,
+  Platform,
   StyleSheet,
   View,
   type GestureResponderEvent,
@@ -94,6 +95,7 @@ import {
 } from "./rig";
 import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
 import { Room3D } from "./Room3D";
+import { SmoothEdges } from "./SmoothEdges";
 import { Tea3D } from "./Tea3D";
 
 export type Counter3DProps = {
@@ -893,10 +895,11 @@ export function Counter3D({
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Canvas
           style={StyleSheet.absoluteFill}
-          camera={{ position: [0, 1.75, 1.6], fov: 50 }}
+          camera={{ position: [0, 1.75, 1.6], fov: 50, near: 0.3, far: 30 }}
         >
           <color attach="background" args={[GAME.bg]} />
           <Room3D />
+          {Platform.OS === "android" ? <SmoothEdges /> : null}
           <CameraRig zone={zone} back={back} reduceMotion={reduceMotion} />
           <IceBench3D
             toppingLayout={toppingLayout}

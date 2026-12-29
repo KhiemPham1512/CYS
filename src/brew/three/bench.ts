@@ -1,11 +1,11 @@
-// Bố cục hình học Bàn đá 3D và quy đổi lớp nước trong ly (TS thuần để test Vitest, không kéo react-native).
+import type { IngredientId } from "../../recipes/ingredients";
 import type { Size } from "../../recipes/types";
 import type { CupLayers } from "../art/cupLayers";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { CUP_FULL_MARK } from "../engine/types";
 
 export const COUNTER_Y = 0.9;
-export const CUP_STAND_Z = 0.3; // gần camera quá thì ly to, lấp cảnh trên màn dọc
+export const CUP_STAND_Z = 0.3;
 
 export type TraySlot = {
   index: number;
@@ -42,13 +42,12 @@ export type CupSegment = {
   y1: number;
   color: string;
   kind: CupSegmentKind;
+  item?: IngredientId;
 };
 
-// Bước lưới khay: ngang 0.38 m và sâu 0.24 m để cả 9 ô nằm gọn trong vùng [-0.6, 0.6] x [-0.35, 0.35].
 const TRAY_STEP_X = 0.38;
 const TRAY_STEP_Z = 0.24;
 
-// Chiều cao ước chừng cho phần thêm không có ml (kem, lát chanh, tấm lót) để hiện rõ trên mặt ly.
 const EXTRA_RATIO = 0.05;
 const LINER_RATIO = 0.015;
 
@@ -100,23 +99,27 @@ export function cupMeshLayers(layers: CupLayers, size: Size): CupSegment[] {
   const segments: CupSegment[] = [];
   let y = 0;
 
-  const push = (dh: number, color: string, kind: CupSegmentKind) => {
+  const push = (
+    dh: number,
+    color: string,
+    kind: CupSegmentKind,
+    item?: IngredientId
+  ) => {
     if (dh <= 0 || y >= height) return;
     const y1 = Math.min(height, y + dh);
     if (y1 <= y) return;
-    segments.push({ y0: y, y1, color, kind });
+    segments.push({ y0: y, y1, color, kind, ...(item && { item }) });
     y = y1;
   };
 
   for (const t of layers.toppings) {
-    push((t.ml / fullMl) * height, INGREDIENT_COLOR[t.item], "topping");
+    push((t.ml / fullMl) * height, INGREDIENT_COLOR[t.item], "topping", t.item);
   }
 
   for (const l of layers.liquids) {
     push((l.ml / fullMl) * height, l.color, "liquid");
   }
 
-  // Đá dâng từ mặt nước hiện tại tới đúng vạch đá trong ly (không cộng dồn vượt vạch).
   if (layers.iceMl > 0) {
     const iceTop = (Math.min(layers.iceMl, fullMl) / fullMl) * height;
     push(iceTop - y, INGREDIENT_COLOR.da, "ice");

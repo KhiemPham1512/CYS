@@ -14,7 +14,7 @@ const smooth = (a: number, b: number, v: number) => {
   const t = clamp01((v - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const hash = (x: number, y: number) => {
+export const hash = (x: number, y: number) => {
   const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
@@ -245,8 +245,12 @@ export function roundedBox([w, h, d]: readonly [number, number, number]) {
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
 
-export function slabGeometry(outer: Rect, thick: number, hole?: Rect) {
-  const bevel = 0.012;
+export function slabGeometry(
+  outer: Rect,
+  thick: number,
+  hole?: Rect,
+  bevel = 0.012
+) {
   const corners = (r: Rect, inset: number) => [
     new THREE.Vector2(r.x0 + inset, -r.z1 + inset),
     new THREE.Vector2(r.x1 - inset, -r.z1 + inset),
@@ -308,4 +312,5 @@ export const CLEAR_LOOK = {
 } as const;
 export const STEEL_LOOK = { metalness: 0.85, roughness: 0.3 } as const;
 export const THIN_STEEL_LOOK = { metalness: 0.3, roughness: 0.35 } as const;
+export const WET_LOOK = { metalness: 0, roughness: 0.28 } as const;
 export const PLASTIC_LOOK = { metalness: 0, roughness: 0.22 } as const;
