@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   recentGroupReceipt,
-  incomingDaysOf,
+  dueOrderDay,
   receiveDayOf,
   incomingByItem,
   businessDay,
@@ -487,23 +487,78 @@ describe("recentGroupReceipt: Nhóm vừa nhận trong 12 giờ", () => {
   });
 });
 
-describe("incomingDaysOf: ngày đơn đang về có món đếm dư", () => {
+describe("dueOrderDay: đơn đáng lẽ đã về mà chưa bấm Nhận hàng", () => {
+  const order = (id: string, placed: string) => ({
+    id,
+    group_id: "g1",
+    placed_at: `${placed}:00+07:00`,
+  });
+  const line = (order_id: string, item_id = "a") => ({
+    id: `l-${order_id}-${item_id}`,
+    order_id,
+    item_id,
+    qty: 6,
+  });
+  const receipt = (order_id: string, at: string) => ({
+    order_line_id: `l-${order_id}-a`,
+    created_at: `${at}:00+07:00`,
+  });
   const orders = [
-    { id: "o1", group_id: "g1", placed_at: "2026-12-07T03:00:00Z" },
-    { id: "o2", group_id: "g1", placed_at: "2026-12-08T03:00:00Z" },
+    order("o26", "2026-12-26T21:20"),
+    order("o27", "2026-12-27T21:41"),
+    order("o28", "2026-12-28T21:38"),
   ];
-  const lines = [
-    { id: "l1", order_id: "o1", item_id: "a", qty: 6 },
-    { id: "l2", order_id: "o2", item_id: "b", qty: 6 },
-  ];
+  const lines = [line("o26"), line("o27"), line("o28"), line("o28", "b")];
+  const first = receipt("o26", "2026-12-28T16:36");
+  const due = (
+    receipts: { order_line_id: string; created_at: string }[],
+    now: string,
+    extra: ReturnType<typeof order>[] = [],
+    items = ["a"]
+  ) =>
+    dueOrderDay(
+      new Set(items),
+      [...orders, ...extra],
+      [...lines, ...extra.map((o) => line(o.id))],
+      receipts,
+      [],
+      `${now}:00+07:00`
+    );
 
-  it("chỉ lấy ngày của đơn chưa nhận có món đó", () => {
+  it("vừa nhận đơn 27/12 hôm nay thì không hỏi đơn 28/12 mới đặt tối qua", () => {
     expect(
-      incomingDaysOf(new Set(["a"]), orders, lines, new Set(), [])
-    ).toEqual(["2026-12-07"]);
+      due([first, receipt("o27", "2026-12-29T19:02")], "2026-12-29T20:40")
+    ).toBeNull();
+  });
+
+  it("đơn 27/12 tới ngày về mà chưa nhận thì hỏi đúng đơn đó", () => {
+    expect(due([first], "2026-12-29T20:40")).toBe("2026-12-28");
+  });
+
+  it("món đếm dư không có trong đơn tới ngày về thì không hỏi", () => {
+    expect(due([first], "2026-12-29T20:40", [], ["b"])).toBeNull();
+  });
+
+  it("đã nhận chuyến hôm nay, đặt đơn mới rồi kiểm lại cũng không hỏi", () => {
     expect(
-      incomingDaysOf(new Set(["a"]), orders, lines, new Set(["l1"]), [])
-    ).toEqual([]);
+      due([first, receipt("o27", "2026-12-29T19:02")], "2026-12-29T22:00", [
+        order("o29", "2026-12-29T21:30"),
+      ])
+    ).toBeNull();
+  });
+
+  it("đơn hôm nay mới nhận một phần thì vẫn hỏi phần còn lại", () => {
+    const rest = [...lines, line("o27", "c")];
+    expect(
+      dueOrderDay(
+        new Set(["c"]),
+        orders,
+        rest,
+        [first, receipt("o27", "2026-12-29T19:02")],
+        [],
+        "2026-12-29T20:40:00+07:00"
+      )
+    ).toBe("2026-12-28");
   });
 });
 

@@ -169,12 +169,16 @@ Lần một Người dùng đặt lại Tồn kho thực tế của một Nguyê
 _Tránh_: sửa kho, cân kho
 
 **Kiểm kho**:
-Lần đếm thực tế nhiều Nguyên vật liệu trên app, chỉ làm khi cần (không bắt buộc hằng ngày); mỗi số đếm là một Điều chỉnh tồn kho. Trước khi lưu, món đếm dư mà còn đơn đang về thì app hỏi hàng đã về chưa; sau khi lưu, món cần Ngày sản xuất bị dư có ô nhập Ngày sản xuất cho phần dư.
+Lần đếm thực tế nhiều Nguyên vật liệu trên app, chỉ làm khi cần (không bắt buộc hằng ngày); mỗi số đếm là một Điều chỉnh tồn kho. Trước khi lưu, món đếm dư mà có đơn đã tới ngày về nhưng chưa nhận thì app hỏi hàng đã về chưa (đơn chưa tới ngày về, hoặc hôm nay đã nhận chuyến của đơn cũ hơn thì không hỏi); sau khi lưu, món cần Ngày sản xuất bị dư có ô nhập Ngày sản xuất cho phần dư.
 _Tránh_: kiểm kê, inventory count
 
 **Đơn đặt hàng**:
 Danh sách Nguyên vật liệu và số lượng quản lý muốn đặt, lập trong app để xuất ảnh gửi cho người đặt hàng.
 _Tránh_: phiếu đặt, order
+
+**AI đề xuất đặt hàng**:
+Số lượng tối thiểu nên đặt hôm nay cho từng Nguyên vật liệu, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Nhóm Đóng gói chưa tính.
+_Tránh_: dự báo, gợi ý
 
 **Ngày của đơn**:
 Ngày mà một Đơn đặt hàng thuộc về (giờ VN): đặt trước 18h và trước khi Kiểm kho trong ngày thì là đơn hôm nay; đặt sau khi đã Kiểm kho, hoặc từ 18h trở đi (kể cả hôm không Kiểm kho), thì là đơn ngày mai. Ảnh của ngày D gồm Đặt hàng = các đơn ngày D, Tồn kho = Hàng đang về của các đơn trước ngày D cộng Tồn kho thực tế. Ngày của đơn chỉ dùng để gom và xếp thứ tự nhận; **chữ ngày hiện cho người dùng** (tab "Đơn ngày dd/mm", câu xác nhận ở Nhận hàng, chip Đang về, Đọc ảnh đơn) là ngày bấm Đặt hàng sớm nhất của các đơn ngày đó, ảnh Xuất in ngày xuất (hôm nay); không phải ngày nhận. Cùng một hôm đặt sáng rồi đặt tối thì đơn tối ghi "dd/mm tối" (user chốt 11/12/2026).

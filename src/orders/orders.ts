@@ -1,6 +1,7 @@
 import { formatDayMonth } from "../stock/expiry";
 import { localDate, localTime } from "../stock/ledger";
 import { round4 } from "../stock/qty";
+import { stockDay } from "../stock/usage";
 import { activeDayOf } from "../ui/activeDay";
 
 export type Order = { id: string; placed_at: string | null };
@@ -300,19 +301,38 @@ export const recentGroupReceipt = (
       Date.parse(nowIso) - Date.parse(b.receivedAt) <= RECENT_GROUP_MS
   ) ?? null;
 
-export const incomingDaysOf = (
+export function dueOrderDay(
   itemIds: Set<string>,
   orders: { id: string; group_id: string; placed_at: string | null }[],
   lines: { id: string; order_id: string; item_id: string; qty: number }[],
-  received: Set<string>,
-  countTimes: string[]
-): string[] => [
-  ...new Set(
-    pendingBlocks(orders, lines, received, countTimes)
-      .filter((b) => b.lines.some((l) => itemIds.has(l.item_id)))
-      .map((b) => b.day)
-  ),
-];
+  receipts: { order_line_id: string; created_at: string }[],
+  countTimes: string[],
+  now: string
+): string | null {
+  const received = new Set(receipts.map((r) => r.order_line_id));
+  const blocks = pendingBlocks(orders, lines, received, countTimes);
+  if (blocks.length === 0) return null;
+  const { day } = blocks[0];
+  const dayOf = new Map(
+    orders.flatMap((o) =>
+      o.placed_at ? [[o.id, businessDay(o.placed_at, countTimes)]] : []
+    )
+  );
+  if (receiveLock(day, [day], [...dayOf.values()]) !== "ok") return null;
+  if (
+    !blocks.some(
+      (b) => b.day === day && b.lines.some((l) => itemIds.has(l.item_id))
+    )
+  )
+    return null;
+  const orderOf = new Map(lines.map((l) => [l.id, l.order_id]));
+  const earlierCameToday = receipts.some(
+    (r) =>
+      stockDay(r.created_at) === stockDay(now) &&
+      (dayOf.get(orderOf.get(r.order_line_id) ?? "") ?? day) < day
+  );
+  return earlierCameToday ? null : day;
+}
 
 export const receiveDayOf = (
   days: string[],

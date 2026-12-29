@@ -42,7 +42,9 @@ import { draftGoneElsewhere, incomingByItem, projectedQty } from "./orders";
 import { DraftSheet } from "./DraftSheet";
 import { orderSheetRows, sheetModelFor } from "./exportSheet";
 import { formatDate } from "../stock/date";
-import { loadReceivingData, subscribeReceiving } from "./receivingApi";
+import { loadReceiptTimes, subscribeReceiving } from "./receivingApi";
+import { withSuggested, type ForecastRow } from "./suggest";
+import { SuggestSheet, type SuggestData } from "./SuggestSheet";
 
 type Props = { branchId: string; branchName: string };
 
@@ -53,9 +55,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
   const [movements, setMovements] = useState<Tables<"stock_movements">[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [lines, setLines] = useState<OrderLineRow[]>([]);
-  const [receivedLineIds, setReceivedLineIds] = useState<Set<string>>(
-    () => new Set()
-  );
+  const [receipts, setReceipts] = useState<SuggestData["receipts"]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -73,6 +73,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
   const dirty = useRef(false); // có số chưa lưu (chỉ đặt khi người dùng gõ)
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [branchSheet, setBranchSheet] = useState<unknown>(null);
   // Mỗi Nhóm nhớ chỗ cuộn riêng (mất khi tắt app hoặc app tự nạp lại); Nhóm chưa mở thì từ đầu.
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -108,7 +109,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
         loadCatalog(branchId),
         loadMovements(branchId),
         loadOrders(branchId),
-        loadReceivingData(branchId),
+        loadReceiptTimes(branchId),
         loadBranchSheet(branchId),
       ]);
       if (request !== latestRequest.current) return;
@@ -117,7 +118,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
       setMovements(movs);
       setOrders(ord.orders);
       setLines(ord.lines);
-      setReceivedLineIds(rec.receivedLineIds);
+      setReceipts(rec);
       setBranchSheet(bs);
       setGroupId((g) => g ?? catalog.groups[0]?.id ?? null);
     } catch {
@@ -144,8 +145,17 @@ export function OrderScreen({ branchId, branchName }: Props) {
 
   const lotsByItem = useMemo(() => stockByItem(movements), [movements]);
   const incoming = useMemo(
-    () => incomingByItem(orders, lines, receivedLineIds),
-    [orders, lines, receivedLineIds]
+    () =>
+      incomingByItem(
+        orders,
+        lines,
+        new Set(receipts.map((r) => r.order_line_id))
+      ),
+    [orders, lines, receipts]
+  );
+  const suggestData = useMemo<SuggestData>(
+    () => ({ groups, items, movements, orders, lines, receipts }),
+    [groups, items, movements, orders, lines, receipts]
   );
   const draft = useMemo(
     () =>
@@ -362,6 +372,74 @@ export function OrderScreen({ branchId, branchName }: Props) {
     });
   };
 
+  const handleApply = (rows: ForecastRow[]) => {
+    if (hasErrors) {
+      setSuggestOpen(false);
+      setMessage("Sửa ô nhập sai trước khi áp dụng đề xuất");
+      return;
+    }
+    const fills = () =>
+      groups.flatMap((g) => {
+        const own = rows.filter((r) => r.groupId === g.id);
+        if (own.length === 0) return [];
+        const order =
+          orders.find((o) => o.group_id === g.id && o.placed_at === null) ??
+          null;
+        const existing =
+          g.id === groupId
+            ? { order: latest.current.draft, lines: latest.current.draftLines }
+            : {
+                order,
+                lines: order
+                  ? lines.filter((l) => l.order_id === order.id)
+                  : [],
+              };
+        const typed =
+          g.id === groupId
+            ? latest.current.wanted
+            : new Map(existing.lines.map((l) => [l.item_id, l.qty]));
+        return [{ id: g.id, existing, ...withSuggested(typed, own) }];
+      });
+    const apply = () => {
+      setSuggestOpen(false);
+      void run(async () => {
+        for (const fill of fills()) {
+          const { error: err } = await saveDraft(
+            branchId,
+            fill.id,
+            fill.existing,
+            fill.wanted,
+            new Set(
+              items
+                .filter((i) => i.group_id === fill.id && !i.is_hidden)
+                .map((i) => i.id)
+            )
+          );
+          if (err)
+            return "Chưa điền hết đề xuất. Kiểm tra mạng rồi áp dụng lại.";
+          if (fill.id === groupId) {
+            dirty.current = false;
+            setInputs(
+              Object.fromEntries(
+                [...fill.wanted].map(([id, qty]) => [id, String(qty)])
+              )
+            );
+          }
+        }
+        setSaveState("saved");
+        return `Đã điền ${rows.length} món vào đơn nháp. Xem lại từng Nhóm rồi bấm Đặt hàng.`;
+      });
+    };
+    const replaced = fills().reduce((sum, f) => sum + f.replaced, 0);
+    if (replaced === 0) return apply();
+    confirmAction({
+      title: "Thay số đã gõ?",
+      message: `${replaced} món trong đơn nháp đang có số khác, sẽ đổi theo đề xuất.`,
+      confirmText: "Áp dụng",
+      onConfirm: apply,
+    });
+  };
+
   const handleDelete = () => {
     if (!draft) return;
     confirmAction({
@@ -489,77 +567,89 @@ export function OrderScreen({ branchId, branchName }: Props) {
       {!online && <Text style={styles.error}>Mất mạng — không lưu được</Text>}
       {message && <Text style={styles.message}>{message}</Text>}
 
-      <ScrollView
-        ref={listRef}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={50}
-        onScroll={rememberScroll}
-        onScrollEndDrag={rememberScroll} // sự kiện cuối có thể bị giới hạn tần suất bỏ qua
-        onMomentumScrollEnd={rememberScroll}
-        onScrollBeginDrag={userScrolled} // chỉ khi tay kéo: Android cũng báo quán tính cho scrollTo của code
-        // Cuộn sớm khi nội dung chưa đủ dài sẽ bị kẹp về chỗ sai: cuộn lại mỗi lần chiều cao đổi.
-        onContentSizeChange={() => {
-          if (restoring.current) restoreScroll();
-        }}
-      >
-        <Text style={styles.section}>{draft ? "Đơn nháp" : "Đơn mới"}</Text>
-        {groupItems.map((item) => {
-          const stock = totalQty(lotsByItem.get(item.id) ?? []);
-          const coming = incoming.get(item.id) ?? 0;
-          const validQty = parsed.values[item.id];
-          const fieldError = parsed.errors[item.id];
-          return (
-            <Pressable
-              key={item.id}
-              style={styles.row}
-              onPress={() => setEditingItemId(item.id)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.name}>
-                {item.name}
-                {item.name_zh ? ` · ${item.name_zh}` : ""}
-              </Text>
-              {/* Trái: số để so (xếp dọc); giữa: số đặt, cột lớn dễ thấy. */}
-              <View style={styles.rowBody}>
-                <View style={styles.stats}>
-                  {[
-                    ["Tồn kho", formatItemQty(item, stock)],
-                    ["Đang về", formatItemQty(item, coming)],
-                    [
-                      "Dự tính",
-                      formatItemQty(item, projectedQty(stock, coming)),
-                    ],
-                  ].map(([label, value]) => (
-                    <View key={label} style={styles.stat}>
-                      <Text style={styles.statLabel}>{label}</Text>
-                      <Text style={styles.statValue}>{value}</Text>
-                    </View>
-                  ))}
+      <View style={styles.listArea}>
+        <ScrollView
+          ref={listRef}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={50}
+          onScroll={rememberScroll}
+          onScrollEndDrag={rememberScroll}
+          onMomentumScrollEnd={rememberScroll}
+          onScrollBeginDrag={userScrolled}
+          onContentSizeChange={() => {
+            if (restoring.current) restoreScroll();
+          }}
+        >
+          <Text style={styles.section}>{draft ? "Đơn nháp" : "Đơn mới"}</Text>
+          {groupItems.map((item) => {
+            const stock = totalQty(lotsByItem.get(item.id) ?? []);
+            const coming = incoming.get(item.id) ?? 0;
+            const validQty = parsed.values[item.id];
+            const fieldError = parsed.errors[item.id];
+            return (
+              <Pressable
+                key={item.id}
+                style={styles.row}
+                onPress={() => setEditingItemId(item.id)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.name}>
+                  {item.name}
+                  {item.name_zh ? ` · ${item.name_zh}` : ""}
+                </Text>
+                <View style={styles.rowBody}>
+                  <View style={styles.stats}>
+                    {[
+                      ["Tồn kho", formatItemQty(item, stock)],
+                      ["Đang về", formatItemQty(item, coming)],
+                      [
+                        "Dự tính",
+                        formatItemQty(item, projectedQty(stock, coming)),
+                      ],
+                    ].map(([label, value]) => (
+                      <View key={label} style={styles.stat}>
+                        <Text style={styles.statLabel}>{label}</Text>
+                        <Text style={styles.statValue}>{value}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  <View style={styles.orderCol}>
+                    <Text style={styles.statLabel}>Đặt</Text>
+                    <Text
+                      style={[
+                        styles.orderQty,
+                        validQty === undefined && styles.orderEmpty,
+                      ]}
+                    >
+                      {validQty === undefined
+                        ? "—"
+                        : formatItemQty(item, validQty)}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.orderCol}>
-                  <Text style={styles.statLabel}>Đặt</Text>
-                  <Text
-                    style={[
-                      styles.orderQty,
-                      validQty === undefined && styles.orderEmpty,
-                    ]}
-                  >
-                    {validQty === undefined
-                      ? "—"
-                      : formatItemQty(item, validQty)}
-                  </Text>
-                </View>
-              </View>
-              {fieldError && (
-                <Text style={styles.fieldError}>{fieldError}</Text>
-              )}
-            </Pressable>
-          );
-        })}
-        {groupItems.length === 0 && (
-          <Text style={styles.meta}>Nhóm này chưa có món.</Text>
-        )}
-      </ScrollView>
+                {fieldError && (
+                  <Text style={styles.fieldError}>{fieldError}</Text>
+                )}
+              </Pressable>
+            );
+          })}
+          {groupItems.length === 0 && (
+            <Text style={styles.meta}>Nhóm này chưa có món.</Text>
+          )}
+        </ScrollView>
+        <Pressable
+          style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}
+          onPress={() => {
+            flush();
+            setSuggestOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="AI đề xuất đặt hàng"
+        >
+          <Text style={styles.bubbleText}>AI</Text>
+        </Pressable>
+      </View>
 
       <View style={styles.footer}>
         <Pressable
@@ -582,6 +672,13 @@ export function OrderScreen({ branchId, branchName }: Props) {
         )}
       </View>
 
+      <SuggestSheet
+        visible={suggestOpen}
+        onClose={() => setSuggestOpen(false)}
+        data={suggestData}
+        disabled={!online || saving || saveState === "saving"}
+        onApply={handleApply}
+      />
       <DraftSheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
@@ -626,6 +723,23 @@ export function OrderScreen({ branchId, branchName }: Props) {
 
 const styles = themedStyles((c: Palette) => ({
   container: { flex: 1, width: "100%" },
+  listArea: { flex: 1 },
+  listContent: { paddingBottom: 80 },
+  bubble: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
+    borderColor: c.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.accentDeep,
+  },
+  pressed: { opacity: 0.8 },
+  bubbleText: { fontSize: 18, fontWeight: "700", color: c.onAccent },
   center: {
     flex: 1,
     alignItems: "center",

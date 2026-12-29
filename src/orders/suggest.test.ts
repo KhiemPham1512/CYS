@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Movement } from "../stock/ledger";
 import { itemUsage, periodDays } from "../stock/usage";
 import {
+  calmSpike,
   forecast,
+  habit,
   leadDays,
   realDemand,
   reviewDays,
@@ -11,6 +13,7 @@ import {
   planQty,
   replay,
   safetyStock,
+  withSuggested,
   type Plan,
   type ReplayData,
 } from "./suggest";
@@ -125,7 +128,7 @@ describe("planQty", () => {
 describe("safetyStock", () => {
   it("món có bán luôn chừa ít nhất 1 đơn vị, món không bán thì không", () => {
     expect(safetyStock(0.4, 0.1, 3)).toBe(1);
-    expect(safetyStock(5, 2, 4)).toBe(4);
+    expect(safetyStock(5, 2, 4)).toBe(5.12);
     expect(safetyStock(0, 0, 3)).toBe(0);
   });
 });
@@ -216,6 +219,45 @@ function steady(item: string, perDay: number): Movement[] {
   ];
 }
 
+describe("calmSpike: một ngày đông đột xuất không kéo mức dùng lên", () => {
+  it("ngày cao nhất bị hạ về bằng ngày cao thứ hai", () => {
+    expect(calmSpike([3, 3, 4, 3, 20, 3, 3])).toEqual([3, 3, 4, 3, 4, 3, 3]);
+  });
+
+  it("đông hai ngày trở lên là nhu cầu thật nên giữ nguyên", () => {
+    const busy = [3, 3, 9, 3, 9, 3, 3];
+    expect(calmSpike(busy)).toEqual(busy);
+  });
+
+  it("món lâu lâu mới dùng thì giữ nguyên", () => {
+    const rare = [0, 0, 0, 1, 0, 0, 0];
+    expect(calmSpike(rare)).toEqual(rare);
+  });
+});
+
+describe("habit: học theo số quán thật sự đặt", () => {
+  it("quán đặt hơn nhiều lần thì tăng theo", () => {
+    expect(habit([2, 2, 0, 3, 2, 2], 4, false)).toBe(2);
+  });
+
+  it("một lần đặt lệch hẳn thì bỏ qua", () => {
+    expect(habit([0, 0, 15, 0, 0, 0], 4, false)).toBe(0);
+  });
+
+  it("chưa đủ 5 lần đặt thì chưa học", () => {
+    expect(habit([3, 3, 3, 3], 4, false)).toBe(0);
+  });
+
+  it("tăng tối đa một ngày dùng, giảm tối đa nửa ngày dùng", () => {
+    expect(habit([9, 9, 9, 9, 9], 4, false)).toBe(4);
+    expect(habit([-9, -9, -9, -9, -9], 4, false)).toBe(-2);
+  });
+
+  it("vừa hết hàng trong 14 ngày thì không giảm", () => {
+    expect(habit([-3, -3, -3, -3, -3], 4, true)).toBe(0);
+  });
+});
+
 describe("learn", () => {
   it("mức dùng là trung bình 14 ngày, bán đều thì không cần dự phòng", () => {
     const usage = new Map([["a", itemUsage(steady("a", 3))]]);
@@ -272,6 +314,24 @@ function data(extra: Movement[] = []): ReplayData {
     receipts: [],
   };
 }
+
+describe("withSuggested: điền đề xuất vào đơn nháp", () => {
+  it("món đề xuất lấy số đề xuất, món khác giữ số đã gõ, đếm số bị thay", () => {
+    const typed = new Map([
+      ["a", 2],
+      ["b", 5],
+      ["c", 4],
+    ]);
+    const { wanted, replaced } = withSuggested(typed, [
+      { itemId: "a", qty: 6 },
+      { itemId: "c", qty: 4 },
+      { itemId: "d", qty: 1 },
+    ]);
+    expect(Object.fromEntries(wanted)).toEqual({ a: 6, b: 5, c: 4, d: 1 });
+    expect(replaced).toBe(1);
+    expect(typed.get("a")).toBe(2);
+  });
+});
 
 describe("replay", () => {
   it("đề xuất từng lần đặt cạnh số quán đặt, bỏ nhóm Đóng gói", () => {
@@ -374,22 +434,38 @@ describe("forecast", () => {
     ...extra,
   });
 
-  it("đoán hôm nay và hai ngày kế, đơn hôm nay tính là hàng đang về của ngày sau", () => {
+  it("chỉ đoán hôm nay, tính từ lần Kiểm kho gần nhất", () => {
     const result = forecast(low(), NOW);
-    expect(result.days).toEqual(["2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(result.day).toBe("2026-12-31");
     expect(result.countedOn).toBe("2026-12-30");
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({
       itemId: "a",
       groupId: "g",
-      have: 7,
+      onHand: 7,
       incoming: 0,
       rate: 3,
+      learned: 0,
+      countedOn: "2026-12-30",
+      qty: 6,
     });
-    expect(result.rows[0].orders.map((o) => o.qty)).toEqual([6, 3, 3]);
   });
 
-  it("đã đặt hôm nay rồi thì hôm nay không đoán đặt thêm", () => {
+  it("Kiểm kho xong hôm nay thì không trừ mức dùng của hôm nay nữa", () => {
+    const base = low();
+    const [row] = forecast(
+      {
+        ...base,
+        movements: [...base.movements, mv("a", "count", 7, "2026-12-31T21:00")],
+      },
+      "2026-12-31T21:05:00+07:00"
+    ).rows;
+    expect(row.countedOn).toBe("2026-12-31");
+    expect(row.onHand).toBe(7);
+    expect(row.qty).toBeLessThan(6);
+  });
+
+  it("đã đặt hôm nay rồi thì không đề xuất đặt thêm", () => {
     const placed = low({
       orders: [
         { id: "o", group_id: "g", placed_at: "2026-12-31T09:00:00+07:00" },
@@ -398,13 +474,11 @@ describe("forecast", () => {
     });
     const [row] = forecast(placed, NOW).rows;
     expect(row.incoming).toBe(6);
-    expect(row.orders.map((o) => o.qty)).toEqual([0, 3, 3]);
+    expect(row.qty).toBe(0);
   });
 
   it("trước 7h sáng vẫn là ngày hôm trước", () => {
-    expect(forecast(low(), "2026-12-31T06:00:00+07:00").days[0]).toBe(
-      "2026-12-30"
-    );
+    expect(forecast(low(), "2026-12-31T06:00:00+07:00").day).toBe("2026-12-30");
   });
 
   it("lần Kiểm kho đã hủy không tính là lần gần nhất", () => {
@@ -416,7 +490,7 @@ describe("forecast", () => {
       NOW
     );
     expect(result.countedOn).toBe("2026-12-30");
-    expect(result.rows[0].have).toBe(7);
+    expect(result.rows[0].onHand).toBe(7);
   });
 
   it("máy chạy chậm giờ vẫn tính lần Kiểm kho vừa lưu", () => {
@@ -427,7 +501,7 @@ describe("forecast", () => {
       NOW
     );
     expect(result.countedOn).toBe("2026-12-31");
-    expect(result.rows[0].have).toBe(1);
+    expect(result.rows[0].onHand).toBe(1);
   });
 
   it("món chưa đủ số liệu thì đếm riêng, nhóm Đóng gói và món ẩn bỏ qua", () => {
@@ -445,6 +519,50 @@ describe("forecast", () => {
     );
     expect(result.rows.map((r) => r.itemId)).toEqual(["a"]);
     expect(result.unknown).toBe(1);
+  });
+
+  it("quán hay đặt nhiều hơn đề xuất thì lần sau tăng theo, còn dư thì vẫn thôi", () => {
+    const base = low();
+    const days = DAYS.slice(-8);
+    const generous: ReplayData = {
+      ...base,
+      movements: DAYS.flatMap((day) => [
+        mv("a", "receive", 3, `${day}T15:00`),
+        mv("a", "count", 12, `${day}T21:00`),
+      ]),
+      orders: days.map((day) => ({
+        id: day,
+        group_id: "g",
+        placed_at: `${day}T21:30:00+07:00`,
+      })),
+      lines: days.map((day) => ({
+        id: `l${day}`,
+        order_id: day,
+        item_id: "a",
+        qty: 3,
+      })),
+      receipts: days.slice(0, -1).map((day, i) => ({
+        order_line_id: `l${day}`,
+        created_at: `${days[i + 1]}T15:00:00+07:00`,
+      })),
+    };
+    const NIGHT = "2026-12-31T21:30:00+07:00";
+    expect(forecast(generous, NIGHT).rows[0]).toMatchObject({
+      qty: 0,
+      learned: 0,
+    });
+    const [row] = forecast(
+      {
+        ...generous,
+        movements: [
+          ...generous.movements,
+          mv("a", "count", 1, "2026-12-31T21:00"),
+        ],
+      },
+      NIGHT
+    ).rows;
+    expect(row.learned).toBe(3);
+    expect(row.qty).toBeGreaterThan(3);
   });
 
   it("quán chưa Kiểm kho lần nào", () => {

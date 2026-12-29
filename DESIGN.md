@@ -52,13 +52,13 @@ User chốt 29/12/2026 sau khi chê bản cũ: rối, bảng không nổi, nút 
 
 ### Mỗi trang trả lời một câu hỏi
 
-| Trang       | Câu hỏi                                            | Thứ nổi nhất              |
-| ----------- | -------------------------------------------------- | ------------------------- |
-| Số liệu     | Món nào dùng nhiều, món nào đang đổi bất thường?   | Bảng món, cột "Mỗi ngày"  |
-| So các quán | Cùng một món, quán nào dùng nhiều hơn?             | Quán cao nhất ở từng dòng |
-| AI đặt hàng | Hôm nay đặt gì, bao nhiêu? Mai và ngày kia ra sao? | Cột "Hôm nay"             |
+| Trang       | Câu hỏi                                          | Thứ nổi nhất              |
+| ----------- | ------------------------------------------------ | ------------------------- |
+| Số liệu     | Món nào dùng nhiều, món nào đang đổi bất thường? | Bảng món, cột "Mỗi ngày"  |
+| So các quán | Cùng một món, quán nào dùng nhiều hơn?           | Quán cao nhất ở từng dòng |
+| AI đặt hàng | Hôm nay đặt gì, bao nhiêu?                       | Cột "Nên đặt"             |
 
-Khác câu hỏi thì khác trang: AI đặt hàng tách khỏi Số liệu vì một bên là việc phải làm hôm nay, một bên là nhìn lại. AI chỉ đoán hôm nay và 2 ngày kế, không có phần xem lại ngày cũ. Quán Mẫu không bao giờ vào Tổng quan hay So các quán.
+Khác câu hỏi thì khác trang: AI đặt hàng tách khỏi Số liệu vì một bên là việc phải làm hôm nay, một bên là nhìn lại. AI chỉ đề xuất cho hôm nay, tính từ lần Kiểm kho gần nhất; không có ngày sau, không có phần xem lại ngày cũ (user chốt lại 29/12/2026). Quán Mẫu không bao giờ vào Tổng quan hay So các quán.
 
 ### Bốn bậc nổi bật
 
@@ -111,7 +111,11 @@ Vào trang dùng đường cong (0, 0, 0.38, 0.9), đổi chỗ dùng (0.2, 0, 0
 
 ### Trạng thái
 
-Đang tải: `Loading`, tên trang và nút lọc vẫn đứng yên. Lỗi khi chưa có số: nêu lỗi và nút Thử lại. Lỗi khi tải lại: giữ số cũ và ghi "đang xem số cũ". Rỗng: nói cần Kiểm kho thêm bao nhiêu ngày. AI đặt hàng: hôm qua chưa Kiểm kho thì có dải vàng báo số có thể lệch.
+Đang tải: `Loading`, tên trang và nút lọc vẫn đứng yên. Lỗi khi chưa có số: nêu lỗi và nút Thử lại. Lỗi khi tải lại: giữ số cũ và ghi "đang xem số cũ". Rỗng: nói cần Kiểm kho thêm bao nhiêu ngày. AI đặt hàng: hôm nay chưa Kiểm kho thì có dải vàng báo số có thể lệch.
+
+### Nút AI ở màn Đặt hàng (app)
+
+Nút tròn 52px chữ "AI" ở góc dưới phải, do user yêu cầu là bong bóng: đây là nút nổi duy nhất trong app, danh sách chừa 80px ở đáy để không che số. Bấm mở màn đề xuất dùng chung bảng với trang AI đặt hàng trên web, cuối màn có nút "Áp dụng tất cả N món". Áp dụng chỉ điền Đơn nháp, không đặt hàng; số người dùng đã gõ mà khác đề xuất thì hỏi trước khi thay.
 
 ### Người dùng bàn phím và trình đọc màn hình
 
