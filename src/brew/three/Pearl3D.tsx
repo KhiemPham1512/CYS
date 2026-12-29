@@ -1,55 +1,20 @@
 import { useMemo } from "react";
-import type { IngredientId } from "../../recipes/ingredients";
-import { INGREDIENT_COLOR } from "../art/palette";
 import { COUNTER_Y } from "./bench";
 import { lidData, useLidSwing } from "./lid";
-import {
-  pearlShadows,
-  PLASTIC_LOOK,
-  roundedBox,
-  STEEL_LOOK,
-  THIN_STEEL_LOOK,
-  WET_LOOK,
-} from "./look";
-import { MeasureCup3D } from "./MeasureCup3D";
+import { pearlShadows, WET_LOOK } from "./look";
+import { Model3D } from "./Model3D";
 import { pearlLayout, type PearlSlot } from "./pearl";
+import {
+  pearlBodyModel,
+  pearlJugModel,
+  pearlLidModel,
+  pearlTableModel,
+} from "./pearlProps";
 import type { PickTarget } from "./pick";
-import { pieceColor, toppingGeometry } from "./pieces";
+import { toppingGeometry } from "./pieces";
+import { ladleModel } from "./props";
 import { PEARL_Z } from "./rig";
 import { Shadows } from "./Room3D";
-
-const STEEL = "#CDD4DA";
-const STEEL_DARK = "#A9B3BC";
-const NAVY = "#2F4A7A";
-const NAVY_LIGHT = "#8FA6C9";
-const TABLE_BODY = "#AEB8C1";
-const TABLE_TOP = "#B4C3CE";
-
-function Sticker({ item, y, z }: { item: IngredientId; y: number; z: number }) {
-  const square = item === "banh_vuong";
-  const dots = square ? 1 : item === "tc_ngu_sac" ? 5 : 3;
-  const step = 0.03;
-  return (
-    <group position={[0, y, z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <mesh>
-        <planeGeometry args={[0.17, 0.056]} />
-        <meshBasicMaterial color="#FFFFFF" />
-      </mesh>
-      {Array.from({ length: dots }, (_, i) => (
-        <mesh key={i} position={[(i - (dots - 1) / 2) * step, 0, 0.002]}>
-          {square ? (
-            <planeGeometry args={[0.036, 0.036]} />
-          ) : (
-            <circleGeometry args={[0.0125, 14]} />
-          )}
-          <meshBasicMaterial
-            color={item === "tc_cu_nang" ? "#D9C9A3" : pieceColor(item, i)}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 type SlotProps = {
   slot: PearlSlot;
@@ -74,7 +39,7 @@ function PearlSlotMesh({ slot, open, closable, reduceMotion }: SlotProps) {
   return (
     <group position={[slot.x, COUNTER_Y, slot.z]}>
       <group userData={{ pick }}>
-        {pot ? <PotBody item={item} /> : <TrayBody item={item} w={w} d={d} />}
+        <Model3D of={pearlBodyModel(slot)} />
         {open ? (
           <mesh
             geometry={
@@ -87,6 +52,7 @@ function PearlSlotMesh({ slot, open, closable, reduceMotion }: SlotProps) {
             <meshStandardMaterial vertexColors {...WET_LOOK} />
           </mesh>
         ) : null}
+        {open && !pot ? <Model3D of={ladleModel()} /> : null}
         <mesh position={[0, h / 2, 0]} visible={false}>
           <boxGeometry args={[w, h, d]} />
         </mesh>
@@ -97,118 +63,12 @@ function PearlSlotMesh({ slot, open, closable, reduceMotion }: SlotProps) {
         userData={lidData(open, closable, pick, lidPick)}
       >
         <group position={[0, 0, d / 2]}>
-          {pot ? <PotLid item={item} /> : <TrayLid item={item} w={w} d={d} />}
+          <Model3D of={pearlLidModel(slot)} />
         </group>
       </group>
     </group>
   );
 }
-
-function PotBody({ item }: { item: IngredientId }) {
-  return (
-    <>
-      <mesh position={[0, 0.095, 0]}>
-        <cylinderGeometry args={[0.195, 0.18, 0.19, 28]} />
-        <meshStandardMaterial color={STEEL} {...STEEL_LOOK} />
-      </mesh>
-      <mesh position={[0, 0.192, 0]}>
-        <cylinderGeometry args={[0.172, 0.172, 0.006, 28]} />
-        <meshStandardMaterial color={INGREDIENT_COLOR[item]} roughness={0.35} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh
-          geometry={roundedBox([0.03, 0.04, 0.09])}
-          key={side}
-          position={[side * 0.202, 0.15, 0]}
-        >
-          <meshStandardMaterial color={NAVY} {...PLASTIC_LOOK} />
-        </mesh>
-      ))}
-    </>
-  );
-}
-
-function PotLid({ item }: { item: IngredientId }) {
-  return (
-    <>
-      <mesh position={[0, 0.022, 0]}>
-        <cylinderGeometry args={[0.2, 0.208, 0.044, 28]} />
-        <meshStandardMaterial color={NAVY} {...PLASTIC_LOOK} />
-      </mesh>
-      <mesh position={[0, 0.044, 0]} scale={[1, 0.24, 1]}>
-        <sphereGeometry args={[0.2, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={NAVY} {...PLASTIC_LOOK} />
-      </mesh>
-      <mesh
-        geometry={roundedBox([0.085, 0.036, 0.02])}
-        position={[0, 0.012, 0.205]}
-      >
-        <meshStandardMaterial color="#F4F6F8" roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.088, -0.05]} rotation={[-0.06, 0, 0]}>
-        <boxGeometry args={[0.13, 0.008, 0.08]} />
-        <meshStandardMaterial color={NAVY_LIGHT} roughness={0.5} />
-      </mesh>
-      <Sticker item={item} y={0.096} z={0.05} />
-    </>
-  );
-}
-
-type TrayPart = { item: IngredientId; w: number; d: number };
-
-function TrayBody({ item, w, d }: TrayPart) {
-  return (
-    <>
-      <mesh
-        geometry={roundedBox([w * 0.88, 0.08, d * 0.86])}
-        position={[0, 0.04, 0]}
-      >
-        <meshStandardMaterial color={STEEL_DARK} {...STEEL_LOOK} />
-      </mesh>
-      <mesh position={[0, 0.078, 0]}>
-        <boxGeometry args={[w * 0.96, 0.008, d * 0.96]} />
-        <meshStandardMaterial color={STEEL} {...STEEL_LOOK} />
-      </mesh>
-      <mesh position={[0, 0.082, 0]}>
-        <boxGeometry args={[w * 0.8, 0.006, d * 0.76]} />
-        <meshStandardMaterial color={INGREDIENT_COLOR[item]} roughness={0.4} />
-      </mesh>
-    </>
-  );
-}
-
-function TrayLid({ item, w, d }: TrayPart) {
-  return (
-    <>
-      <mesh
-        geometry={roundedBox([w * 0.98, 0.012, d * 0.98])}
-        position={[0, 0.008, 0]}
-      >
-        <meshStandardMaterial color={STEEL} {...STEEL_LOOK} />
-      </mesh>
-      <mesh position={[0, 0.016, 0]}>
-        <boxGeometry args={[w * 0.84, 0.006, d * 0.82]} />
-        <meshStandardMaterial color={STEEL} {...THIN_STEEL_LOOK} />
-      </mesh>
-      <mesh position={[0, 0.02, -0.035]}>
-        <cylinderGeometry args={[0.078, 0.078, 0.003, 24]} />
-        <meshStandardMaterial color={STEEL_DARK} {...THIN_STEEL_LOOK} />
-      </mesh>
-      <mesh
-        geometry={roundedBox([0.15, 0.014, 0.02])}
-        position={[0, 0.03, -0.035]}
-      >
-        <meshStandardMaterial color={STEEL} {...THIN_STEEL_LOOK} />
-      </mesh>
-      <Sticker item={item} y={0.022} z={0.082} />
-    </>
-  );
-}
-
-const LADLE_COLOR: Partial<Record<IngredientId, string>> = {
-  tc_cu_nang: "#F1E8D2",
-  tc_duong_den: "#8A4B2B",
-};
 
 export function Pearl3D({
   isOpen,
@@ -224,18 +84,7 @@ export function Pearl3D({
   const shadows = useMemo(() => pearlShadows(layout), [layout]);
   return (
     <group position={[0, 0, PEARL_Z]} rotation={[0, Math.PI, 0]}>
-      <mesh
-        geometry={roundedBox([table.width - 0.06, 0.86, table.depth - 0.06])}
-        position={[0, 0.43, 0]}
-      >
-        <meshStandardMaterial color={TABLE_BODY} roughness={0.5} />
-      </mesh>
-      <mesh
-        geometry={roundedBox([table.width, 0.04, table.depth])}
-        position={[0, COUNTER_Y - 0.02, 0]}
-      >
-        <meshStandardMaterial color={TABLE_TOP} {...STEEL_LOOK} />
-      </mesh>
+      <Model3D of={pearlTableModel(table)} />
       <Shadows spots={shadows} />
       {slots.map((slot) => (
         <PearlSlotMesh
@@ -248,16 +97,7 @@ export function Pearl3D({
       ))}
       {ladles.map((l) => (
         <group key={l.item} position={[l.x, COUNTER_Y, l.z]}>
-          <MeasureCup3D
-            r={0.075}
-            h={0.16}
-            fill={0.55}
-            color={INGREDIENT_COLOR[l.item]}
-          />
-          <mesh position={[0.02, 0.17, -0.02]} rotation={[-0.25, 0, -0.2]}>
-            <boxGeometry args={[0.022, 0.24, 0.01]} />
-            <meshStandardMaterial color={LADLE_COLOR[l.item]} roughness={0.5} />
-          </mesh>
+          <Model3D of={pearlJugModel(l.item)} />
         </group>
       ))}
     </group>

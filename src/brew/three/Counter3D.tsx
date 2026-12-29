@@ -61,17 +61,11 @@ import {
 import type { ZoomItem } from "../play/zoom";
 import { pitcherText, scoopAction, scoopText } from "../play/zones/logic";
 import { Cold3D } from "./Cold3D";
-import { COLD_CUP_OFFSET_X } from "./cold";
-import {
-  benchLayout,
-  COUNTER_Y,
-  CUP_STAND_Z,
-  cupHeight,
-  type BenchLayout,
-} from "./bench";
+import { benchLayout, COUNTER_Y, cupHeight, type BenchLayout } from "./bench";
 import { Cup3D } from "./Cup3D";
+import { cupPlace } from "./cupPlace";
 import { IceBench3D } from "./IceBench3D";
-import { PEARL_CUP, pearlLayout, pearlWorld } from "./pearl";
+import { pearlLayout, pearlWorld } from "./pearl";
 import { Pearl3D } from "./Pearl3D";
 import {
   isTargetOpen,
@@ -91,9 +85,8 @@ import {
   nextZone,
   projectToScreen,
   TEA_ZONE,
-  ZONE_X,
 } from "./rig";
-import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
+import { pitcherFill, teaLayout } from "./tea";
 import { Room3D } from "./Room3D";
 import { SmoothEdges } from "./SmoothEdges";
 import { Tea3D } from "./Tea3D";
@@ -504,24 +497,16 @@ export function Counter3D({
   ).current;
 
   const selectedCup = state.cups.find((c) => c.id === state.selectedCupId);
-  const shelfSpot = benchLayout().cupSpot;
-  const [cupX, cupY, cupZ] = back
-    ? pearlWorld(PEARL_CUP.x, COUNTER_Y, PEARL_CUP.z)
-    : zone === COLD_ZONE
-      ? [ZONE_X[zone] + COLD_CUP_OFFSET_X, COUNTER_Y, CUP_STAND_Z]
-      : zone === TEA_ZONE
-        ? [ZONE_X[zone] + TEA_CUP_OFFSET_X, COUNTER_Y, TEA_CUP_Z]
-        : [shelfSpot.x, shelfSpot.y, shelfSpot.z];
+  const cupAt = cupPlace(width / Math.max(1, height), zone, back);
   const hasCup = selectedCup !== undefined && !selectedCup.sealed;
   const mix = pitcherFill(selectedCup?.pitcher ?? []);
 
-  /** Miệng và đáy ly trên màn (camera đã đứng yên ở khu hiện tại). */
   const cupOnScreen = () => {
     const pose = cameraFor(width / Math.max(1, height), zone, back);
-    const h = cupHeight(selectedCup?.size ?? "M");
+    const h = cupHeight(selectedCup?.size ?? "M") * cupAt.scale;
     const at = (y: number) =>
-      projectToScreen([cupX, y, cupZ], pose, width, height);
-    return { top: at(cupY + h), bottom: at(cupY) };
+      projectToScreen([cupAt.x, y, cupAt.z], pose, width, height);
+    return { top: at(cupAt.y + h), bottom: at(cupAt.y) };
   };
   const near = (
     x: number,
@@ -928,9 +913,7 @@ export function Counter3D({
           {selectedCup ? (
             <Cup3D
               cup={selectedCup}
-              x={cupX}
-              y={cupY}
-              z={cupZ}
+              at={cupAt}
               glow={
                 (dragging !== undefined ||
                   hand !== undefined ||

@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { COUNTER_Y, type BenchLayout } from "./bench";
 import type { ColdLayout } from "./cold";
 import type { PearlLayout } from "./pearl";
@@ -49,29 +48,12 @@ export function shadowPixels(): Pixels {
   });
 }
 
-const BRICK_W = 64;
-const BRICK_H = 32;
-const BRICK: Rgb = [200, 228, 218];
-const JOINT: Rgb = [238, 245, 241];
-
-export function brickPixels(): Pixels {
-  return paint(BRICK_W * 2, BRICK_H * 2, (px, py) => {
-    const row = Math.floor(py / BRICK_H);
-    const sx = (px + row * (BRICK_W / 2)) % (BRICK_W * 2);
-    const x = sx % BRICK_W;
-    const y = py % BRICK_H;
-    if (x < 2 || y < 2) return JOINT;
-    const shade = (hash(Math.floor(sx / BRICK_W), row) - 0.5) * 8;
-    const bevel = y > BRICK_H - 4 ? 10 : y < 5 ? -12 : 0;
-    return BRICK.map((v) => Math.min(255, Math.round(v + shade + bevel)));
-  });
-}
-
-export function stonePixels(): Pixels {
+export function brushedPixels(): Pixels {
   return paint(128, 128, (x, y) => {
-    const chip = hash(x >> 1, y >> 1);
-    const v = 244 + (hash(x, y) - 0.5) * 8 - (chip > 0.955 ? 24 : 0);
-    return [v, v - 3, v - 8].map(Math.round);
+    const v = Math.round(
+      238 + (hash(y, 3) - 0.5) * 12 + (hash(x, y) - 0.5) * 4
+    );
+    return [v, v, v];
   });
 }
 
@@ -85,7 +67,7 @@ export function roomPixels(): Pixels {
     const u = x / width;
     const pane = Math.abs(((u * 3 + 0.2) % 1) - 0.5) < 0.13;
     if (pane && v > 0.46 && v < 0.66) return [250, 252, 255];
-    const strip = Math.abs(((u * 4) % 1) - 0.5) < 0.3;
+    const strip = Math.abs(((u * 4) % 1) - 0.5) < 0.16;
     if (strip && v > 0.7 && v < 0.82) return [255, 252, 244];
     const low = smooth(0.42, 0.52, v);
     const high = smooth(0.6, 0.95, v);
@@ -117,10 +99,9 @@ const once = <T>(make: () => T) => {
 };
 
 export const shadowTexture = once(() => toTexture(shadowPixels()));
-export const brickTexture = once(() => toTexture(brickPixels(), true));
-export const stoneTexture = once(() => {
-  const t = toTexture(stonePixels(), true);
-  t.repeat.set(2.5, 2.5);
+export const brushedTexture = once(() => {
+  const t = toTexture(brushedPixels(), true);
+  t.repeat.set(2, 3);
   return t;
 });
 export const roomTexture = once(() => {
@@ -188,17 +169,15 @@ const slab = (
 
 export function benchShadows(l: BenchLayout): ShadowSpot[] {
   const board = l.shelf.y + 0.015;
-  const { sauceDrawer: s, cupRack: r } = l;
+  const { cupRack: r } = l;
   return [
-    disc(l.cupStacks.M, board, 0.07),
-    disc(l.cupStacks.L, board, 0.08),
+    slab(l.cupStacks.M, board, 0.3, 0.26),
+    slab(l.cupStacks.L, board, 0.3, 0.26),
     disc(l.socola, board, 0.05),
     disc(l.pitcher, board, 0.07),
     disc(l.water, board, 0.08),
-    slab(l.shelf, COUNTER_Y, l.shelf.width * 0.8, 0.3),
-    slab(l.iceBin, COUNTER_Y, 0.44, 0.44),
-    slab({ x: s.x, z: 0.05 }, COUNTER_Y, 0.58, 0.58),
-    slab(r, COUNTER_Y, 0.34, 0.13),
+    slab({ x: 0, z: -0.42 }, COUNTER_Y, l.shelf.width * 0.72, 0.28),
+    slab(r, COUNTER_Y, 0.44, 0.25),
   ];
 }
 
@@ -248,7 +227,7 @@ export type Rect = { x0: number; x1: number; z0: number; z1: number };
 export function slabGeometry(
   outer: Rect,
   thick: number,
-  hole?: Rect,
+  holes: readonly Rect[] = [],
   bevel = 0.012
 ) {
   const corners = (r: Rect, inset: number) => [
@@ -258,7 +237,8 @@ export function slabGeometry(
     new THREE.Vector2(r.x0 + inset, -r.z0 - inset),
   ];
   const shape = new THREE.Shape(corners(outer, bevel));
-  if (hole) shape.holes.push(new THREE.Path(corners(hole, -bevel)));
+  for (const hole of holes)
+    shape.holes.push(new THREE.Path(corners(hole, -bevel)));
   return new THREE.ExtrudeGeometry(shape, {
     depth: thick - bevel * 2,
     bevelThickness: bevel,
@@ -267,38 +247,6 @@ export function slabGeometry(
   })
     .rotateX(-Math.PI / 2)
     .translate(0, bevel, 0);
-}
-
-export function cupShell(
-  rTop: number,
-  rBottom: number,
-  h: number,
-  segments = 24
-) {
-  const lip = rTop * 0.045;
-  const profile = [
-    [rBottom, 0],
-    [rTop, h - lip * 2],
-    [rTop + lip, h - lip * 1.6],
-    [rTop + lip * 1.2, h - lip * 0.6],
-    [rTop + lip * 0.5, h],
-    [rTop - lip * 0.3, h - lip * 0.6],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  return new THREE.LatheGeometry(profile, segments);
-}
-
-export function cupStackGeometry(
-  rTop: number,
-  rBottom: number,
-  h: number,
-  step: number,
-  count: number
-) {
-  return mergeGeometries(
-    Array.from({ length: count }, (_, i) =>
-      cupShell(rTop, rBottom, h, 16).translate(0, i * step, 0)
-    )
-  );
 }
 
 export const CLEAR_LOOK = {
@@ -311,6 +259,4 @@ export const CLEAR_LOOK = {
   side: THREE.DoubleSide,
 } as const;
 export const STEEL_LOOK = { metalness: 0.85, roughness: 0.3 } as const;
-export const THIN_STEEL_LOOK = { metalness: 0.3, roughness: 0.35 } as const;
 export const WET_LOOK = { metalness: 0, roughness: 0.28 } as const;
-export const PLASTIC_LOOK = { metalness: 0, roughness: 0.22 } as const;

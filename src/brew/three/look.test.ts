@@ -3,15 +3,12 @@ import { benchLayout, COUNTER_Y } from "./bench";
 import { coldLayout } from "./cold";
 import {
   benchShadows,
-  brickPixels,
+  brushedPixels,
   coldShadows,
-  cupShell,
-  cupStackGeometry,
   pearlShadows,
   roomPixels,
   shadowGeometry,
   shadowPixels,
-  stonePixels,
   teaShadows,
 } from "./look";
 import { pearlLayout } from "./pearl";
@@ -66,24 +63,6 @@ describe("shadowGeometry", () => {
   });
 });
 
-describe("ly nhựa", () => {
-  it("vỏ ly đứng trên đáy, miệng có viền loe ra ngoài thành ly", () => {
-    const g = cupShell(0.1, 0.07, 0.3);
-    g.computeBoundingBox();
-    expect(g.boundingBox!.min.y).toBeCloseTo(0);
-    expect(g.boundingBox!.max.y).toBeCloseTo(0.3);
-    expect(g.boundingBox!.max.x).toBeGreaterThan(0.1);
-  });
-
-  it("chồng ly gộp thành một lưới, mỗi ly nhô lên một nấc", () => {
-    const one = cupShell(0.1, 0.07, 0.3, 16).getAttribute("position").count;
-    const g = cupStackGeometry(0.1, 0.07, 0.3, 0.02, 4);
-    expect(g.getAttribute("position").count).toBe(one * 4);
-    g.computeBoundingBox();
-    expect(g.boundingBox!.max.y).toBeCloseTo(0.36);
-  });
-});
-
 describe("chỗ đặt bóng theo bố cục từng khu", () => {
   const under = (
     spots: ReturnType<typeof benchShadows>,
@@ -98,7 +77,7 @@ describe("chỗ đặt bóng theo bố cục từng khu", () => {
         s.y < y + 0.02
     );
 
-  it("Bàn đá: vật trên kệ, thùng đá và cúp đong", () => {
+  it("Bàn đá: vật trên kệ và khay ca đong", () => {
     const l = benchLayout();
     const spots = benchShadows(l);
     const board = l.shelf.y + 0.015;
@@ -110,7 +89,7 @@ describe("chỗ đặt bóng theo bố cục từng khu", () => {
       l.water,
     ])
       expect(under(spots, v, board)).toBe(true);
-    expect(under(spots, l.iceBin, COUNTER_Y)).toBe(true);
+    expect(under(spots, l.cupRack, COUNTER_Y)).toBe(true);
   });
 
   it("Tủ lạnh: mỗi món trên kệ; tủ trà: máy ép và ca trà; bàn trân châu: mỗi nồi, khay, ca", () => {
@@ -127,22 +106,16 @@ describe("chỗ đặt bóng theo bố cục từng khu", () => {
 });
 
 describe("họa tiết lặp", () => {
-  it("gạch tường: có mạch sáng hơn mặt gạch, đục hoàn toàn", () => {
-    const { data, width, height } = brickPixels();
-    const face = pixel(data, width, width / 4, height / 4);
-    const joint = pixel(data, width, width / 4, 0);
-    expect(joint[1] - face[1]).toBeGreaterThan(8);
-    for (let i = 3; i < data.length; i += 4) expect(data[i]).toBe(255);
-  });
-
-  it("mặt đá: vân nhẹ, không loang quá 40 mức", () => {
-    const { data } = stonePixels();
+  it("inox xước: vân ngang nhẹ, xám trung tính, đục hoàn toàn", () => {
+    const { data } = brushedPixels();
     let [min, max] = [255, 0];
     for (let i = 0; i < data.length; i += 4) {
       min = Math.min(min, data[i]);
       max = Math.max(max, data[i]);
+      expect(data[i + 1]).toBe(data[i]);
+      expect(data[i + 3]).toBe(255);
     }
-    expect(max).toBeGreaterThan(min);
+    expect(max - min).toBeGreaterThan(8);
     expect(max - min).toBeLessThanOrEqual(40);
   });
 

@@ -325,7 +325,7 @@ export function panGeometry(w: number, h: number, d: number) {
       z0: inset - d / 2,
       z1: d / 2 - inset,
     });
-    const rim = slabGeometry(at(0), PAN_DEEP, at(PAN_WALL), 0.003).translate(
+    const rim = slabGeometry(at(0), PAN_DEEP, [at(PAN_WALL)], 0.003).translate(
       0,
       -PAN_DEEP,
       0
@@ -338,14 +338,6 @@ export function panGeometry(w: number, h: number, d: number) {
   });
 }
 export const PAN_FLOOR = -PAN_DEEP;
-
-export const iceBinWalls = () =>
-  cached("thung-da", () => {
-    const at = (r: number) => ({ x0: -r, x1: r, z0: -r, z1: r });
-    const walls = slabGeometry(at(0.21), 0.1, at(0.18), 0.008);
-    const floor = new THREE.BoxGeometry(0.4, 0.05, 0.4).translate(0, 0.025, 0);
-    return mergeGeometries([flat(walls), flat(floor)]);
-  });
 
 const FLOAT_DEEP = 0.045;
 const FLOAT_OVER = 0.012;

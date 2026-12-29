@@ -2,45 +2,26 @@ import { useEffect, useMemo } from "react";
 import { cupLayers } from "../art/cupLayers";
 import type { Cup } from "../engine/types";
 import { GAME } from "../play/gameTheme";
-import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
-import { CLEAR_LOOK, cupShell, WET_LOOK } from "./look";
+import { CUP_SIZE, cupMeshLayers } from "./bench";
+import type { CupPlace } from "./cupPlace";
+import { cupModel } from "./cupShape";
+import { WET_LOOK } from "./look";
+import { Model3D } from "./Model3D";
 import { cupContents } from "./pieces";
 import { Shadows } from "./Room3D";
 
-export type Cup3DProps = {
-  cup: Cup;
-  x: number;
-  y?: number;
-  z?: number;
-  glow?: boolean;
-};
+export type Cup3DProps = { cup: Cup; at: CupPlace; glow?: boolean };
 
-const CUP_RADII = {
-  M: { bottom: 0.11, top: 0.145 },
-  L: { bottom: 0.13, top: 0.175 },
-} as const;
-
-const CUP_SHELL = {
-  M: cupShell(CUP_RADII.M.top, CUP_RADII.M.bottom, cupHeight("M")),
-  L: cupShell(CUP_RADII.L.top, CUP_RADII.L.bottom, cupHeight("L")),
-};
 const cupShadow = (r: number) => [
   { x: 0, y: 0.005, z: r * 0.12, w: r * 3.2, d: r * 3, round: true },
 ];
 const CUP_SHADOW = {
-  M: cupShadow(CUP_RADII.M.bottom),
-  L: cupShadow(CUP_RADII.L.bottom),
+  M: cupShadow(CUP_SIZE.M.bottom),
+  L: cupShadow(CUP_SIZE.L.bottom),
 };
 
-export function Cup3D({
-  cup,
-  x,
-  y = COUNTER_Y,
-  z = CUP_STAND_Z,
-  glow,
-}: Cup3DProps) {
-  const height = cupHeight(cup.size);
-  const { bottom, top } = CUP_RADII[cup.size];
+export function Cup3D({ cup, at, glow }: Cup3DProps) {
+  const { height, top } = CUP_SIZE[cup.size];
 
   const { layers, contents } = useMemo(() => {
     const computed = cupLayers(cup);
@@ -48,7 +29,7 @@ export function Cup3D({
       layers: computed,
       contents: cupContents(
         cupMeshLayers(computed, cup.size),
-        { ...CUP_RADII[cup.size], height: cupHeight(cup.size) },
+        CUP_SIZE[cup.size],
         computed.iceMl > 0
       ),
     };
@@ -59,7 +40,7 @@ export function Cup3D({
   );
 
   return (
-    <group position={[x, y, z]}>
+    <group position={[at.x, at.y, at.z]} scale={at.scale}>
       <Shadows spots={CUP_SHADOW[cup.size]} />
       {glow ? (
         <>
@@ -84,9 +65,7 @@ export function Cup3D({
         </mesh>
       ))}
 
-      <mesh geometry={CUP_SHELL[cup.size]}>
-        <meshStandardMaterial {...CLEAR_LOOK} />
-      </mesh>
+      <Model3D of={cupModel(cup.size)} />
 
       {layers.sealed && (
         <mesh position={[0, height + 0.002, 0]}>

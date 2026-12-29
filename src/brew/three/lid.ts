@@ -6,14 +6,20 @@ import type { PickTarget } from "./pick";
 const LID_OPEN_RAD = -1.9;
 const DAMP_LAMBDA = 10;
 
-export function useLidSwing(open: boolean, reduceMotion: boolean) {
+export function useLidSwing(
+  open: boolean,
+  reduceMotion: boolean,
+  axis: "x" | "y" | "z" = "x",
+  openRad = LID_OPEN_RAD
+) {
   const ref = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (!ref.current) return;
-    const target = open ? LID_OPEN_RAD : 0;
-    ref.current.rotation.x = reduceMotion
+    const target = open ? openRad : 0;
+    const now = ref.current.rotation;
+    now[axis] = reduceMotion
       ? target
-      : THREE.MathUtils.damp(ref.current.rotation.x, target, DAMP_LAMBDA, dt);
+      : THREE.MathUtils.damp(now[axis], target, DAMP_LAMBDA, dt);
   });
   return ref;
 }

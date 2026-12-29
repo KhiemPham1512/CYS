@@ -1,32 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { INGREDIENTS, type IngredientId } from "../../recipes/ingredients";
 import { itemsAt } from "../play/zones/logic";
-import { COUNTER_Y, CUP_STAND_Z } from "./bench";
+import { COUNTER_Y } from "./bench";
 import {
-  COLD_CUP_OFFSET_X,
   COLD_SHAPE_SIZE,
   coldLayout,
   type ColdShape,
   type ColdSlot,
 } from "./cold";
-import { ZONE_X } from "./rig";
 
 const EXPECTED_SHAPES: Partial<Record<IngredientId, ColdShape>> = {
   hat_sen: "tray",
   mut_nho: "tray",
   pudding_pho_mai: "tray",
   tep_cam: "tray",
-  ca_phe: "bigJug",
-  sua_tuoi: "handleJug",
-  sua_dac: "can",
+  ca_phe: "beaker",
+  sua_tuoi: "milk",
+  sua_dac: "squareBottle",
   cot_nho: "bottle",
-  chanh_day: "jar",
-  nuoc_cam: "jar",
+  chanh_day: "squareBottle",
+  nuoc_cam: "squareBottle",
   kem_cheese: "steel",
-  khoai_mon: "box",
-  pudding_suong_sao: "smallBox",
-  lat_chanh: "smallBox",
-  kem_vani: "tub",
+  khoai_mon: "cup",
+  pudding_suong_sao: "bowls",
+  lat_chanh: "jar",
+  kem_vani: "iceCream",
 };
 
 describe("coldLayout", () => {
@@ -116,7 +114,6 @@ describe("coldLayout", () => {
     const innerX0 = freezer.x - freezer.width / 2 + freezer.wall;
     const innerX1 = freezer.x + freezer.width / 2 - freezer.wall;
     const innerZ0 = freezer.z - freezer.depth / 2 + freezer.wall;
-    // Gờ trước (chỗ ly đứng) là khối đặc: lòng tủ dừng ở mép sau của gờ.
     const innerZ1 =
       freezer.z + freezer.depth / 2 - freezer.ledgeDepth - freezer.wall;
 
@@ -149,22 +146,13 @@ describe("coldLayout", () => {
     }
   });
 
-  it("tủ lạnh bên trái tủ đông, không chồng; gờ trước tủ đông đỡ được đáy ly ở khu 0", () => {
+  it("tủ lạnh bên trái tủ đông, không chồng; mặt tủ đông ngang mặt quầy", () => {
     const { freezer, fridge } = coldLayout();
 
     expect(fridge.x + fridge.width / 2).toBeLessThan(
       freezer.x - freezer.width / 2
     );
     expect(freezer.height).toBe(COUNTER_Y);
-
-    // Ly khu 0 đứng ở x = ZONE_X[0] + COLD_CUP_OFFSET_X, z = CUP_STAND_Z; đáy ly bán kính 0.13 (L).
-    const cupX = ZONE_X[0] + COLD_CUP_OFFSET_X;
-    const ledgeZ0 = freezer.z + freezer.depth / 2 - freezer.ledgeDepth;
-    const ledgeZ1 = freezer.z + freezer.depth / 2;
-    expect(cupX - 0.13).toBeGreaterThanOrEqual(freezer.x - freezer.width / 2);
-    expect(cupX + 0.13).toBeLessThanOrEqual(freezer.x + freezer.width / 2);
-    expect(CUP_STAND_Z - 0.13).toBeGreaterThanOrEqual(ledgeZ0);
-    expect(CUP_STAND_Z + 0.13).toBeLessThanOrEqual(ledgeZ1);
   });
 
   it("vùng chạm mỗi món phủ cả món và không chồng vùng chạm món khác cùng kệ", () => {

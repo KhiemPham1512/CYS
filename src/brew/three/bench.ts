@@ -6,6 +6,13 @@ import { CUP_FULL_MARK } from "../engine/types";
 
 export const COUNTER_Y = 0.9;
 export const CUP_STAND_Z = 0.3;
+export const CUP_SIZE: Record<
+  Size,
+  { top: number; bottom: number; height: number }
+> = {
+  M: { top: 0.11, bottom: 0.077, height: 0.31 },
+  L: { top: 0.122, bottom: 0.084, height: 0.38 },
+};
 
 export type TraySlot = {
   index: number;
@@ -22,7 +29,7 @@ export type BenchLayout = {
     x: number;
     y: number;
     z: number;
-    openDz: number;
+    openRad: number;
     bottleLiftY: number;
   };
   iceBin: { x: number; y: number; z: number };
@@ -72,7 +79,7 @@ export function benchLayout(): BenchLayout {
       x: -1.05,
       y: COUNTER_Y,
       z: 0,
-      openDz: 0.42,
+      openRad: 1.8,
       bottleLiftY: 0.18,
     },
     iceBin: { x: 1.05, y: COUNTER_Y, z: 0 },
@@ -89,9 +96,7 @@ export function benchLayout(): BenchLayout {
   };
 }
 
-export function cupHeight(size: Size): number {
-  return size === "L" ? 0.52 : 0.42;
-}
+export const cupHeight = (size: Size): number => CUP_SIZE[size].height;
 
 export function cupMeshLayers(layers: CupLayers, size: Size): CupSegment[] {
   const height = cupHeight(size);

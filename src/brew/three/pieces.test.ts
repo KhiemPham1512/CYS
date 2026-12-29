@@ -5,7 +5,6 @@ import {
   cupContents,
   cupIceGeometry,
   cupToppingGeometry,
-  iceBinWalls,
   iceGeometry,
   liquidGeometry,
   PAN_FLOOR,
@@ -136,7 +135,7 @@ describe("khay và thùng đá", () => {
     expect(b.max.z).toBeCloseTo(0.095);
   });
 
-  it("nhìn từ trên xuống thấy lòng khay, lòng thùng đá (không bị bịt)", () => {
+  it("nhìn từ trên xuống thấy lòng khay (không bị bịt)", () => {
     const depthAt = (g: BufferGeometry, x: number) => {
       const down = new Raycaster(new Vector3(x, 1, 0), new Vector3(0, -1, 0));
       return down.intersectObject(new Mesh(g))[0].point.y;
@@ -145,8 +144,6 @@ describe("khay và thùng đá", () => {
     expect(depthAt(pan, 0)).toBeCloseTo(PAN_FLOOR);
     expect(depthAt(pan, 0.14)).toBeCloseTo(PAN_FLOOR);
     expect(depthAt(pan, 0.153)).toBeCloseTo(0);
-    expect(depthAt(iceBinWalls(), 0)).toBeCloseTo(0.05);
-    expect(depthAt(iceBinWalls(), 0.195)).toBeCloseTo(0.1);
   });
 
   it("đá trong thùng không nhô quá miệng thùng", () => {

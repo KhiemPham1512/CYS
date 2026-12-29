@@ -1,6 +1,5 @@
-import * as THREE from "three";
-
-const MARK = "#5E5674";
+import { Model3D } from "./Model3D";
+import { beakerModel } from "./props";
 
 export function MeasureCup3D({
   r,
@@ -22,22 +21,7 @@ export function MeasureCup3D({
           <meshStandardMaterial color={color} roughness={0.4} />
         </mesh>
       ) : null}
-      <mesh position={[0, h / 2, 0]}>
-        <cylinderGeometry args={[r, r * 0.84, h, 16, 1, true]} />
-        <meshStandardMaterial
-          color="#FFFFFF"
-          transparent
-          opacity={0.5}
-          roughness={0.1}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-          forceSinglePass
-        />
-      </mesh>
-      <mesh position={[0, h * 0.5, 0]}>
-        <cylinderGeometry args={[r * 0.94, r * 0.94, 0.006, 16, 1, true]} />
-        <meshStandardMaterial color={MARK} />
-      </mesh>
+      <Model3D of={beakerModel(r, h)} />
     </group>
   );
 }
