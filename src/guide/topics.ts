@@ -102,7 +102,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Tờ gửi nhà cung cấp",
-            text: 'Chọn Đơn đặt hàng hoặc Tồn kho dự tính, gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
+            text: 'Chọn tab Đặt hàng hoặc Tồn kho (dự tính, gồm hàng đang về), gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
             video: "export",
           },
           {

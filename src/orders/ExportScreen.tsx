@@ -60,8 +60,8 @@ type Kind = "order" | "stock";
 
 const NAMES_KEY = "cys.orderer-names";
 const TAB_NAME = {
-  order: "Đơn đặt hàng",
-  stock: "Tồn kho dự tính",
+  order: "Đặt hàng",
+  stock: "Tồn kho",
   tea: "Trà",
 };
 
