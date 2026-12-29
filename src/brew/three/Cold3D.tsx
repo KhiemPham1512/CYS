@@ -4,7 +4,9 @@ import * as THREE from "three";
 import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { coldLayout, type ColdLayout, type ColdSlot } from "./cold";
+import { coldShadows, PLASTIC_LOOK, roundedBox, STEEL_LOOK } from "./look";
 import type { PickTarget } from "./pick";
+import { Shadows } from "./Room3D";
 
 export type Cold3DProps = {
   isOpen: (t: PickTarget) => boolean;
@@ -60,29 +62,41 @@ function FreezerMesh({
     <group>
       {/* Thân tủ đông đặc (block): chặn tia chạm vào gờ/vách đi xuyên tới hộp kem khi nắp đóng */}
       <group position={[freezer.x, 0, freezer.z]} userData={{ block: true }}>
-        <mesh position={[0, freezer.floorY / 2, 0]}>
-          <boxGeometry args={[freezer.width, freezer.floorY, freezer.depth]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([freezer.width, freezer.floorY, freezer.depth])}
+          position={[0, freezer.floorY / 2, 0]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
-        <mesh position={[-halfSideX, wallY, cavityZ]}>
-          <boxGeometry args={[freezer.wall, wallH, cavityD]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([freezer.wall, wallH, cavityD])}
+          position={[-halfSideX, wallY, cavityZ]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
-        <mesh position={[halfSideX, wallY, cavityZ]}>
-          <boxGeometry args={[freezer.wall, wallH, cavityD]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([freezer.wall, wallH, cavityD])}
+          position={[halfSideX, wallY, cavityZ]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
-        <mesh position={[0, wallY, -freezer.depth / 2 + freezer.wall / 2]}>
-          <boxGeometry args={[innerW, wallH, freezer.wall]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([innerW, wallH, freezer.wall])}
+          position={[0, wallY, -freezer.depth / 2 + freezer.wall / 2]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
         {/* Gờ đặc phía trước: ly đang làm đứng ở đây (mặt trên = mặt quầy) */}
-        <mesh position={[0, wallY, ledgeZ]}>
-          <boxGeometry args={[freezer.width, wallH, freezer.ledgeDepth]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([freezer.width, wallH, freezer.ledgeDepth])}
+          position={[0, wallY, ledgeZ]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
-        <mesh position={[0, freezer.height + 0.01, ledgeZ]}>
-          <boxGeometry args={[freezer.width, 0.02, freezer.ledgeDepth]} />
+        <mesh
+          geometry={roundedBox([freezer.width, 0.02, freezer.ledgeDepth])}
+          position={[0, freezer.height + 0.01, ledgeZ]}
+        >
           <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
         </mesh>
       </group>
@@ -103,9 +117,11 @@ function FreezerMesh({
             depthWrite={false}
           />
         </mesh>
-        <mesh position={[0, 0.032, cavityD - 0.05]}>
-          <boxGeometry args={[0.2, 0.016, 0.03]} />
-          <meshStandardMaterial color={FRIDGE_TRIM_COLOR} roughness={0.35} />
+        <mesh
+          geometry={roundedBox([0.2, 0.016, 0.03])}
+          position={[0, 0.032, cavityD - 0.05]}
+        >
+          <meshStandardMaterial color={FRIDGE_TRIM_COLOR} {...STEEL_LOOK} />
         </mesh>
       </group>
     </group>
@@ -156,21 +172,29 @@ function FridgeDoor({
         fridge.hinge.z,
       ]}
     >
-      <mesh position={[side * (frameW / 2), midY, z]}>
-        <boxGeometry args={[frameW, doorH, thickness]} />
-        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([frameW, doorH, thickness])}
+        position={[side * (frameW / 2), midY, z]}
+      >
+        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} {...STEEL_LOOK} />
       </mesh>
-      <mesh position={[side * (width - frameW / 2), midY, z]}>
-        <boxGeometry args={[frameW, doorH, thickness]} />
-        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([frameW, doorH, thickness])}
+        position={[side * (width - frameW / 2), midY, z]}
+      >
+        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} {...STEEL_LOOK} />
       </mesh>
-      <mesh position={[cx, y1 - frameW / 2, z]}>
-        <boxGeometry args={[width - frameW * 2, frameW, thickness]} />
-        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([width - frameW * 2, frameW, thickness])}
+        position={[cx, y1 - frameW / 2, z]}
+      >
+        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} {...STEEL_LOOK} />
       </mesh>
-      <mesh position={[cx, y0 + frameW / 2, z]}>
-        <boxGeometry args={[width - frameW * 2, frameW, thickness]} />
-        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([width - frameW * 2, frameW, thickness])}
+        position={[cx, y0 + frameW / 2, z]}
+      >
+        <meshStandardMaterial color={FRIDGE_TRIM_COLOR} {...STEEL_LOOK} />
       </mesh>
       <mesh position={[cx, midY, z]}>
         <boxGeometry args={[width - frameW * 2, doorH - frameW * 2, 0.014]} />
@@ -183,13 +207,11 @@ function FridgeDoor({
         />
       </mesh>
       {/* Tay nắm dọc ở mép giữa tủ */}
-      <mesh position={[side * (width - 0.05), midY, thickness + 0.018]}>
-        <boxGeometry args={[0.022, 0.32, 0.028]} />
-        <meshStandardMaterial
-          color="#7C8894"
-          metalness={0.5}
-          roughness={0.35}
-        />
+      <mesh
+        geometry={roundedBox([0.022, 0.32, 0.028])}
+        position={[side * (width - 0.05), midY, thickness + 0.018]}
+      >
+        <meshStandardMaterial color="#7C8894" {...STEEL_LOOK} />
       </mesh>
     </group>
   );
@@ -219,9 +241,11 @@ function FridgeMesh({
       {/* Vỏ đặc (chân, hộp đèn, vách hông) chặn tia; lòng tủ và kệ kính để tia đi qua tới món */}
       <group userData={{ block: true }}>
         {/* Chân máy nén + lưới tản nhiệt */}
-        <mesh position={[fridge.x, fridge.plinth / 2, fridge.z]}>
-          <boxGeometry args={[fridge.width, fridge.plinth, fridge.depth]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([fridge.width, fridge.plinth, fridge.depth])}
+          position={[fridge.x, fridge.plinth / 2, fridge.z]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
         <mesh position={[fridge.x, fridge.plinth * 0.4, front + 0.002]}>
           <boxGeometry
@@ -230,9 +254,11 @@ function FridgeMesh({
           <meshStandardMaterial color="#9AA6B2" roughness={0.6} />
         </mesh>
         {/* Hộp đèn trên nóc, dải màu chủ đề */}
-        <mesh position={[fridge.x, fridge.innerTop + roofH / 2, fridge.z]}>
-          <boxGeometry args={[fridge.width, roofH, fridge.depth]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([fridge.width, roofH, fridge.depth])}
+          position={[fridge.x, fridge.innerTop + roofH / 2, fridge.z]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
         <mesh position={[fridge.x, fridge.innerTop + roofH / 2, front + 0.002]}>
           <boxGeometry args={[fridge.width * 0.9, roofH * 0.55, 0.004]} />
@@ -243,17 +269,23 @@ function FridgeMesh({
             roughness={0.4}
           />
         </mesh>
-        <mesh position={[fridge.inner.x0 - sideW / 2, bodyCenterY, fridge.z]}>
-          <boxGeometry args={[sideW, bodyH, fridge.depth]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([sideW, bodyH, fridge.depth])}
+          position={[fridge.inner.x0 - sideW / 2, bodyCenterY, fridge.z]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
-        <mesh position={[fridge.inner.x1 + sideW / 2, bodyCenterY, fridge.z]}>
-          <boxGeometry args={[sideW, bodyH, fridge.depth]} />
-          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([sideW, bodyH, fridge.depth])}
+          position={[fridge.inner.x1 + sideW / 2, bodyCenterY, fridge.z]}
+        >
+          <meshStandardMaterial color={FRIDGE_SHELL_COLOR} {...PLASTIC_LOOK} />
         </mesh>
       </group>
-      <mesh position={[fridge.x, bodyCenterY, fridge.inner.z0 - backD / 2]}>
-        <boxGeometry args={[innerW, bodyH, backD]} />
+      <mesh
+        geometry={roundedBox([innerW, bodyH, backD])}
+        position={[fridge.x, bodyCenterY, fridge.inner.z0 - backD / 2]}
+      >
         <meshStandardMaterial color={FRIDGE_INNER_COLOR} roughness={0.4} />
       </mesh>
 
@@ -298,9 +330,8 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
     case "tray":
       return (
         <group>
-          <mesh position={[0, 0.025, 0]}>
-            <boxGeometry args={[w, 0.05, d]} />
-            <meshStandardMaterial color="#8F9AA6" roughness={0.45} />
+          <mesh geometry={roundedBox([w, 0.05, d])} position={[0, 0.025, 0]}>
+            <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
           </mesh>
           <mesh position={[0, 0.055, 0]}>
             <boxGeometry args={[w - 0.02, 0.01, d - 0.02]} />
@@ -312,8 +343,10 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
     case "smallBox":
       return (
         <group>
-          <mesh position={[0, h * 0.42, 0]}>
-            <boxGeometry args={[w * 0.82, h * 0.72, d * 0.82]} />
+          <mesh
+            geometry={roundedBox([w * 0.82, h * 0.72, d * 0.82])}
+            position={[0, h * 0.42, 0]}
+          >
             <meshStandardMaterial color={color} roughness={0.55} />
           </mesh>
           <mesh position={[0, h * 0.45, 0]}>
@@ -326,8 +359,10 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
               depthWrite={false}
             />
           </mesh>
-          <mesh position={[0, h * 0.95, 0]}>
-            <boxGeometry args={[w * 1.04, h * 0.1, d * 1.04]} />
+          <mesh
+            geometry={roundedBox([w * 1.04, h * 0.1, d * 1.04])}
+            position={[0, h * 0.95, 0]}
+          >
             <meshStandardMaterial color="#F5F2EC" roughness={0.3} />
           </mesh>
         </group>
@@ -345,11 +380,7 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
           </mesh>
           <mesh position={[0, 0.097, 0]}>
             <cylinderGeometry args={[0.048, 0.05, 0.006, 16]} />
-            <meshStandardMaterial
-              color={METAL_COLOR}
-              metalness={0.5}
-              roughness={0.3}
-            />
+            <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
           </mesh>
         </group>
       );
@@ -396,8 +427,10 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
     case "handleJug":
       return (
         <group>
-          <mesh position={[-0.015, 0.11, 0]}>
-            <boxGeometry args={[0.13, 0.21, 0.11]} />
+          <mesh
+            geometry={roundedBox([0.13, 0.21, 0.11])}
+            position={[-0.015, 0.11, 0]}
+          >
             <meshStandardMaterial color={color} roughness={0.5} />
           </mesh>
           <mesh position={[-0.015, 0.12, 0]}>
@@ -445,8 +478,11 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
             <torusGeometry args={[0.055, 0.012, 8, 16, Math.PI]} />
             <meshStandardMaterial color="#E8EEF2" roughness={0.3} />
           </mesh>
-          <mesh position={[-0.095, 0.27, 0]} rotation={[0, 0, 0.4]}>
-            <boxGeometry args={[0.035, 0.035, 0.03]} />
+          <mesh
+            geometry={roundedBox([0.035, 0.035, 0.03])}
+            position={[-0.095, 0.27, 0]}
+            rotation={[0, 0, 0.4]}
+          >
             <meshStandardMaterial color="#E8EEF2" roughness={0.3} />
           </mesh>
         </group>
@@ -456,35 +492,22 @@ function ColdShapeMesh({ slot }: { slot: ColdSlot }) {
         <group>
           <mesh position={[0, 0.115, 0]}>
             <cylinderGeometry args={[0.058, 0.065, 0.23, 16]} />
-            <meshStandardMaterial
-              color={METAL_COLOR}
-              metalness={0.6}
-              roughness={0.3}
-            />
+            <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
           </mesh>
           <mesh position={[0, 0.235, 0]}>
             <cylinderGeometry args={[0.055, 0.058, 0.012, 16]} />
-            <meshStandardMaterial
-              color="#B8C2CC"
-              metalness={0.6}
-              roughness={0.3}
-            />
+            <meshStandardMaterial color="#B8C2CC" {...STEEL_LOOK} />
           </mesh>
           <mesh position={[0.06, 0.125, 0]} rotation={[0, 0, -Math.PI / 2]}>
             <torusGeometry args={[0.045, 0.01, 8, 16, Math.PI]} />
-            <meshStandardMaterial
-              color={METAL_COLOR}
-              metalness={0.6}
-              roughness={0.3}
-            />
+            <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
           </mesh>
-          <mesh position={[-0.062, 0.21, 0]} rotation={[0, 0, 0.45]}>
-            <boxGeometry args={[0.03, 0.03, 0.024]} />
-            <meshStandardMaterial
-              color={METAL_COLOR}
-              metalness={0.6}
-              roughness={0.3}
-            />
+          <mesh
+            geometry={roundedBox([0.03, 0.03, 0.024])}
+            position={[-0.062, 0.21, 0]}
+            rotation={[0, 0, 0.45]}
+          >
+            <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
           </mesh>
         </group>
       );
@@ -579,9 +602,11 @@ function ColdItem({
 export function Cold3D({ isOpen, lifted, reduceMotion }: Cold3DProps) {
   const layout = useMemo(() => coldLayout(), []);
   const freezerOpen = isOpen(FREEZER_DOOR_TARGET);
+  const shadows = useMemo(() => coldShadows(layout), [layout]);
 
   return (
     <group>
+      <Shadows spots={shadows} />
       <FreezerMesh
         freezer={layout.freezer}
         open={freezerOpen}

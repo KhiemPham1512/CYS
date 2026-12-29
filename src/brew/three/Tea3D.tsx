@@ -8,8 +8,16 @@ import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import type { PerformedStep } from "../engine/types";
 import { Lift } from "./Cold3D";
+import {
+  PLASTIC_LOOK,
+  roundedBox,
+  STEEL_LOOK,
+  stoneTexture,
+  teaShadows,
+} from "./look";
 import { glassTapDoor, type PickTarget, type TeaDoor } from "./pick";
 import { Pitcher3D } from "./Pitcher3D";
+import { Shadows } from "./Room3D";
 import { teaLayout, type TeaBucket, type TeaLayout } from "./tea";
 
 export type Tea3DProps = {
@@ -25,7 +33,6 @@ const SHELL_INNER = "#E3E7EA";
 const RIM = "#4F555B";
 const STEEL = "#B8BEC4";
 const COUNTER_BODY = "#D8C8B8";
-const COUNTER_TOP = "#F4EFE8";
 const SEALER_RED = "#D9544A";
 
 const SEALER_TARGET: PickTarget = { kind: "sealer" };
@@ -42,32 +49,46 @@ function Chest({ c }: { c: TeaLayout["chest"] }) {
   return (
     // Vỏ tủ đặc: chạm vào viền không trúng nhầm thùng bên trong.
     <group position={[c.x, 0, c.z]} userData={{ block: true }}>
-      <mesh position={[0, c.floorY / 2, 0]}>
-        <boxGeometry args={[c.width, c.floorY, c.depth]} />
-        <meshStandardMaterial color={SHELL} roughness={0.45} metalness={0.3} />
+      <mesh
+        geometry={roundedBox([c.width, c.floorY, c.depth])}
+        position={[0, c.floorY / 2, 0]}
+      >
+        <meshStandardMaterial color={SHELL} {...STEEL_LOOK} />
       </mesh>
       {[-1, 1].map((k) => (
-        <mesh key={`x${k}`} position={[k * sideX, wallY, 0]}>
-          <boxGeometry args={[c.wall, wallH, c.depth]} />
+        <mesh
+          geometry={roundedBox([c.wall, wallH, c.depth])}
+          key={`x${k}`}
+          position={[k * sideX, wallY, 0]}
+        >
           <meshStandardMaterial color={SHELL_INNER} roughness={0.5} />
         </mesh>
       ))}
       {[-1, 1].map((k) => (
-        <mesh key={`z${k}`} position={[0, wallY, k * endZ]}>
-          <boxGeometry args={[c.width - c.wall * 2, wallH, c.wall]} />
+        <mesh
+          geometry={roundedBox([c.width - c.wall * 2, wallH, c.wall])}
+          key={`z${k}`}
+          position={[0, wallY, k * endZ]}
+        >
           <meshStandardMaterial color={SHELL_INNER} roughness={0.5} />
         </mesh>
       ))}
       {/* Viền đen mép trên + đèn tuýp trong vách sau (như tủ thật) */}
       {[-1, 1].map((k) => (
-        <mesh key={`rz${k}`} position={[0, c.height + 0.01, k * endZ]}>
-          <boxGeometry args={[c.width, 0.02, c.wall + 0.02]} />
+        <mesh
+          geometry={roundedBox([c.width, 0.02, c.wall + 0.02])}
+          key={`rz${k}`}
+          position={[0, c.height + 0.01, k * endZ]}
+        >
           <meshStandardMaterial color={RIM} roughness={0.4} />
         </mesh>
       ))}
       {[-1, 1].map((k) => (
-        <mesh key={`rx${k}`} position={[k * sideX, c.height + 0.01, 0]}>
-          <boxGeometry args={[c.wall + 0.02, 0.02, c.depth]} />
+        <mesh
+          geometry={roundedBox([c.wall + 0.02, 0.02, c.depth])}
+          key={`rx${k}`}
+          position={[k * sideX, c.height + 0.01, 0]}
+        >
           <meshStandardMaterial color={RIM} roughness={0.4} />
         </mesh>
       ))}
@@ -133,23 +154,29 @@ function GlassDoor({
       </mesh>
       {/* Khung viền đen: thấy rõ cánh đang ở đâu dù kính trong */}
       {[-1, 1].map((k) => (
-        <mesh key={`fz${k}`} position={[0, 0.004, (k * (depth - 0.03)) / 2]}>
-          <boxGeometry args={[half + 0.04, 0.02, 0.03]} />
+        <mesh
+          geometry={roundedBox([half + 0.04, 0.02, 0.03])}
+          key={`fz${k}`}
+          position={[0, 0.004, (k * (depth - 0.03)) / 2]}
+        >
           <meshStandardMaterial color={RIM} roughness={0.4} />
         </mesh>
       ))}
       {[-1, 1].map((k) => (
-        <mesh key={`fx${k}`} position={[(k * (half + 0.01)) / 2, 0.004, 0]}>
-          <boxGeometry args={[0.03, 0.02, depth]} />
+        <mesh
+          geometry={roundedBox([0.03, 0.02, depth])}
+          key={`fx${k}`}
+          position={[(k * (half + 0.01)) / 2, 0.004, 0]}
+        >
           <meshStandardMaterial color={RIM} roughness={0.4} />
         </mesh>
       ))}
       {/* Tay nắm mép ngoài: khi cánh đã mở, chạm tay nắm để đóng */}
       <mesh
+        geometry={roundedBox([0.05, 0.03, depth * 0.45])}
         position={[(left ? -1 : 1) * (half / 2 - 0.06), 0.022, 0]}
         userData={{ pick: target }}
       >
-        <boxGeometry args={[0.05, 0.03, depth * 0.45]} />
         <meshStandardMaterial color="#2F3438" roughness={0.4} />
       </mesh>
     </group>
@@ -178,8 +205,7 @@ function Bucket({
           <cylinderGeometry args={[r, r * 0.94, h, 20, 1, true]} />
           <meshStandardMaterial
             color={STEEL}
-            roughness={0.35}
-            metalness={0.5}
+            {...STEEL_LOOK}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -225,26 +251,31 @@ function Sealer({ m }: { m: TeaLayout["sealer"] }) {
   const colH = m.h - 0.06 - 0.12;
   return (
     <group position={[m.x, m.y, m.z]} userData={{ pick: SEALER_TARGET }}>
-      <mesh position={[0, 0.03, 0]}>
-        <boxGeometry args={[m.w, 0.06, m.d]} />
+      <mesh geometry={roundedBox([m.w, 0.06, m.d])} position={[0, 0.03, 0]}>
         <meshStandardMaterial color="#EDE7DE" roughness={0.5} />
       </mesh>
       {/* Khuôn đặt ly */}
       <mesh position={[0, 0.07, m.d * 0.12]}>
         <cylinderGeometry args={[0.1, 0.1, 0.02, 16]} />
-        <meshStandardMaterial color="#6D7278" roughness={0.4} />
+        <meshStandardMaterial color="#8D9298" {...STEEL_LOOK} />
       </mesh>
-      <mesh position={[0, 0.06 + colH / 2, -m.d / 2 + 0.05]}>
-        <boxGeometry args={[m.w * 0.8, colH, 0.1]} />
-        <meshStandardMaterial color={SEALER_RED} roughness={0.5} />
+      <mesh
+        geometry={roundedBox([m.w * 0.8, colH, 0.1])}
+        position={[0, 0.06 + colH / 2, -m.d / 2 + 0.05]}
+      >
+        <meshStandardMaterial color={SEALER_RED} {...PLASTIC_LOOK} />
       </mesh>
-      <mesh position={[0, m.h - 0.06, -m.d * 0.05]}>
-        <boxGeometry args={[m.w, 0.12, m.d * 0.8]} />
-        <meshStandardMaterial color={SEALER_RED} roughness={0.5} />
+      <mesh
+        geometry={roundedBox([m.w, 0.12, m.d * 0.8])}
+        position={[0, m.h - 0.06, -m.d * 0.05]}
+      >
+        <meshStandardMaterial color={SEALER_RED} {...PLASTIC_LOOK} />
       </mesh>
       {/* Cần ép */}
-      <mesh position={[m.w / 2 + 0.02, m.h - 0.05, 0.06]}>
-        <boxGeometry args={[0.03, 0.03, 0.24]} />
+      <mesh
+        geometry={roundedBox([0.03, 0.03, 0.24])}
+        position={[m.w / 2 + 0.02, m.h - 0.05, 0.06]}
+      >
         <meshStandardMaterial color="#4A4F55" roughness={0.4} />
       </mesh>
       <mesh position={[0, m.h / 2, 0]} visible={false}>
@@ -257,8 +288,10 @@ function Sealer({ m }: { m: TeaLayout["sealer"] }) {
 export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
   const layout = useMemo(() => teaLayout(), []);
   const { chest, counter } = layout;
+  const shadows = useMemo(() => teaShadows(layout), [layout]);
   return (
     <group>
+      <Shadows spots={shadows} />
       <Chest c={chest} />
       {(["cua_tu_tra_trai", "cua_tu_tra_phai"] as const).map((door) => (
         <GlassDoor
@@ -280,13 +313,17 @@ export function Tea3D({ isOpen, lifted, pitcher, reduceMotion }: Tea3DProps) {
       ))}
       {/* Quầy nhỏ bên phải: ly, ca trà, máy ép */}
       <group position={[counter.x, 0, counter.z]} userData={{ block: true }}>
-        <mesh position={[0, 0.44, 0]}>
-          <boxGeometry args={[counter.width, 0.88, counter.depth]} />
+        <mesh
+          geometry={roundedBox([counter.width, 0.88, counter.depth])}
+          position={[0, 0.44, 0]}
+        >
           <meshStandardMaterial color={COUNTER_BODY} roughness={0.6} />
         </mesh>
-        <mesh position={[0, 0.89, 0]}>
-          <boxGeometry args={[counter.width, 0.02, counter.depth]} />
-          <meshStandardMaterial color={COUNTER_TOP} roughness={0.35} />
+        <mesh
+          geometry={roundedBox([counter.width, 0.02, counter.depth])}
+          position={[0, 0.89, 0]}
+        >
+          <meshStandardMaterial map={stoneTexture()} roughness={0.3} />
         </mesh>
       </group>
       <Pitcher3D p={layout.pitcher} steps={pitcher} />

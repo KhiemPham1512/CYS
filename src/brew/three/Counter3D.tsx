@@ -93,6 +93,7 @@ import {
   ZONE_X,
 } from "./rig";
 import { pitcherFill, TEA_CUP_OFFSET_X, TEA_CUP_Z, teaLayout } from "./tea";
+import { Room3D } from "./Room3D";
 import { Tea3D } from "./Tea3D";
 
 export type Counter3DProps = {
@@ -895,8 +896,7 @@ export function Counter3D({
           camera={{ position: [0, 1.75, 1.6], fov: 50 }}
         >
           <color attach="background" args={[GAME.bg]} />
-          <hemisphereLight args={["#fff6f0", "#b9a3c9", 1.1]} />
-          <directionalLight position={[2, 5, 3]} intensity={1.6} />
+          <Room3D />
           <CameraRig zone={zone} back={back} reduceMotion={reduceMotion} />
           <IceBench3D
             toppingLayout={toppingLayout}

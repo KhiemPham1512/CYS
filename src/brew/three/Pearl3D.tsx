@@ -3,14 +3,21 @@ import type { IngredientId } from "../../recipes/ingredients";
 import { INGREDIENT_COLOR } from "../art/palette";
 import { COUNTER_Y } from "./bench";
 import { lidData, useLidSwing } from "./lid";
+import {
+  pearlShadows,
+  PLASTIC_LOOK,
+  roundedBox,
+  STEEL_LOOK,
+  THIN_STEEL_LOOK,
+} from "./look";
 import { MeasureCup3D } from "./MeasureCup3D";
 import { pearlLayout, type PearlSlot } from "./pearl";
 import type { PickTarget } from "./pick";
 import { PEARL_Z } from "./rig";
+import { Shadows } from "./Room3D";
 
 const STEEL = "#CDD4DA";
 const STEEL_DARK = "#A9B3BC";
-const STEEL_LIGHT = "#E6EAED";
 const NAVY = "#2F4A7A";
 const NAVY_LIGHT = "#8FA6C9";
 const TABLE_BODY = "#AEB8C1";
@@ -123,16 +130,19 @@ function PotBody({ item }: { item: IngredientId }) {
     <>
       <mesh position={[0, 0.095, 0]}>
         <cylinderGeometry args={[0.195, 0.18, 0.19, 28]} />
-        <meshStandardMaterial color={STEEL} roughness={0.35} />
+        <meshStandardMaterial color={STEEL} {...STEEL_LOOK} />
       </mesh>
       <mesh position={[0, 0.192, 0]}>
         <cylinderGeometry args={[0.172, 0.172, 0.006, 28]} />
         <meshStandardMaterial color={INGREDIENT_COLOR[item]} roughness={0.35} />
       </mesh>
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * 0.202, 0.15, 0]}>
-          <boxGeometry args={[0.03, 0.04, 0.09]} />
-          <meshStandardMaterial color={NAVY} roughness={0.5} />
+        <mesh
+          geometry={roundedBox([0.03, 0.04, 0.09])}
+          key={side}
+          position={[side * 0.202, 0.15, 0]}
+        >
+          <meshStandardMaterial color={NAVY} {...PLASTIC_LOOK} />
         </mesh>
       ))}
     </>
@@ -144,14 +154,16 @@ function PotLid({ item }: { item: IngredientId }) {
     <>
       <mesh position={[0, 0.022, 0]}>
         <cylinderGeometry args={[0.2, 0.208, 0.044, 28]} />
-        <meshStandardMaterial color={NAVY} roughness={0.45} />
+        <meshStandardMaterial color={NAVY} {...PLASTIC_LOOK} />
       </mesh>
       <mesh position={[0, 0.044, 0]} scale={[1, 0.24, 1]}>
         <sphereGeometry args={[0.2, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={NAVY} roughness={0.45} />
+        <meshStandardMaterial color={NAVY} {...PLASTIC_LOOK} />
       </mesh>
-      <mesh position={[0, 0.012, 0.205]}>
-        <boxGeometry args={[0.085, 0.036, 0.02]} />
+      <mesh
+        geometry={roundedBox([0.085, 0.036, 0.02])}
+        position={[0, 0.012, 0.205]}
+      >
         <meshStandardMaterial color="#F4F6F8" roughness={0.4} />
       </mesh>
       <mesh position={[0, 0.088, -0.05]} rotation={[-0.06, 0, 0]}>
@@ -168,13 +180,15 @@ type TrayPart = { item: IngredientId; w: number; d: number };
 function TrayBody({ item, w, d }: TrayPart) {
   return (
     <>
-      <mesh position={[0, 0.04, 0]}>
-        <boxGeometry args={[w * 0.88, 0.08, d * 0.86]} />
-        <meshStandardMaterial color={STEEL_DARK} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([w * 0.88, 0.08, d * 0.86])}
+        position={[0, 0.04, 0]}
+      >
+        <meshStandardMaterial color={STEEL_DARK} {...STEEL_LOOK} />
       </mesh>
       <mesh position={[0, 0.078, 0]}>
         <boxGeometry args={[w * 0.96, 0.008, d * 0.96]} />
-        <meshStandardMaterial color={STEEL} roughness={0.35} />
+        <meshStandardMaterial color={STEEL} {...STEEL_LOOK} />
       </mesh>
       <mesh position={[0, 0.082, 0]}>
         <boxGeometry args={[w * 0.8, 0.006, d * 0.76]} />
@@ -187,21 +201,25 @@ function TrayBody({ item, w, d }: TrayPart) {
 function TrayLid({ item, w, d }: TrayPart) {
   return (
     <>
-      <mesh position={[0, 0.008, 0]}>
-        <boxGeometry args={[w * 0.98, 0.012, d * 0.98]} />
-        <meshStandardMaterial color={STEEL} roughness={0.3} />
+      <mesh
+        geometry={roundedBox([w * 0.98, 0.012, d * 0.98])}
+        position={[0, 0.008, 0]}
+      >
+        <meshStandardMaterial color={STEEL} {...STEEL_LOOK} />
       </mesh>
       <mesh position={[0, 0.016, 0]}>
         <boxGeometry args={[w * 0.84, 0.006, d * 0.82]} />
-        <meshStandardMaterial color={STEEL_LIGHT} roughness={0.3} />
+        <meshStandardMaterial color={STEEL} {...THIN_STEEL_LOOK} />
       </mesh>
       <mesh position={[0, 0.02, -0.035]}>
         <cylinderGeometry args={[0.078, 0.078, 0.003, 24]} />
-        <meshStandardMaterial color={STEEL_DARK} roughness={0.4} />
+        <meshStandardMaterial color={STEEL_DARK} {...THIN_STEEL_LOOK} />
       </mesh>
-      <mesh position={[0, 0.03, -0.035]}>
-        <boxGeometry args={[0.15, 0.014, 0.02]} />
-        <meshStandardMaterial color={STEEL_LIGHT} roughness={0.3} />
+      <mesh
+        geometry={roundedBox([0.15, 0.014, 0.02])}
+        position={[0, 0.03, -0.035]}
+      >
+        <meshStandardMaterial color={STEEL} {...THIN_STEEL_LOOK} />
       </mesh>
       <Sticker item={item} y={0.022} z={0.082} />
     </>
@@ -222,17 +240,24 @@ export function Pearl3D({
   closable: boolean;
   reduceMotion: boolean;
 }) {
-  const { table, slots, ladles } = useMemo(pearlLayout, []);
+  const layout = useMemo(pearlLayout, []);
+  const { table, slots, ladles } = layout;
+  const shadows = useMemo(() => pearlShadows(layout), [layout]);
   return (
     <group position={[0, 0, PEARL_Z]} rotation={[0, Math.PI, 0]}>
-      <mesh position={[0, 0.43, 0]}>
-        <boxGeometry args={[table.width - 0.06, 0.86, table.depth - 0.06]} />
+      <mesh
+        geometry={roundedBox([table.width - 0.06, 0.86, table.depth - 0.06])}
+        position={[0, 0.43, 0]}
+      >
         <meshStandardMaterial color={TABLE_BODY} roughness={0.5} />
       </mesh>
-      <mesh position={[0, COUNTER_Y - 0.02, 0]}>
-        <boxGeometry args={[table.width, 0.04, table.depth]} />
-        <meshStandardMaterial color={TABLE_TOP} roughness={0.35} />
+      <mesh
+        geometry={roundedBox([table.width, 0.04, table.depth])}
+        position={[0, COUNTER_Y - 0.02, 0]}
+      >
+        <meshStandardMaterial color={TABLE_TOP} {...STEEL_LOOK} />
       </mesh>
+      <Shadows spots={shadows} />
       {slots.map((slot) => (
         <PearlSlotMesh
           key={slot.item}

@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import * as THREE from "three";
 import { cupLayers } from "../art/cupLayers";
 import type { Cup } from "../engine/types";
 import { GAME } from "../play/gameTheme";
 import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
+import { CLEAR_LOOK, cupShell } from "./look";
+import { Shadows } from "./Room3D";
 
 export type Cup3DProps = {
   cup: Cup;
@@ -17,6 +18,18 @@ const CUP_RADII = {
   M: { bottom: 0.11, top: 0.145 },
   L: { bottom: 0.13, top: 0.175 },
 } as const;
+
+const CUP_SHELL = {
+  M: cupShell(CUP_RADII.M.top, CUP_RADII.M.bottom, cupHeight("M")),
+  L: cupShell(CUP_RADII.L.top, CUP_RADII.L.bottom, cupHeight("L")),
+};
+const cupShadow = (r: number) => [
+  { x: 0, y: 0.005, z: r * 0.12, w: r * 3.2, d: r * 3, round: true },
+];
+const CUP_SHADOW = {
+  M: cupShadow(CUP_RADII.M.bottom),
+  L: cupShadow(CUP_RADII.L.bottom),
+};
 
 export function Cup3D({
   cup,
@@ -38,6 +51,7 @@ export function Cup3D({
 
   return (
     <group position={[x, y, z]}>
+      <Shadows spots={CUP_SHADOW[cup.size]} />
       {glow ? (
         <>
           <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -71,16 +85,8 @@ export function Cup3D({
         );
       })}
 
-      {/* Vỏ ly trong suốt hở 2 đầu, đáy hẹp hơn miệng */}
-      <mesh position={[0, height / 2, 0]}>
-        <cylinderGeometry args={[top, bottom, height, 16, 1, true]} />
-        <meshStandardMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.35}
-          roughness={0.1}
-          side={THREE.DoubleSide}
-        />
+      <mesh geometry={CUP_SHELL[cup.size]}>
+        <meshStandardMaterial {...CLEAR_LOOK} />
       </mesh>
 
       {/* Màng ép miệng ly */}

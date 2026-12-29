@@ -15,10 +15,21 @@ import {
   type TraySlot,
 } from "./bench";
 import type { PerformedStep } from "../engine/types";
+import {
+  benchShadows,
+  CLEAR_LOOK,
+  cupStackGeometry,
+  PLASTIC_LOOK,
+  roundedBox,
+  slabGeometry,
+  STEEL_LOOK,
+  stoneTexture,
+} from "./look";
 import { lidData, useLidSwing } from "./lid";
 import { MeasureCup3D } from "./MeasureCup3D";
 import { Pitcher3D } from "./Pitcher3D";
 import type { PickTarget } from "./pick";
+import { Shadows } from "./Room3D";
 
 export type IceBench3DProps = {
   toppingLayout: readonly IngredientId[];
@@ -33,6 +44,8 @@ const COUNTER_TOP_COLOR = "#F4EFE8";
 const COUNTER_BODY_COLOR = "#B8E4D6";
 const METAL_COLOR = "#CFD6DE";
 const DAMP_LAMBDA = 10;
+const COUNTER = { x0: -1.3, x1: 1.3, z0: -0.65, z1: 0.65 };
+const PIT = { x0: -0.6, x1: 0.6, z0: -0.36, z1: 0.36 };
 
 const SAUCE_TARGET: PickTarget = { kind: "station", station: "ngan_sot" };
 const ICE_TARGET: PickTarget = { kind: "station", station: "thung_da" };
@@ -58,7 +71,7 @@ const ICE_CUBES: readonly [number, number, number][] = [
   [0, 0.08, 0],
 ];
 
-const STACK_OFFSETS = [0, 1, 2, 3];
+const STACK_COUNT = 4;
 
 /** Viền nắp nhựa (một lưới cho mỗi khay): nắp trong suốt, không viền thì mở ra không nhìn thấy. */
 const LID_RIM = (() => {
@@ -103,9 +116,11 @@ function TrayMesh({
     <group position={[slot.x, COUNTER_Y, slot.z]}>
       <group userData={{ pick }}>
         {/* Khay chìm 0.12 m dưới mặt quầy (mặt quầy chừa lỗ quanh lưới khay) */}
-        <mesh position={[0, -0.06, 0]}>
-          <boxGeometry args={[0.32, 0.12, 0.19]} />
-          <meshStandardMaterial color="#8F9AA6" roughness={0.45} />
+        <mesh
+          geometry={roundedBox([0.32, 0.12, 0.19])}
+          position={[0, -0.06, 0]}
+        >
+          <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
         </mesh>
         {/* Lớp topping nằm trên mặt thân khay (thân là khối đặc, đặt thấp hơn sẽ bị che) */}
         <mesh position={[0, 0.004, 0]}>
@@ -193,13 +208,17 @@ function SauceDrawerMesh({
     // người chơi, chai trồi lên từ trong quầy.
     <group position={[x, COUNTER_Y, 0.05]} userData={{ pick: SAUCE_TARGET }}>
       <group ref={drawerRef}>
-        <mesh position={[0, 0.012, 0]}>
-          <boxGeometry args={[0.62, 0.024, 0.62]} />
-          <meshStandardMaterial color="#E6DDD0" roughness={0.5} />
+        <mesh
+          geometry={roundedBox([0.62, 0.024, 0.62])}
+          position={[0, 0.012, 0]}
+        >
+          <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
         </mesh>
-        <mesh position={[0, 0.03, 0.28]}>
-          <boxGeometry args={[0.16, 0.02, 0.03]} />
-          <meshStandardMaterial color="#6D7A88" roughness={0.3} />
+        <mesh
+          geometry={roundedBox([0.16, 0.02, 0.03])}
+          position={[0, 0.03, 0.28]}
+        >
+          <meshStandardMaterial color="#6D7A88" {...STEEL_LOOK} />
         </mesh>
       </group>
       <group position={[0, -0.21, 0]}>
@@ -252,9 +271,8 @@ function IceBinMesh({
   return (
     <group position={[x, COUNTER_Y, z]}>
       <group userData={{ pick: ICE_TARGET }}>
-        <mesh position={[0, 0.05, 0]}>
-          <boxGeometry args={[0.42, 0.1, 0.42]} />
-          <meshStandardMaterial color="#D6E4EC" roughness={0.4} />
+        <mesh geometry={roundedBox([0.42, 0.1, 0.42])} position={[0, 0.05, 0]}>
+          <meshStandardMaterial color="#E4EEF3" {...PLASTIC_LOOK} />
         </mesh>
         <mesh position={[0, 0.102, 0]}>
           <boxGeometry args={[0.35, 0.01, 0.35]} />
@@ -281,9 +299,11 @@ function IceBinMesh({
         position={[0, 0.11, -0.21]}
         userData={lidData(open, closable, ICE_TARGET, ICE_LID_TARGET)}
       >
-        <mesh position={[0, 0, 0.21]}>
-          <boxGeometry args={[0.43, 0.018, 0.43]} />
-          <meshStandardMaterial color={METAL_COLOR} roughness={0.35} />
+        <mesh
+          geometry={roundedBox([0.43, 0.018, 0.43])}
+          position={[0, 0, 0.21]}
+        >
+          <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
         </mesh>
       </group>
     </group>
@@ -307,26 +327,23 @@ function CupStackMesh({
   const rTop = size === "L" ? 0.095 : 0.082;
   const rBottom = size === "L" ? 0.068 : 0.058;
   const step = size === "L" ? 0.032 : 0.026;
+  const stack = useMemo(
+    () => cupStackGeometry(rTop, rBottom, height, step, STACK_COUNT),
+    [rTop, rBottom, height, step]
+  );
 
   return (
     <group
       position={[x, y + 0.015, z]}
       userData={{ pick: CUP_STACK_TARGETS[size] }}
     >
-      {STACK_OFFSETS.map((i) => (
-        <mesh key={i} position={[0, height / 2 + i * step, 0]}>
-          <cylinderGeometry args={[rTop, rBottom, height, 16, 1, true]} />
-          <meshStandardMaterial
-            color="#ffffff"
-            transparent
-            opacity={0.42}
-            roughness={0.15}
-            side={THREE.DoubleSide}
-            emissive={glow ? "#F5B82E" : "#000000"}
-            emissiveIntensity={glow ? 0.7 : 0}
-          />
-        </mesh>
-      ))}
+      <mesh geometry={stack}>
+        <meshStandardMaterial
+          {...CLEAR_LOOK}
+          emissive={glow ? "#F5B82E" : "#000000"}
+          emissiveIntensity={glow ? 0.7 : 0}
+        />
+      </mesh>
     </group>
   );
 }
@@ -372,36 +389,24 @@ export function IceBench3D({
   reduceMotion,
 }: IceBench3DProps) {
   const layout = useMemo(() => benchLayout(), []);
+  const shadows = useMemo(() => benchShadows(layout), [layout]);
+  const counterTop = useMemo(() => slabGeometry(COUNTER, 0.04, PIT), []);
 
   return (
     <group>
       {/* Thân quầy bạc hà nhạt */}
-      <mesh position={[0, 0.43, 0]}>
-        <boxGeometry args={[2.6, 0.86, 1.26]} />
+      <mesh geometry={roundedBox([2.6, 0.86, 1.26])} position={[0, 0.43, 0]}>
         <meshStandardMaterial color={COUNTER_BODY_COLOR} roughness={0.65} />
       </mesh>
 
-      {/* Mặt quầy màu sáng sạch, chừa hốc 3x3 cho 9 khay topping chìm */}
-      <mesh position={[-0.95, 0.88, 0]}>
-        <boxGeometry args={[0.7, 0.04, 1.3]} />
-        <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
+      <mesh geometry={counterTop} position={[0, COUNTER_Y - 0.04, 0]}>
+        <meshStandardMaterial map={stoneTexture()} roughness={0.3} />
       </mesh>
-      <mesh position={[0.95, 0.88, 0]}>
-        <boxGeometry args={[0.7, 0.04, 1.3]} />
-        <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.88, -0.505]}>
-        <boxGeometry args={[1.2, 0.04, 0.29]} />
-        <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.88, 0.505]}>
-        <boxGeometry args={[1.2, 0.04, 0.29]} />
-        <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.76, 0]}>
+      <mesh position={[0, 0.85, 0]}>
         <boxGeometry args={[1.22, 0.04, 0.74]} />
-        <meshStandardMaterial color="#8A949E" roughness={0.5} />
+        <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
       </mesh>
+      <Shadows spots={shadows} />
 
       {/* 9 khay topping */}
       {layout.trays.map((slot) => {
@@ -454,17 +459,23 @@ export function IceBench3D({
       </group>
 
       {/* Ngăn trên: kệ + trụ đỡ + chồng ly M/L, chai sốt socola, ca trà, bình nước lọc */}
-      <mesh position={[layout.shelf.x, layout.shelf.y, layout.shelf.z]}>
-        <boxGeometry args={[layout.shelf.width, 0.03, 0.32]} />
+      <mesh
+        geometry={roundedBox([layout.shelf.width, 0.03, 0.32])}
+        position={[layout.shelf.x, layout.shelf.y, layout.shelf.z]}
+      >
         <meshStandardMaterial color={COUNTER_TOP_COLOR} roughness={0.35} />
       </mesh>
-      <mesh position={[-1.1, 1.125, layout.shelf.z]}>
-        <boxGeometry args={[0.05, 0.45, 0.06]} />
-        <meshStandardMaterial color={METAL_COLOR} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([0.05, 0.45, 0.06])}
+        position={[-1.1, 1.125, layout.shelf.z]}
+      >
+        <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
       </mesh>
-      <mesh position={[1.1, 1.125, layout.shelf.z]}>
-        <boxGeometry args={[0.05, 0.45, 0.06]} />
-        <meshStandardMaterial color={METAL_COLOR} roughness={0.4} />
+      <mesh
+        geometry={roundedBox([0.05, 0.45, 0.06])}
+        position={[1.1, 1.125, layout.shelf.z]}
+      >
+        <meshStandardMaterial color={METAL_COLOR} {...STEEL_LOOK} />
       </mesh>
 
       <CupStackMesh
