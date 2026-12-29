@@ -108,6 +108,8 @@ export function TeaExport({ branchId, branchName }: Props) {
   const [shots, setShots] = useState<Shot[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [covered, setCovered] = useState(0);
+  const box = useRef<ComponentRef<typeof View>>(null);
   const shot = useRef<ComponentRef<typeof View>>(null);
 
   const load = useCallback(async () => {
@@ -149,6 +151,19 @@ export function TeaExport({ branchId, branchName }: Props) {
       off();
     };
   }, [branchId, load]);
+
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", (e) =>
+      box.current?.measureInWindow((_x, y, _width, height) =>
+        setCovered(Math.max(0, y + height - e.endCoordinates.screenY))
+      )
+    );
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setCovered(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
 
   if (!data)
     return error ? (
@@ -354,7 +369,7 @@ export function TeaExport({ branchId, branchName }: Props) {
   );
 
   return (
-    <View style={styles.container}>
+    <View ref={box} style={[styles.container, { paddingBottom: covered }]}>
       <ScrollView
         contentContainerStyle={styles.pad}
         keyboardShouldPersistTaps="handled"
@@ -437,12 +452,54 @@ export function TeaExport({ branchId, branchName }: Props) {
                   const id = `${item.id}:${n}`;
                   const typedResult = line.typed ? parseMfg(line.typed) : null;
                   const mfg = line.mfg_date ? mfgText(line.mfg_date, day) : "";
+                  const note =
+                    typedResult && !typedResult.ok ? (
+                      <Text style={styles.error}>
+                        {back === 1
+                          ? "Ngày không đúng hoặc sau ngày của phiếu"
+                          : typedResult.error}
+                      </Text>
+                    ) : typedResult && mfg.length > 5 ? (
+                      <Text style={styles.warn}>Hiểu là ngày {mfg}</Text>
+                    ) : null;
+                  const quick = picking === id ? dates : [];
                   const change = (patch: Partial<TeaRow>) =>
                     edit((list) =>
                       list.map((l) => (l === line ? { ...l, ...patch } : l))
                     );
                   return (
                     <View key={id} style={styles.line}>
+                      {note || quick.length > 0 ? (
+                        <View style={styles.chips}>
+                          {quick.map((date) => (
+                            <Pressable
+                              key={date}
+                              style={[
+                                styles.chip,
+                                date === line.mfg_date && styles.on,
+                              ]}
+                              onPress={() => {
+                                Keyboard.dismiss();
+                                change({ mfg_date: date, typed: undefined });
+                                setPicking(null);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Chọn ${mfgText(date, day)}`}
+                              aria-selected={date === line.mfg_date}
+                            >
+                              <Text
+                                style={[
+                                  styles.chipText,
+                                  date === line.mfg_date && styles.onText,
+                                ]}
+                              >
+                                {mfgText(date, day)}
+                              </Text>
+                            </Pressable>
+                          ))}
+                          {note}
+                        </View>
+                      ) : null}
                       <View style={styles.lineTop}>
                         <View style={styles.stepper}>
                           <Pressable
@@ -501,45 +558,6 @@ export function TeaExport({ branchId, branchName }: Props) {
                           }}
                         />
                       </View>
-                      {typedResult && !typedResult.ok ? (
-                        <Text style={styles.error}>
-                          {back === 1
-                            ? "Ngày không đúng hoặc sau ngày của phiếu"
-                            : typedResult.error}
-                        </Text>
-                      ) : typedResult && mfg.length > 5 ? (
-                        <Text style={styles.warn}>Hiểu là ngày {mfg}</Text>
-                      ) : null}
-                      {picking === id && dates.length > 0 ? (
-                        <View style={styles.chips}>
-                          {dates.map((date) => (
-                            <Pressable
-                              key={date}
-                              style={[
-                                styles.chip,
-                                date === line.mfg_date && styles.on,
-                              ]}
-                              onPress={() => {
-                                Keyboard.dismiss();
-                                change({ mfg_date: date, typed: undefined });
-                                setPicking(null);
-                              }}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Chọn ${mfgText(date, day)}`}
-                              aria-selected={date === line.mfg_date}
-                            >
-                              <Text
-                                style={[
-                                  styles.chipText,
-                                  date === line.mfg_date && styles.onText,
-                                ]}
-                              >
-                                {mfgText(date, day)}
-                              </Text>
-                            </Pressable>
-                          ))}
-                        </View>
-                      ) : null}
                     </View>
                   );
                 })}
@@ -770,7 +788,12 @@ const styles = themedStyles((c: Palette) => ({
     fontSize: 16,
     color: c.ink,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
   chip: {
     minHeight: 48,
     minWidth: 64,
