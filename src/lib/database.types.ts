@@ -348,6 +348,7 @@ export type Database = {
           kind: "short" | "damaged" | "settled";
           qty: number;
           receipt_id: string | null;
+          note: string | null;
           created_by: string;
           created_at: string;
         };
@@ -580,6 +581,7 @@ export type Database = {
           p_qty: number;
           p_mfg: string | null;
           p_entered_on: string | null;
+          p_note?: string | null;
         };
         Returns: void;
       };

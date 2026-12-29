@@ -8,7 +8,7 @@ import { Text } from "../ui/Text";
 import { Loading } from "../ui/Loading";
 import { useReduceMotion } from "../ui/motion";
 import { loadCatalog } from "../catalog/api";
-import type { ShelfLifeUnit, Tables } from "../lib/database.types";
+import type { Tables } from "../lib/database.types";
 import { discardStock, loadMovements, subscribeMovements } from "./api";
 import { confirmAction } from "../ui/confirm";
 import { useOnline } from "../lib/useOnline";
@@ -17,29 +17,15 @@ import {
   daysLabel,
   expiryTabs,
   expiryTone,
-  inUseExpiry,
-  lotExpiry,
   rangeText,
-  lotExpiryUnit,
   lotLabel,
 } from "./expiry";
+import { expiryRows, type ExpiryRow } from "./expiryRows";
 import { endInUse, loadInUse, subscribeInUse, type InUseRow } from "./inUseApi";
 import { localDate, stockByItem, totalQty, type Lot } from "./ledger";
 import { formatStockQty, round4 } from "./qty";
 
 type Props = { branchId: string };
-
-type Row = {
-  key: string;
-  item: Tables<"items">;
-  from: string; // ngày khui, hoặc NSX/ngày vào kho của Lô
-  until: string | null;
-  unit: ShelfLifeUnit;
-  inUseId?: string; // dòng Đang dùng thì có nút "Hết"
-  label: "Khui" | "NSX" | "Vào kho";
-  qty?: string; // số lượng của Lô
-  lot?: Lot;
-};
 
 type Tab = "expired" | "soon" | "inUse";
 const TABS: { key: Tab; label: string; empty: string }[] = [
@@ -110,42 +96,7 @@ export function ExpiryScreen({ branchId }: Props) {
   const lotsByItem = useMemo(() => stockByItem(movements), [movements]);
 
   const tabs = useMemo(() => {
-    const itemsById = new Map(items.map((i) => [i.id, i]));
-    const lots: Row[] = [];
-    for (const item of items) {
-      if (item.is_hidden) continue;
-      for (const lot of lotsByItem.get(item.id) ?? []) {
-        const until = lotExpiry(lot, item);
-        const from = lot.mfgDate ?? lot.enteredOn;
-        if (!until || !from) continue;
-        lots.push({
-          key: `${item.id}|${from}`,
-          item,
-          from,
-          until,
-          unit: lotExpiryUnit(lot, item),
-          label: lot.mfgDate ? "NSX" : "Vào kho",
-          qty: formatStockQty(item, lot.qty),
-          lot,
-        });
-      }
-    }
-    const open: Row[] = inUse.flatMap((u) => {
-      const item = itemsById.get(u.item_id);
-      return item
-        ? [
-            {
-              key: u.id,
-              item,
-              from: u.opened_on,
-              until: inUseExpiry(u.opened_on, item),
-              unit: item.shelf_life_after_open_unit,
-              inUseId: u.id,
-              label: "Khui",
-            },
-          ]
-        : [];
-    });
+    const { lots, open } = expiryRows(items, lotsByItem, inUse);
     return expiryTabs(lots, open, today);
   }, [items, lotsByItem, inUse, today]);
 

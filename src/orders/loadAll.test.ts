@@ -48,7 +48,7 @@ vi.mock("../lib/supabase", () => ({
 vi.mock("../lib/subscribeTables", () => ({ subscribeTables: vi.fn() }));
 
 const { loadOrders } = await import("./api");
-const { loadReceivingData } = await import("./receivingApi");
+const { loadOwedLedger, loadReceivingData } = await import("./receivingApi");
 
 const uuid = (n: number) =>
   `${((n * 7919) % 1_000_003).toString(16).padStart(8, "0")}-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -107,5 +107,40 @@ describe("loadReceivingData", () => {
     }));
     const { receivedLineIds } = await loadReceivingData("b1");
     expect(receivedLineIds.size).toBe(1200);
+  });
+
+  it("xếp sổ Chờ nhà cung cấp theo thời gian, không theo mã dòng", async () => {
+    const owedRow = (id: string, day: string) => ({
+      id,
+      branch_id: "b1",
+      item_id: "x",
+      kind: "short",
+      qty: 1,
+      receipt_id: null,
+      note: null,
+      created_at: `${day}T00:00:00Z`,
+    });
+    tables.supplier_owed = [
+      owedRow("a", "2026-12-05"),
+      owedRow("b", "2026-12-01"),
+    ];
+    const { owed } = await loadOwedLedger("b1");
+    expect(owed.map((r) => r.created_at.slice(0, 10))).toEqual([
+      "2026-12-01",
+      "2026-12-05",
+    ]);
+  });
+
+  it("cộng đủ Chờ nhà cung cấp khi có hơn 1000 dòng", async () => {
+    tables.supplier_owed = many(1100, () => ({
+      item_id: "x",
+      kind: "short",
+      qty: 1,
+      receipt_id: null,
+      note: null,
+      created_at: "2026-12-01T00:00:00Z",
+    }));
+    const { owed } = await loadReceivingData("b1");
+    expect(owed).toHaveLength(1100);
   });
 });

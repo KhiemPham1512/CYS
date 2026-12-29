@@ -75,6 +75,7 @@ import {
   subscribeReceiving,
   undoReceipts,
 } from "./receivingApi";
+import { ReasonField } from "../components/ReasonField";
 
 type Props = { branchId: string; isAdmin: boolean };
 
@@ -303,6 +304,15 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     return !short.ok || short.value < line.qty;
   }
 
+  function needsReasonNow(line: MergedLine, item: Tables<"items"> | undefined) {
+    if ((noteInputs[line.id] ?? "").trim()) return false;
+    const short = parseQty(
+      (shortInputs[line.id] ?? "").trim() || "0",
+      qtyOptsOf(item)
+    );
+    return short.ok && short.value > 0;
+  }
+
   async function commitGroupReceive(
     blockKey: string,
     day: string,
@@ -470,6 +480,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
           damaged: 0,
           mfgDate,
           tracksMfg: item ? needsMfgDate(item) : false,
+          note: noteInputs[line.id],
         });
         lineItems.push(item);
       }
@@ -615,6 +626,9 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                     {needsMfgNow(line, item) && (
                       <Text style={styles.needsMfg}>Cần NSX</Text>
                     )}
+                    {needsReasonNow(line, item) && (
+                      <Text style={styles.needsMfg}>Cần lý do thiếu</Text>
+                    )}
                   </Pressable>
                 );
               })}
@@ -752,14 +766,12 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
                     <Text style={styles.metaInline}>{editingHint}</Text>
                   )}
 
-                  <Text style={styles.label}>Lý do thiếu (không bắt buộc)</Text>
-                  <TextInput
-                    style={styles.input}
-                    multiline
-                    maxLength={200}
-                    placeholder="vd: bao bị xì, giao thiếu"
+                  <Text style={styles.label}>
+                    Lý do thiếu (bắt buộc khi thiếu)
+                  </Text>
+                  <ReasonField
                     value={noteInputs[editingLine.id] ?? ""}
-                    onChangeText={(t) =>
+                    onChange={(t) =>
                       setNoteInputs((p) => ({ ...p, [editingLine.id]: t }))
                     }
                   />

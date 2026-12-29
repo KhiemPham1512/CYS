@@ -104,11 +104,11 @@ Danh sách hàng nhà cung cấp còn nợ quán (Hàng thiếu hoặc Trả hà
 _Tránh_: hàng nợ, backorder
 
 **Hàng thiếu**:
-Phần hàng đã đặt nhưng nhà cung cấp giao thiếu (kể cả hàng hư phát hiện lúc nhận, vd bao bị xì), chờ giao bù; lúc Nhận hàng ghi kèm Lý do.
+Phần hàng đã đặt nhưng nhà cung cấp giao thiếu (kể cả hàng hư phát hiện lúc nhận, vd bao bị xì), chờ giao bù; lúc Nhận hàng bắt buộc ghi Lý do.
 _Tránh_: hàng còn thiếu, giao thiếu
 
 **Trả hàng hư**:
-Hàng bị hư phát hiện sau khi đã vào kho, trả lại nhà cung cấp; luôn được đền bằng hàng tương đương.
+Hàng bị hư phát hiện sau khi đã vào kho, trả lại nhà cung cấp; luôn được đền bằng hàng tương đương. Bắt buộc ghi Lý do.
 _Tránh_: đổi hàng, hoàn hàng, return
 
 **Nhận hàng**:
@@ -195,6 +195,9 @@ _Tránh_: admin, chủ, quản lý
 **Quản trị cấp cao**:
 Vai trò cao nhất: mọi quyền của Quản trị quán ở mọi Chi nhánh, cộng tạo Chi nhánh, bổ nhiệm/bỏ Quản trị quán, Chuyển quán, tạo Người dùng ở Chi nhánh bất kỳ, và nâng hoặc bỏ Quản trị cấp cao khác (không tự bỏ chính mình, không nâng tài khoản đang khóa). Không thuộc Chi nhánh nào về quyền: trang Hệ thống liệt kê riêng. Quản lý nhiều Chi nhánh trên web admin; trên app điện thoại vẫn làm việc ở một Chi nhánh như mọi Người dùng.
 _Tránh_: super admin, owner, chủ chuỗi
+
+**Tổng quan**:
+Trang mở đầu trên web của Quản trị cấp cao, gộp mọi Chi nhánh: từng lần Hàng thiếu hoặc Trả hàng hư còn chờ (lý do, số ngày đã chờ, lịch sử nhận bù; phần nhận bù trừ vào lần cũ nhất trước) và Lô quá hạn, gần hết hạn.
 
 **Chuyển quán**:
 Quản trị cấp cao đưa một Người dùng sang Chi nhánh khác: người đó thành Nhân viên ở Chi nhánh mới, lịch sử cũ ở lại Chi nhánh cũ, phiên đang mở bị đăng xuất để đăng nhập lại. Không chuyển Quản trị quán cuối cùng của một Chi nhánh.

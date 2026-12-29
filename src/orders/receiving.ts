@@ -7,7 +7,15 @@ export type ReceiptInput = {
   damaged: number; // trong số thực nhận, phần hư
   mfgDate: string | null;
   tracksMfg: boolean;
+  note?: string | null;
 };
+
+export const OWED_REASONS = [
+  "Rách bao",
+  "Bao xì",
+  "Giao thiếu",
+  "Vận chuyển làm mất",
+];
 
 export type ReceiptPlan =
   | {
@@ -27,6 +35,8 @@ export function planReceipt(i: ReceiptInput): ReceiptPlan {
   if (i.damaged > i.received)
     return { ok: false, error: "Hàng hư nhiều hơn số đã nhận" };
   const good = round4(i.received - i.damaged);
+  if ((i.received < i.ordered || i.damaged > 0) && !i.note?.trim())
+    return { ok: false, error: "Cần ghi lý do thiếu/hư" };
   if (i.tracksMfg && good > 0 && !i.mfgDate)
     return { ok: false, error: "Cần nhập Ngày sản xuất" };
   return {
@@ -74,7 +84,7 @@ export function owedBreakdown(
 
 // Gom tối đa 3 lý do thiếu gần nhất (không trùng) từ phiếu nhận gắn với từng món đang chờ.
 export function owedNotes(
-  owed: { item_id: string; receipt_id: string | null }[],
+  owed: { item_id: string; receipt_id: string | null; note?: string | null }[],
   receipts: { id: string; note: string | null }[]
 ): Map<string, string[]> {
   const noteByReceipt = new Map<string, string>();
@@ -84,8 +94,9 @@ export function owedNotes(
   }
   const out = new Map<string, string[]>();
   for (const o of owed) {
-    if (!o.receipt_id) continue;
-    const note = noteByReceipt.get(o.receipt_id);
+    const note =
+      o.note?.trim() ||
+      (o.receipt_id ? noteByReceipt.get(o.receipt_id) : undefined);
     if (!note) continue;
     const list = (out.get(o.item_id) ?? []).filter((n) => n !== note);
     list.push(note);
@@ -103,6 +114,7 @@ export type GroupLineInput = {
   damaged: number;
   mfgDate: string | null;
   tracksMfg: boolean;
+  note?: string | null;
 };
 
 export type GroupReceiptPlan =

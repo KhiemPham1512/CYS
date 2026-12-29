@@ -3,7 +3,7 @@ import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { CatalogScreen } from "../catalog/CatalogScreen";
 import {
-  ADMIN_PAGES,
+  adminPages,
   WIDE_LAYOUT,
   type AdminPageKey,
 } from "../navigation/adminWeb";
@@ -18,6 +18,7 @@ import { UsersScreen } from "../users/UsersScreen";
 import type { Branch } from "../branches/api";
 import { SystemScreen } from "../branches/SystemScreen";
 import { AuditScreen } from "./AuditScreen";
+import { OverviewScreen } from "./OverviewScreen";
 import { UsageScreen } from "./UsageScreen";
 
 type Page = AdminPageKey | "system";
@@ -47,9 +48,10 @@ export function AdminConsole({
   const { width } = useWindowDimensions();
   const side = width >= WIDE_LAYOUT;
   const online = useOnline();
-  const [page, setPage] = useState<Page>("audit");
-  const [branchId, setBranchId] = useState(ownBranchId);
   const owner = branches !== null;
+  const [page, setPage] = useState<Page>(owner ? "overview" : "audit");
+  const [branchId, setBranchId] = useState(ownBranchId);
+  const allBranches = page === "system" || page === "overview";
   // Quán đang xem vừa bị xóa ở trang Hệ thống: quay về quán của mình.
   useEffect(() => {
     if (branches && !branches.some((b) => b.branch_id === branchId))
@@ -58,15 +60,15 @@ export function AdminConsole({
   const branchName =
     branches?.find((b) => b.branch_id === branchId)?.branch_name ??
     ownBranchName;
-  const heading = page === "system" ? "Toàn hệ thống" : branchName;
+  const heading = allBranches ? "Toàn hệ thống" : branchName;
 
   const branchItems: MenuItem[] = (branches ?? []).map((b) => ({
     key: b.branch_id,
     label: b.branch_name,
-    selected: page !== "system" && b.branch_id === branchId,
+    selected: !allBranches && b.branch_id === branchId,
     onPress: () => {
       setBranchId(b.branch_id);
-      if (page === "system") setPage("audit");
+      if (allBranches) setPage("audit");
     },
   }));
 
@@ -110,7 +112,7 @@ export function AdminConsole({
       </Text>
     </Pressable>
   );
-  const pageNav = ADMIN_PAGES.map((p) =>
+  const pageNav = adminPages(owner).map((p) =>
     navItem(p.key, p.label, p.icon, page === p.key, () => setPage(p.key))
   );
   const systemNav = owner
@@ -215,12 +217,12 @@ export function AdminConsole({
       )}
 
       {/* key=branchId: đổi quán thì các trang tải lại từ đầu, không lẫn dữ liệu quán cũ. */}
-      <View
-        style={styles.content}
-        key={page === "system" ? "system" : branchId}
-      >
+      <View style={styles.content} key={allBranches ? page : branchId}>
         {!online && (
           <Text style={styles.offline}>Mất mạng, đang chờ kết nối lại</Text>
+        )}
+        {page === "overview" && branches && (
+          <OverviewScreen branches={branches} />
         )}
         {page === "audit" && <AuditScreen branchId={branchId} />}
         {page === "usage" && (

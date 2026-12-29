@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_PAGES, adminWebView } from "./adminWeb";
+import { ADMIN_PAGES, adminPages, adminWebView } from "./adminWeb";
+
+describe("adminPages", () => {
+  it("chỉ Quản trị cấp cao có trang Tổng quan, đứng đầu", () => {
+    expect(adminPages(true)[0].key).toBe("overview");
+    expect(adminPages(false).map((p) => p.key)).not.toContain("overview");
+  });
+});
 
 describe("adminWebView", () => {
   it("điện thoại: chạy như app, bất kể quyền và lựa chọn", () => {
@@ -21,8 +28,8 @@ describe("adminWebView", () => {
 });
 
 describe("ADMIN_PAGES", () => {
-  it("thanh bên trái có đúng 4 mục theo thứ tự: Nhật ký, Số liệu, Người dùng, Danh mục và không còn bulk", () => {
-    expect(ADMIN_PAGES).toEqual([
+  it("Quản trị quán có đúng 4 mục theo thứ tự: Nhật ký, Số liệu, Người dùng, Danh mục và không còn bulk", () => {
+    expect(adminPages(false)).toEqual([
       { key: "audit", label: "Nhật ký", icon: "history" },
       { key: "usage", label: "Số liệu", icon: "chart" },
       { key: "users", label: "Người dùng", icon: "users" },
