@@ -59,10 +59,11 @@ const applySettings = (s: BrewSettings) => {
 };
 
 let lastTrack: MusicTrack | null = null;
-const playRandomMusic = () => {
+const playRandomMusic = (onEnd?: () => void) => {
   lastTrack = pickTrack(lastTrack);
-  playMusic(lastTrack);
+  playMusic(lastTrack, onEnd);
 };
+const playShiftMusic = () => playRandomMusic(playShiftMusic);
 
 export function BrewScreen({
   branchId,
@@ -141,7 +142,7 @@ export function BrewScreen({
   const play = () => {
     if (data.status !== "ready") return;
     const seed = Date.now() % 2 ** 31;
-    playRandomMusic();
+    playShiftMusic();
     setPhase({
       at: "play",
       setup: buildSetup(prefs.difficulty, data.data, data.data.layout, seed),

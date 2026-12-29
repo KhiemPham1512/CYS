@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { benchLayout, cupHeight } from "./bench";
 import {
   BENCH_ZONE,
   COLD_ZONE,
@@ -101,13 +102,16 @@ describe("cameraFor", () => {
   });
 
   it.each([360 / 165, 390 / 209, 360 / 260, 0.8])(
-    "Bàn đá tỉ lệ %f: thấy trọn chồng ly ở kệ trên lẫn ly đang làm",
+    "Bàn đá tỉ lệ %f: thấy trọn ly L có nắp trên kệ lẫn khay, giá cúp dưới quầy",
     (aspect) => {
       const pose = cameraFor(aspect, 1, false);
       const at = (p: [number, number, number]) =>
         projectToScreen(p, pose, aspect * 100, 100).y;
-      expect(at([-0.15, 1.85, -0.55])).toBeGreaterThanOrEqual(-0.5);
-      expect(at([0.65, 0.9, 0.35])).toBeLessThan(100);
+      const { cupSpot, cupRack, trays } = benchLayout();
+      const lidTop = cupSpot.y + cupHeight("L") + 0.045;
+      expect(at([cupSpot.x, lidTop, cupSpot.z])).toBeGreaterThanOrEqual(-0.5);
+      expect(at([cupRack.x, cupRack.y, cupRack.z])).toBeLessThan(100);
+      expect(at([trays[7]!.x, cupRack.y, trays[7]!.z])).toBeLessThan(100);
     }
   );
 

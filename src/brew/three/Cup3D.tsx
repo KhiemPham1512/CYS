@@ -8,6 +8,7 @@ import { COUNTER_Y, CUP_STAND_Z, cupHeight, cupMeshLayers } from "./bench";
 export type Cup3DProps = {
   cup: Cup;
   x: number;
+  y?: number;
   z?: number;
   glow?: boolean; // đang cầm ca: ly là chỗ đổ
 };
@@ -17,7 +18,13 @@ const CUP_RADII = {
   L: { bottom: 0.13, top: 0.175 },
 } as const;
 
-export function Cup3D({ cup, x, z = CUP_STAND_Z, glow }: Cup3DProps) {
+export function Cup3D({
+  cup,
+  x,
+  y = COUNTER_Y,
+  z = CUP_STAND_Z,
+  glow,
+}: Cup3DProps) {
   const height = cupHeight(cup.size);
   const { bottom, top } = CUP_RADII[cup.size];
 
@@ -30,7 +37,7 @@ export function Cup3D({ cup, x, z = CUP_STAND_Z, glow }: Cup3DProps) {
   }, [cup]);
 
   return (
-    <group position={[x, COUNTER_Y, z]}>
+    <group position={[x, y, z]}>
       {glow ? (
         <>
           <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>

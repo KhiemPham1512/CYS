@@ -112,10 +112,8 @@ const PEARL_VIEW: View = {
   minFov: 20,
 };
 
-// Bàn đá trong khung thấp: ngẩng camera vừa đủ để chồng ly ở kệ trên (y 1.85, z -0.55) không bị cắt đỉnh,
-// mà đáy khung vẫn thấy ly đang làm.
-const BENCH_TOP: readonly [y: number, z: number] = [1.85, -0.55];
-const BENCH_MIN_VFOV = (41.4 * Math.PI) / 180;
+const BENCH_TOP: readonly [y: number, z: number] = [1.95, -0.55];
+const BENCH_MIN_VFOV = (43 * Math.PI) / 180;
 
 export function cameraFor(
   aspect: number,

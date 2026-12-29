@@ -51,9 +51,9 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 - Không có nhãn tên khu/trạm (vẫn có nhãn cho trình đọc màn hình). Ngoại lệ: **bình trà có nhãn ngắn chữ to in trên thân bình**, màu nước theo loại trà.
 - Nhắc nhận đơn: chấm "!" nhỏ nhấp nháy trên đầu khách + khách nhún, không chữ (ca đầu ở Dễ có chữ nhỏ một lần).
 - **Tủ lạnh/tủ đông:** cửa mở thật theo bản lề, chạm thẳng vào đồ 3D trên kệ; chạm thì món nhấc lên và tên hiện cạnh ~1 giây. Đồ đựng vẽ theo quán thật: khay (hạt sen, mứt nho, pudding phô mai, tép cam); hộp (khoai môn nghiền; pudding sương sáo, lát chanh: hộp nhỏ); ca lớn 3,5 L (cà phê); bình nhựa có tay cầm (sữa tươi); hộp sữa đặc; chai (cốt nho); bình nhựa (nước cốt chanh dây, nước ép cam); bình inox rót được (kem cheese).
-- **Bàn đá:** 9 khay topping to, ở giữa, chìm trong lòng bàn, có nắp. Trái: ngăn sốt cửa kéo (chạm → mở, chai nổi lên). Phải: cửa tủ đá, mở ra múc đá ngay trong thùng. Ngăn trên: chồng ly M/L + chai socola cạnh đó. Chạm tem khi đang ở khu khác → camera tự về bàn đá, chồng ly đúng size sáng lên.
+- **Bàn đá:** 9 khay topping to, ở giữa, chìm trong lòng bàn, có nắp. Trái: ngăn sốt cửa kéo (chạm → mở, chai nổi lên). Phải: cửa tủ đá, mở ra múc đá ngay trong thùng. Ngăn trên, từ trái: chồng ly M/L, chỗ ly đang pha, chai socola. Chạm tem khi đang ở khu khác → camera tự về bàn đá, chồng ly đúng size sáng lên.
 - **Nút Dụng cụ** cố định góc dưới phải, bung vòng nút to: Nắp bằng, Nắp cheese, Tấm lót, Hộp riêng; chưa làm được thì mờ. Chạm trực tiếp vật 3D: máy ép, ca trà (kéo vào ly để đổ).
-- **Ly đang chọn** đứng 3D trên mặt quầy trước camera, đi theo camera, thấy từng lớp dâng lên; dải dưới có hình nhỏ các ly để đổi.
+- **Ly đang chọn** đứng 3D trước camera, đi theo camera, thấy từng lớp dâng lên: ở Bàn đá đứng giữa kệ trên (giữa hai chồng ly và socola, ca trà, bình nước), ở khu khác đứng trên mặt quầy; bong bóng Khuấy/Lắc/Dầm nằm trên miệng ly, sát đỉnh khung thì sang bên phải ly; dải dưới có hình nhỏ các ly để đổi.
 - **Dải dưới 2D:** máy in tem (chỗ cũ, vẽ có khối 3D) + tem, các ly đang làm, Đổ bỏ, thẻ công thức, giờ, điểm, tạm dừng; cùng một kiểu nút tròn to (biểu tượng + 1–2 chữ), màu theo loại (lấy xanh lá, bỏ đỏ, xem xám, dụng cụ vàng).
 - **Nhập lượng:** làm bằng thao tác tay, không có bảng chọn (`game-thao-tac-tay.md`). Đồ rót (ca trà, ly, ca cà phê, bình kem cheese, bình sữa) có **vạch ml ghi số** (~100 ml một vạch); Dễ/Vừa thêm vạch đích màu, Khó chỉ vạch số. Bình nghiêng 3D khi rót.
 - **Khó:** chạm lại cửa/nắp đang mở để đóng (cánh kéo tủ trà: chạm vào chồng kính nơi cánh đã trượt tới); tủ trà mở cánh này thì cánh kia tự khép (chung ray); mở lâu có vòng đếm giờ đổi màu trên cửa.
@@ -70,10 +70,11 @@ Màn chờ (tên game có hoạt ảnh, nhạc, chạm để bắt đầu: mở 
 | Sai số                                        | rộng                          | vừa                              | hẹp                         |
 | Thẻ công thức                                 | luôn hiện, bước kế sáng lên   | chạm để xem, trừ ít điểm         | chạm để xem, trừ nhiều điểm |
 | Khách cùng lúc / ly song song                 | 1 / 1                         | 2–3 / 2                          | 3–5 / 3                     |
-| Kiên nhẫn khách                               | dài                           | vừa                              | ngắn                        |
+| Kiên nhẫn khách                               | 240 giây                      | 180 giây                         | 120 giây                    |
+| Điểm cho 1 / 2 / 3 sao                        | 250 / 800 / 1300              | 375 / 1125 / 2000                | 480 / 1440 / 2640           |
 | Cửa tủ, nắp khay                              | tự đóng                       | tự đóng                          | phải tự đóng, mở lâu bị trừ |
 | Ca đặc biệt (vd. không đá → kem để hộp riêng) | không                         | không                            | có                          |
-| Độ dài ca                                     | 3 phút                        | 4 phút                           | 5 phút                      |
+| Độ dài ca                                     | 8 phút                        | 10 phút                          | 12 phút                     |
 
 Dễ/Vừa không ra mức đá phải dùng hộp riêng; các bước khác đổi theo đá/đường (vd. trà theo vạch hay theo ml) có ở mọi độ khó.
 
@@ -100,7 +101,7 @@ Món rút từ bộ bài xáo (mọi món ra một lượt rồi mới lặp); s
 ### 5.7 Âm thanh
 
 - Hiệu ứng: ZzFX (MIT, chép hàm tạo mẫu kèm ghi chú giấy phép) tạo lúc chạy, phát qua `react-native-audio-api` (web: Web Audio của trình duyệt).
-- Nhạc: tự sáng tác theo phong cách (không chép giai điệu bài có bản quyền), khoảng 8 bài: màn chờ (Jingle Bells, đã hết bản quyền), V-pop/rap sôi động, lofi, fantasy đồng quê / phương Đông / Nhật, synth-pop vũ trụ, đoạn kết ca. Viết nốt bằng script, phát bằng soundfont nhạc cụ thật (spessasynth_core + FluidR3/MuseScore General, MIT) thành file, nén bằng ffmpeg, đóng gói trong app. Mỗi lần nhạc đổi (vào game, bắt đầu ca, về màn chọn độ khó) lấy ngẫu nhiên một bài khác bài vừa phát, kể cả bài màn chờ (user chốt 25/12/2026); đoạn kết ca giữ cố định.
+- Nhạc: tự sáng tác theo phong cách (không chép giai điệu bài có bản quyền), khoảng 8 bài: màn chờ (Jingle Bells, đã hết bản quyền), V-pop/rap sôi động, lofi, fantasy đồng quê / phương Đông / Nhật, synth-pop vũ trụ, đoạn kết ca. Viết nốt bằng script, phát bằng soundfont nhạc cụ thật (spessasynth_core + FluidR3/MuseScore General, MIT) thành file, nén bằng ffmpeg, đóng gói trong app. Mỗi lần nhạc đổi (vào game, bắt đầu ca, về màn chọn độ khó) lấy ngẫu nhiên một bài khác bài vừa phát, kể cả bài màn chờ (user chốt 25/12/2026); đoạn kết ca giữ cố định. Trong ca, hết bài thì sang bài khác chứ không lặp.
 
 ### 5.8 Cài đặt (nhớ trên máy)
 

@@ -34,3 +34,22 @@ export function playHeights(
   const sceneH = Math.max(SCENE_MIN, height - fixedH - custH - cardH);
   return { slotMax, custH, cardH, sceneH };
 }
+
+const CUP_HALF_W = 28;
+
+export function bubbleSpot(
+  top: { x: number; y: number },
+  bottom: { x: number; y: number },
+  bubble: { w: number; h: number },
+  scene: { width: number; height: number }
+) {
+  const fit = (v: number, size: number, max: number) =>
+    Math.max(4, Math.min(max - size - 4, v));
+  const above = top.y - bubble.h - 8;
+  return above >= 4
+    ? { left: fit(top.x - bubble.w / 2, bubble.w, scene.width), top: above }
+    : {
+        left: fit(top.x + CUP_HALF_W, bubble.w, scene.width),
+        top: fit((top.y + bottom.y - bubble.h) / 2, bubble.h, scene.height),
+      };
+}

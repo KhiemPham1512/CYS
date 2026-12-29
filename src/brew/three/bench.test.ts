@@ -43,9 +43,9 @@ describe("benchLayout", () => {
     expect(layout.iceBin.x).toBe(1.05);
     expect(layout.shelf.y).toBe(1.35);
     expect(layout.shelf.z).toBe(-0.55);
-    expect(layout.cupStacks.M.x).toBe(-0.5);
-    expect(layout.cupStacks.L.x).toBe(-0.15);
-    expect(layout.socola.x).toBe(0.2);
+    expect(layout.cupStacks.M.x).toBe(-0.98);
+    expect(layout.cupStacks.L.x).toBe(-0.62);
+    expect(layout.socola.x).toBe(0.22);
   });
 
   it("đặt ca trà trên kệ trên, lọt bề ngang kệ và cách chồng ly, socola tối thiểu 0.2 m", () => {
@@ -73,6 +73,19 @@ describe("benchLayout", () => {
     expect(dist(cupStacks.M)).toBeGreaterThanOrEqual(0.2);
     expect(dist(cupStacks.L)).toBeGreaterThanOrEqual(0.2);
     expect(dist(socola)).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it("ly đang pha đứng trên mặt kệ, giữa chồng ly và socola, không chạm món bên cạnh", () => {
+    const { cupSpot, shelf, cupStacks, socola, pitcher } = benchLayout();
+    expect(cupSpot.x).toBe(-0.15);
+    expect(cupSpot.y).toBeGreaterThan(shelf.y);
+    expect(cupSpot.z).toBe(shelf.z);
+    expect(cupSpot.x - cupStacks.L.x).toBeGreaterThanOrEqual(0.35);
+    expect(socola.x - cupSpot.x).toBeGreaterThanOrEqual(0.3);
+    expect(pitcher.x - cupSpot.x).toBeGreaterThanOrEqual(0.6);
+    expect(cupStacks.M.x - 0.15).toBeGreaterThanOrEqual(
+      shelf.x - shelf.width / 2
+    );
   });
 
   it("bình nước lọc ở bên phải ngăn trên, cách ca trà, lọt bề ngang kệ", () => {
