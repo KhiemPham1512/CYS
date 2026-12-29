@@ -1,4 +1,5 @@
 import { shiftText } from "../branches/shifts";
+import { formatDate } from "../stock/date";
 import {
   localDate,
   localTime,
@@ -125,8 +126,15 @@ export function teaDates(
   const received = own
     .filter((m) => m.kind === "receive" && localDate(m.created_at) === day)
     .map((m) => m.mfg_date);
-  return [...new Set([...lots, ...received])].filter((d) => d !== null).sort();
+  return [...new Set([...lots, ...received])]
+    .filter((d): d is string => d !== null && d <= day)
+    .sort();
 }
+
+export const mfgText = (iso: string, day: string) =>
+  iso.slice(0, 4) === day.slice(0, 4)
+    ? formatDate(iso).slice(0, 5)
+    : formatDate(iso);
 
 export const undatedTeas = (lines: TeaQty[]): string[] => [
   ...new Set(

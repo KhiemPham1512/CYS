@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Movement } from "../stock/ledger";
 import {
   isTea,
+  mfgText,
   teaDates,
   teaOut,
   teaOutAuto,
@@ -377,6 +378,24 @@ describe("teaDates", () => {
       "2026-12-20",
     ]);
     expect(teaDates(list, "milk", DAY)).toEqual([]);
+  });
+
+  it("phiếu hôm qua không gợi ý Lô sản xuất sau ngày của phiếu", () => {
+    const list = [
+      receive("green", 1, at("09:00", "2026-12-20"), "2026-12-10"),
+      receive("green", 1, at("09:00"), DAY),
+    ];
+
+    expect(teaDates(list, "green", "2026-12-27")).toEqual(["2026-12-10"]);
+    expect(teaDates(list, "green", DAY)).toEqual(["2026-12-10", DAY]);
+  });
+});
+
+describe("mfgText", () => {
+  it("cùng năm với phiếu thì ghi ngắn, khác năm thì ghi cả năm", () => {
+    expect(mfgText("2026-12-01", DAY)).toBe("01/12");
+    expect(mfgText("2025-12-31", DAY)).toBe("31/12/2025");
+    expect(mfgText("2026-12-31", "2027-01-02")).toBe("31/12/2026");
   });
 });
 

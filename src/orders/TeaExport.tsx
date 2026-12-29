@@ -7,6 +7,7 @@ import {
   type ComponentRef,
 } from "react";
 import {
+  Keyboard,
   Modal,
   Platform,
   ScrollView,
@@ -43,6 +44,7 @@ import { teaLayout, teaSheetModel } from "./teaLayout";
 import { TeaPaper } from "./TeaPaper";
 import {
   isTea,
+  mfgText,
   teaDates,
   teaOut,
   teaOutAuto,
@@ -206,6 +208,8 @@ export function TeaExport({ branchId, branchName }: Props) {
         : [{ item_id: item.id, mfg_date: dates[0] ?? null, qty: 0 }];
     return { item, lines, dates };
   });
+  const parseMfg = (text: string) =>
+    parseShortDate(text, new Date(`${day}T12:00:00`));
   const all = rows.flatMap((r) => r.lines);
   const dirty = Object.keys(drafts).some((k) => k.startsWith(`${day}:`));
   const nameOf = (id: string) => data.items.find((i) => i.id === id)?.name;
@@ -431,8 +435,8 @@ export function TeaExport({ branchId, branchName }: Props) {
                 </View>
                 {lines.map((line, n) => {
                   const id = `${item.id}:${n}`;
-                  const typed =
-                    line.typed && parseShortDate(line.typed, new Date());
+                  const typedResult = line.typed ? parseMfg(line.typed) : null;
+                  const mfg = line.mfg_date ? mfgText(line.mfg_date, day) : "";
                   const change = (patch: Partial<TeaRow>) =>
                     edit((list) =>
                       list.map((l) => (l === line ? { ...l, ...patch } : l))
@@ -479,14 +483,13 @@ export function TeaExport({ branchId, branchName }: Props) {
                           placeholder="NSX dd/mm"
                           placeholderTextColor={palette.muted}
                           accessibilityLabel={`Ngày sản xuất ${item.name}`}
-                          value={
-                            line.typed ??
-                            (line.mfg_date ? shortDate(line.mfg_date) : "")
-                          }
+                          value={line.typed ?? mfg}
+                          maxLength={10}
+                          selectTextOnFocus
                           editable={!saving}
                           onFocus={() => setPicking(id)}
                           onChangeText={(text) => {
-                            const parsed = parseShortDate(text, new Date());
+                            const parsed = parseMfg(text);
                             change({
                               typed: text,
                               mfg_date: parsed.ok ? parsed.value : null,
@@ -498,8 +501,10 @@ export function TeaExport({ branchId, branchName }: Props) {
                           }}
                         />
                       </View>
-                      {typed && !typed.ok ? (
-                        <Text style={styles.error}>{typed.error}</Text>
+                      {typedResult && !typedResult.ok ? (
+                        <Text style={styles.error}>{typedResult.error}</Text>
+                      ) : typedResult && mfg.length > 5 ? (
+                        <Text style={styles.warn}>Hiểu là ngày {mfg}</Text>
                       ) : null}
                       {picking === id && dates.length > 0 ? (
                         <View style={styles.chips}>
@@ -511,11 +516,12 @@ export function TeaExport({ branchId, branchName }: Props) {
                                 date === line.mfg_date && styles.on,
                               ]}
                               onPress={() => {
+                                Keyboard.dismiss();
                                 change({ mfg_date: date, typed: undefined });
                                 setPicking(null);
                               }}
                               accessibilityRole="button"
-                              accessibilityLabel={`Chọn ${shortDate(date)}`}
+                              accessibilityLabel={`Chọn ${mfgText(date, day)}`}
                               aria-selected={date === line.mfg_date}
                             >
                               <Text
@@ -524,7 +530,7 @@ export function TeaExport({ branchId, branchName }: Props) {
                                   date === line.mfg_date && styles.onText,
                                 ]}
                               >
-                                {shortDate(date)}
+                                {mfgText(date, day)}
                               </Text>
                             </Pressable>
                           ))}
