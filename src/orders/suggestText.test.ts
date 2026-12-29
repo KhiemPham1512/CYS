@@ -76,7 +76,7 @@ describe("suggestReason", () => {
         item(),
         "2026-12-29"
       )
-    ).toBe("Cuối ngày đoán còn 5 bao, đang về 4 bao, dùng 2 bao mỗi ngày");
+    ).toBe("Cuối ngày đoán còn 5 bao, sẽ về 4 bao, dùng 2 bao mỗi ngày");
   });
 
   it("nêu hàng đang về, thói quen đặt và món chưa kiểm", () => {

@@ -599,6 +599,7 @@ function passDay(state: Stock, day: string, demand: Model["demand"]): Stock {
     ...state.batches,
     ...state.arrivals.filter((a) => a.day <= day),
   ].map(({ qty, last }) => ({ qty, last }));
+  expire(batches, day);
   consume(batches, demand(day));
   expire(batches, addDuration(day, 1, "day"));
   return { batches, arrivals: state.arrivals.filter((a) => a.day > day) };

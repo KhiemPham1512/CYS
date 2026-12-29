@@ -64,7 +64,9 @@ export function suggestReason(
     formatItemQty(item, Math.round(qty * 10) / 10);
   return [
     `${row.guessed ? "Cuối ngày đoán còn" : "Còn"} ${amount(row.onHand)}`,
-    row.incoming > 0 ? `đang về ${amount(row.incoming)}` : "",
+    row.incoming > 0
+      ? `${row.guessed ? "sẽ" : "đang"} về ${amount(row.incoming)}`
+      : "",
     `dùng ${amount(row.rate)} mỗi ngày`,
     row.wasted > 0 ? `${amount(row.wasted)} sẽ hết hạn` : "",
     row.capped

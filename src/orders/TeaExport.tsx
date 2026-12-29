@@ -502,7 +502,11 @@ export function TeaExport({ branchId, branchName }: Props) {
                         />
                       </View>
                       {typedResult && !typedResult.ok ? (
-                        <Text style={styles.error}>{typedResult.error}</Text>
+                        <Text style={styles.error}>
+                          {back === 1
+                            ? "Ngày không đúng hoặc sau ngày của phiếu"
+                            : typedResult.error}
+                        </Text>
                       ) : typedResult && mfg.length > 5 ? (
                         <Text style={styles.warn}>Hiểu là ngày {mfg}</Text>
                       ) : null}

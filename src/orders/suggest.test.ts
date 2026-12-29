@@ -445,6 +445,33 @@ describe("forecast", () => {
     expect(later[0].rows[0]).toMatchObject({ onHand: 1, incoming: 6, qty: 3 });
   });
 
+  it("Lô đã hết hạn không gánh thay mức dùng của ngày sau", () => {
+    const base = low();
+    const { later } = forecast(
+      {
+        ...base,
+        items: base.items.map((i) => ({
+          ...i,
+          shelf_life: 35,
+          shelf_life_unit: "day" as const,
+        })),
+        movements: [
+          mv("a", "receive", 91, "2026-11-30T15:00", {
+            mfg_date: "2026-11-20",
+          }),
+          mv("a", "receive", 6, "2026-11-30T15:01", {
+            mfg_date: "2026-12-20",
+          }),
+          ...DAYS.map((day, i) =>
+            mv("a", "count", 97 - 3 * (i + 1), `${day}T21:00`)
+          ),
+        ],
+      },
+      NOW
+    );
+    expect(later[0].rows[0].onHand).toBe(0);
+  });
+
   it("hàng hết hạn trong lúc chờ thì ngày sau không còn tính vào tồn", () => {
     const base = low();
     const { later } = forecast(
