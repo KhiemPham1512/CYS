@@ -23,7 +23,7 @@ import { useOnline } from "../lib/useOnline";
 import { listAllUsers, setAdmin, type SystemUser } from "../users/api";
 import { useTheme } from "../theme/ThemeContext";
 import { Glyph } from "../ui/icons";
-import { splitSystemUsers, type RoleFilter } from "./systemUsers";
+import { splitSystemUsers, visibleUsers, type RoleFilter } from "./systemUsers";
 import { parseShifts, SHIFT_COUNT, shiftText } from "./shifts";
 import {
   createBranch,
@@ -35,8 +35,6 @@ import {
   type Branch,
 } from "./api";
 
-// Trang Hệ thống của Quản trị cấp cao: các Chi nhánh, tạo quán mới từ quán mẫu,
-// Người dùng mọi quán (Chuyển quán, bổ nhiệm Quản trị quán).
 export function SystemScreen({
   branches,
   currentUserId,
@@ -48,7 +46,8 @@ export function SystemScreen({
 }) {
   const online = useOnline();
   const wide = useWindowDimensions().width >= WIDE_LAYOUT;
-  const [users, setUsers] = useState<SystemUser[] | null>(null);
+  const [allUsers, setAllUsers] = useState<SystemUser[] | null>(null);
+  const users = allUsers && visibleUsers(allUsers, branches);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; msg: string } | null>(
@@ -66,7 +65,7 @@ export function SystemScreen({
     setLoadError(null);
     const { data, error } = await listAllUsers();
     if (error) setLoadError(error);
-    else setUsers(data ?? []);
+    else setAllUsers(data ?? []);
   }, []);
   useEffect(() => {
     void reload();

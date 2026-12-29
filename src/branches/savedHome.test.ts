@@ -11,9 +11,11 @@ vi.mock("../lib/localData", () => ({
 import { parseSavedHome, type SavedHome } from "./savedHome";
 
 const home: SavedHome = {
-  branch: { branch_id: "b1", branch_name: "Quán Mẫu" },
+  branch: { branch_id: "b1", branch_name: "Quán Mẫu", is_sample: true },
   isAdmin: true,
-  ownerBranches: [{ branch_id: "b2", branch_name: "Quán Hai" }],
+  ownerBranches: [
+    { branch_id: "b2", branch_name: "Quán Hai", is_sample: false },
+  ],
 };
 
 describe("parseSavedHome", () => {

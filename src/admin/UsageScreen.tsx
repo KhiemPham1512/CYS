@@ -2,599 +2,384 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import type { Branch } from "../branches/api";
 import { loadCatalog } from "../catalog/api";
+import { normalizeVi } from "../catalog/search";
 import { debounce } from "../lib/debounce";
 import type { Tables } from "../lib/database.types";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
 import { loadMovements, subscribeMovements } from "../stock/api";
 import { localDate } from "../stock/ledger";
 import {
-  changePercent,
   compareUsage,
   cupEstimate,
   periodDays,
-  summarizeUsage,
   usageByItem,
-  weekdayIndex,
+  usageRows,
   type ItemUsage,
 } from "../stock/usage";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
-import { Choices } from "../ui/Choices";
-import { Grow, Rise, useCountUp } from "../ui/entrance";
+import { Rise } from "../ui/entrance";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
-import { Pressable } from "../ui/Pressable";
+import { Segmented, Tabs } from "../ui/Segmented";
 import { Text } from "../ui/Text";
-import { SuggestPanel } from "./SuggestPanel";
+import { Figures, SideFigure } from "./Figures";
+import { num, shortDay } from "./format";
+import { LoadError } from "./LoadError";
+import { UsageCompare } from "./UsageCompare";
+import { UsageDetail } from "./UsageDetail";
+import { UsageTable } from "./UsageTable";
 
-type Props = { branchId: string; branches: Branch[] | null };
+const PERIODS = [7, 14, 30];
+const SIDE_BY_SIDE = 1200;
 
 type Data = {
-  branchId: string;
-  name: string;
   groups: Tables<"item_groups">[];
   items: Tables<"items">[];
   usage: Map<string, ItemUsage>;
 };
 
-const PERIODS = [7, 14, 30];
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-const CHART_HEIGHT = 140;
-
-const num = (n: number) =>
-  n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
-const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
-const weekdayOf = (day: string) => WEEKDAYS[weekdayIndex(day)];
-
-async function loadData(branchId: string, name: string): Promise<Data> {
+async function loadData(branchId: string): Promise<Data> {
   const [catalog, movements] = await Promise.all([
     loadCatalog(branchId),
     loadMovements(branchId),
   ]);
-  return { branchId, name, ...catalog, usage: usageByItem(movements) };
+  return { ...catalog, usage: usageByItem(movements) };
 }
 
-export function UsageScreen({ branchId, branches }: Props) {
-  const [data, setData] = useState<Data[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+function usedGroups(data: Data[]) {
+  const names = new Map<string, Tables<"item_groups">>();
+  for (const d of data)
+    for (const g of [...d.groups].sort((a, b) => a.sort_order - b.sort_order))
+      if (
+        !names.has(normalizeVi(g.name)) &&
+        d.items.some((i) => i.group_id === g.id && d.usage.has(i.id))
+      )
+        names.set(normalizeVi(g.name), g);
+  return [...names.values()];
+}
+
+function lastUsedDay(data: Data[]) {
+  let last = "";
+  for (const d of data)
+    for (const u of d.usage.values())
+      for (const day of [...u.used.keys(), ...u.discarded.keys()])
+        if (day > last) last = day;
+  return last || localDate(new Date().toISOString());
+}
+
+export function UsageScreen({
+  branchId,
+  branches,
+}: {
+  branchId: string;
+  branches: Branch[] | null;
+}) {
   const [comparing, setComparing] = useState(false);
   const [length, setLength] = useState(7);
   const [groupName, setGroupName] = useState<string | null>(null);
-  const [view, setView] = useState<"used" | "suggest">("used");
+  const [loaded, setLoaded] = useState<{ key: string; data: Data[] } | null>(
+    null
+  );
+  const [failed, setFailed] = useState(false);
+  const width = useWindowDimensions().width;
 
+  const key = (
+    comparing && branches ? branches.map((b) => b.branch_id) : [branchId]
+  ).join();
   const latest = useRef(0);
-  const fetchData = useCallback(async () => {
+  const load = useCallback(async () => {
     const request = ++latest.current;
-    const wanted =
-      comparing && branches
-        ? branches.map((b) => ({ id: b.branch_id, name: b.branch_name }))
-        : [{ id: branchId, name: "" }];
-    try {
-      const next = await Promise.all(wanted.map((b) => loadData(b.id, b.name)));
-      if (request !== latest.current) return;
-      setData(next);
-      setError(false);
-    } catch {
-      if (request === latest.current) setError(true);
-    } finally {
-      if (request === latest.current) setLoading(false);
-    }
-  }, [branchId, branches, comparing]);
+    const data = await Promise.all(key.split(",").map(loadData)).catch(
+      () => null
+    );
+    if (request !== latest.current) return;
+    setFailed(!data);
+    if (data) setLoaded({ key, data });
+  }, [key]);
 
   useEffect(() => {
-    setLoading(true);
-    void fetchData();
-    const reload = debounce(() => void fetchData());
-    const unsubscribe = subscribeMovements(branchId, reload);
+    setFailed(false);
+    void load();
+    const reload = debounce(() => void load());
+    const stops = key.split(",").map((id) => subscribeMovements(id, reload));
     return () => {
       reload.cancel();
-      unsubscribe();
+      stops.forEach((stop) => stop());
     };
-  }, [branchId, fetchData]);
+  }, [key, load]);
 
-  const own = data.find((d) => d.branchId === branchId);
-
-  const groups = useMemo(
-    () =>
-      own
-        ? own.groups
-            .filter((g) =>
-              own.items.some((i) => i.group_id === g.id && own.usage.has(i.id))
-            )
-            .sort((a, b) => a.sort_order - b.sort_order)
-        : [],
-    [own]
-  );
+  const data = loaded?.key === key ? loaded.data : null;
+  const groups = useMemo(() => (data ? usedGroups(data) : []), [data]);
+  const lastDay = useMemo(() => lastUsedDay(data ?? []), [data]);
+  const days = useMemo(() => periodDays(lastDay, length), [lastDay, length]);
   const group = groups.find((g) => g.name === groupName) ?? groups[0];
 
-  const lastDay = useMemo(() => {
-    let last = "";
-    for (const d of data)
-      for (const u of d.usage.values())
-        for (const day of [...u.used.keys(), ...u.discarded.keys()])
-          if (day > last) last = day;
-    return last || localDate(new Date().toISOString());
-  }, [data]);
-
-  const controls = (
-    <View style={styles.controls}>
-      {branches ? (
-        <Choices
-          label="Phạm vi"
-          options={[
-            { key: false, label: "Quán đang chọn" },
-            { key: true, label: "So sánh các quán" },
-          ]}
-          value={comparing}
-          onChange={setComparing}
-        />
-      ) : null}
-      <Choices
-        label="Số ngày"
-        options={PERIODS.map((p) => ({ key: p, label: `${p} ngày` }))}
-        value={length}
-        onChange={setLength}
-      />
-      {group ? (
-        <Choices
-          label="Nhóm"
-          options={groups.map((g) => ({ key: g.name, label: g.name }))}
-          value={group.name}
-          onChange={setGroupName}
-        />
-      ) : null}
-    </View>
-  );
-
-  const viewChoices = (
-    <Choices
-      label="Loại số liệu"
-      options={[
-        { key: "used", label: "Đã dùng" },
-        { key: "suggest", label: "AI đặt hàng" },
-      ]}
-      value={view}
-      onChange={setView}
-    />
-  );
-  if (view === "suggest")
-    return (
-      <ScrollView contentContainerStyle={styles.page}>
-        <PageHeader
-          title="Số liệu"
-          sub="Đề xuất đặt hàng chạy thử, nhân viên không thấy"
-        />
-        {viewChoices}
-        <SuggestPanel branchId={branchId} />
-      </ScrollView>
-    );
-
-  if (loading)
-    return (
-      <View style={styles.page}>
-        <PageHeader title="Số liệu" />
-        {viewChoices}
-        <Loading />
-      </View>
-    );
-  if (error || !own)
-    return (
-      <View style={styles.page}>
-        <PageHeader title="Số liệu" />
-        {viewChoices}
-        <Text style={styles.error}>Không tải được số liệu.</Text>
-        <Pressable
-          style={styles.retry}
-          accessibilityRole="button"
-          onPress={() => void fetchData()}
-        >
-          <Text style={styles.retryText}>Thử lại</Text>
-        </Pressable>
-      </View>
-    );
-
-  const days = periodDays(lastDay, length);
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <PageHeader
         title="Số liệu"
-        sub={`Lượng đã dùng, tính từ Kiểm kho · ${shortDay(days[0])} đến ${shortDay(lastDay)}`}
+        sub={
+          data && group
+            ? `${comparing ? "Các quán" : "Lượng đã dùng"}, ${shortDay(days[0])} đến ${shortDay(lastDay)}`
+            : undefined
+        }
+        right={
+          <>
+            {branches && branches.length > 1 ? (
+              <Segmented
+                label="Phạm vi"
+                options={[
+                  { key: false, label: "Quán này" },
+                  { key: true, label: "So các quán" },
+                ]}
+                value={comparing}
+                onChange={setComparing}
+              />
+            ) : null}
+            <Segmented
+              label="Số ngày"
+              options={PERIODS.map((p) => ({ key: p, label: `${p} ngày` }))}
+              value={length}
+              onChange={setLength}
+            />
+          </>
+        }
       />
-      {viewChoices}
-      {controls}
-      {!group ? (
+      {failed ? (
+        <LoadError
+          text={
+            data
+              ? "Không tải được số mới, đang xem số cũ."
+              : "Không tải được số liệu."
+          }
+          onRetry={() => void load()}
+        />
+      ) : null}
+      {!data ? (
+        failed ? null : (
+          <Loading />
+        )
+      ) : !group ? (
         <Text style={styles.empty}>
           Chưa có số liệu. Cần Kiểm kho ít nhất hai ngày để tính lượng đã dùng.
         </Text>
-      ) : comparing ? (
-        <Comparison data={data} groupName={group.name} days={days} />
+      ) : comparing && branches ? (
+        <Comparison
+          data={data}
+          branches={branches}
+          groups={groups}
+          group={group}
+          onGroup={setGroupName}
+          days={days}
+          wide={width >= WIDE_LAYOUT}
+        />
       ) : (
-        <BranchReport data={own} groupId={group.id} days={days} />
+        <BranchUsage
+          data={data[0]}
+          groups={groups}
+          group={group}
+          onGroup={setGroupName}
+          days={days}
+          width={width}
+        />
       )}
     </ScrollView>
   );
 }
 
-function BranchReport({
-  data,
-  groupId,
-  days,
-}: {
-  data: Data;
-  groupId: string;
+type Section = {
+  groups: Tables<"item_groups">[];
+  group: Tables<"item_groups">;
+  onGroup: (name: string) => void;
   days: string[];
-}) {
-  const items = data.items.filter((i) => i.group_id === groupId);
-  const ids = items.map((i) => i.id);
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const units = new Set(items.map((i) => i.unit.toLowerCase()));
-  const unit = units.size === 1 ? [...units][0] : "đơn vị";
-  const now = summarizeUsage(data.usage, ids, days);
-  const previousDays = periodDays(days[0], days.length + 1).slice(0, -1);
-  const before = summarizeUsage(data.usage, ids, previousDays);
-  const change = changePercent(now, before);
-  const week = periodDays(days[days.length - 1], 7);
-  const cups = cupEstimate(data.usage, data.items, week);
-  const cupsBefore = cupEstimate(
-    data.usage,
-    data.items,
-    periodDays(week[0], 8).slice(0, -1)
+};
+
+function BranchUsage({
+  data,
+  groups,
+  group,
+  onGroup,
+  days,
+  width,
+}: Section & { data: Data; width: number }) {
+  const [flag, setFlag] = useState<"out" | "waste" | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const beside = width >= SIDE_BY_SIDE;
+
+  const items = useMemo(
+    () => new Map(data.items.map((i) => [i.id, i])),
+    [data]
   );
-  const most = Math.max(0, ...now.items.map((i) => i.total));
+  const rows = useMemo(
+    () => usageRows(data.usage, [...items.keys()], days),
+    [data, items, days]
+  );
+  const [cups, cupsBefore] = useMemo(() => {
+    const before = periodDays(days[0], days.length + 1).slice(0, -1);
+    return [days, before].map((d) => cupEstimate(data.usage, data.items, d));
+  }, [data, days]);
+
+  const flagged = {
+    out: rows.filter((r) => r.emptyDays > 0),
+    waste: rows.filter((r) => r.discarded > 0),
+  };
+  const active = flag && flagged[flag].length > 0 ? flag : null;
+  const shown = active
+    ? flagged[active]
+    : rows.filter((r) => items.get(r.id)!.group_id === group.id);
+  const top = [...shown].sort((a, b) => (b.average ?? 0) - (a.average ?? 0))[0];
+  const current =
+    shown.find((r) => r.id === picked) ?? (beside ? top : undefined);
+  const detail = (id: string) => {
+    const row = shown.find((r) => r.id === id)!;
+    return (
+      <UsageDetail
+        key={id}
+        row={row}
+        item={items.get(id)!}
+        usage={data.usage.get(id)!}
+        days={days}
+      />
+    );
+  };
+  const choose = (id: string) =>
+    setPicked(!beside && id === picked ? null : id);
+  const figure = (key: "out" | "waste", label: string) => (
+    <SideFigure
+      value={flagged[key].length}
+      label={label}
+      on={active === key}
+      onPress={() => setFlag(active === key ? null : key)}
+    />
+  );
 
   return (
     <>
-      <View style={styles.cards}>
-        <Card
-          index={0}
-          title="Đã dùng"
-          amount={now.total}
-          unit={unit}
+      <Rise>
+        <Figures
+          label="Ước tính ly, mỗi cây 25 ly"
+          value={cups}
+          unit="ly"
+          missing="Chưa đủ số"
           note={
-            now.average === null
-              ? "Chưa có số trong kỳ này"
-              : `TB ${num(now.average)}/ngày${
-                  change === null
-                    ? ""
-                    : ` · ${change > 0 ? "tăng" : change < 0 ? "giảm" : "bằng"}${change ? ` ${Math.abs(change)}%` : ""} so với kỳ trước`
-                }`
+            cups === null
+              ? `Cần Kiểm kho món Ly đủ ${days.length} ngày`
+              : `${num(Math.round(cups / days.length))} ly mỗi ngày${versus(cups, cupsBefore, days.length)}`
           }
-        />
-        <Card
-          index={1}
-          title="Đã bỏ vì hết hạn"
-          amount={now.discarded}
-          unit={unit}
-          note={`Kỳ trước ${num(before.discarded)} ${unit}`}
-        />
-        {cups === null ? null : (
-          <Card
-            index={2}
-            title="Ước tính ly, 7 ngày"
-            amount={cups}
-            unit="ly"
-            note={
-              cupsBefore === null
-                ? "Tính từ số cây Ly, mỗi cây 25 ly"
-                : `7 ngày trước đó ${num(cupsBefore)} ly · mỗi cây 25 ly`
-            }
-          />
-        )}
-      </View>
-      <Columns
-        index={3}
-        title="Theo ngày"
-        unit={unit}
-        bars={days.map((day, i) => ({
-          key: day,
-          value: now.byDay[i],
-          axis: days.length <= 14 || i % 5 === 0 ? day.slice(8, 10) : "",
-          name: `${weekdayOf(day)} ${shortDay(day)}`,
-        }))}
-      />
-      <Columns
-        index={4}
-        title="Trung bình theo thứ"
-        unit={unit}
-        bars={now.weekdays.map((value, i) => ({
-          key: WEEKDAYS[i],
-          value,
-          axis: WEEKDAYS[i],
-          name: WEEKDAYS[i],
-        }))}
-      />
-      <Rise index={5} style={styles.panel} hoverStyle={styles.hover}>
-        <Text style={styles.panelTitle}>Dùng nhiều nhất</Text>
-        {now.items.length === 0 ? (
-          <Text style={styles.empty}>Không có số trong kỳ này.</Text>
-        ) : (
-          now.items.map((row) => {
-            const item = byId.get(row.id)!;
-            return (
-              <View key={row.id} style={styles.row}>
-                <View style={styles.rowHead}>
-                  <Text style={styles.rowName}>{item.name}</Text>
-                  <Text style={styles.rowValue}>
-                    {num(row.total)} {item.unit.toLowerCase()} · TB{" "}
-                    {num(row.average)}/ngày
-                  </Text>
-                </View>
-                <View style={styles.track}>
-                  <View
-                    style={[
-                      styles.fill,
-                      { width: `${most ? (row.total / most) * 100 : 0}%` },
-                    ]}
-                  />
-                </View>
-                {row.empty ? (
-                  <Text style={styles.warn}>
-                    Có ngày hết hàng, nhu cầu thật có thể cao hơn
-                  </Text>
-                ) : null}
-              </View>
-            );
-          })
-        )}
+        >
+          {figure("out", "món từng hết hàng")}
+          {figure("waste", "món phải bỏ vì hết hạn")}
+        </Figures>
       </Rise>
+      <Rise index={1}>
+        <Tabs
+          label="Nhóm"
+          options={groups.map((g) => ({ key: g.name, label: g.name }))}
+          value={active ? null : group.name}
+          onChange={(name) => {
+            setFlag(null);
+            onGroup(name);
+          }}
+        />
+      </Rise>
+      {shown.length === 0 ? (
+        <Text style={styles.empty}>
+          Nhóm {group.name} không có số trong {days.length} ngày này.
+        </Text>
+      ) : (
+        <View style={beside ? styles.columns : null}>
+          <Rise index={2} style={[styles.panel, beside && styles.main]}>
+            <UsageTable
+              entries={shown.map((row) => ({ row, item: items.get(row.id)! }))}
+              wide={width >= WIDE_LAYOUT}
+              picked={current?.id ?? null}
+              onPick={choose}
+              detail={beside ? undefined : detail}
+            />
+          </Rise>
+          {beside && current ? (
+            <Rise index={3} style={[styles.panel, styles.aside]}>
+              <Text style={styles.panelTitle}>
+                {items.get(current.id)!.name}
+              </Text>
+              {detail(current.id)}
+            </Rise>
+          ) : null}
+        </View>
+      )}
     </>
   );
 }
 
-function Card({
-  index,
-  title,
-  amount,
-  unit,
-  note,
-}: {
-  index: number;
-  title: string;
-  amount: number;
-  unit: string;
-  note: string;
-}) {
-  const shown = useCountUp(amount);
-  return (
-    <Rise index={index} style={styles.card} hoverStyle={styles.hover}>
-      <Text style={styles.cardTitle}>{title}</Text>
-      <Text
-        style={styles.cardValue}
-        accessibilityLabel={`${num(amount)} ${unit}`}
-      >
-        {num(shown)} {unit}
-      </Text>
-      <Text style={styles.cardNote}>{note}</Text>
-    </Rise>
-  );
-}
-
-function Columns({
-  index,
-  title,
-  unit,
-  bars,
-}: {
-  index: number;
-  title: string;
-  unit: string;
-  bars: { key: string; value: number | null; axis: string; name: string }[];
-}) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const highest = Math.max(0, ...bars.map((b) => b.value ?? 0));
-  const shown =
-    bars.find((b) => b.key === picked) ??
-    bars.find((b) => highest > 0 && b.value === highest);
-  const read = (value: number | null) =>
-    value === null ? "chưa có số" : `${num(value)} ${unit}`;
-
-  return (
-    <Rise index={index} style={styles.panel} hoverStyle={styles.hover}>
-      <View style={styles.rowHead}>
-        <Text style={styles.panelTitle}>{title}</Text>
-        <Text style={styles.rowValue}>
-          {shown
-            ? `${picked ? "" : "Cao nhất: "}${shown.name} · ${read(shown.value)}`
-            : "Chưa có số"}
-        </Text>
-      </View>
-      <View style={styles.plot}>
-        {bars.map((b, i) => (
-          <Pressable
-            key={b.key}
-            style={styles.column}
-            onPress={() => setPicked(b.key)}
-            onHoverIn={() => setPicked(b.key)}
-            onHoverOut={() => setPicked(null)}
-            onFocus={() => setPicked(b.key)}
-            accessibilityRole="button"
-            accessibilityLabel={`${b.name}: ${read(b.value)}`}
-          >
-            <View style={styles.columnArea}>
-              <Grow
-                index={i}
-                style={[
-                  styles.bar,
-                  picked === b.key && styles.barOn,
-                  {
-                    height:
-                      b.value && highest
-                        ? Math.max(2, (b.value / highest) * CHART_HEIGHT)
-                        : 0,
-                  },
-                ]}
-              />
-            </View>
-            <Text style={styles.axis} numberOfLines={1}>
-              {b.axis}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </Rise>
-  );
+function versus(now: number, before: number | null, days: number) {
+  if (!before) return "";
+  const change = Math.round((now / before - 1) * 100);
+  return change === 0
+    ? `, bằng ${days} ngày trước đó`
+    : `, ${change > 0 ? "tăng" : "giảm"} ${Math.abs(change)}% so với ${days} ngày trước đó`;
 }
 
 function Comparison({
   data,
-  groupName,
+  branches,
+  groups,
+  group,
+  onGroup,
   days,
-}: {
-  data: Data[];
-  groupName: string;
-  days: string[];
-}) {
-  const rows = compareUsage(data, groupName, days);
-  const wide = useWindowDimensions().width >= WIDE_LAYOUT;
-  const read = (value: number | null) =>
-    value === null ? "chưa có" : num(value);
-  if (rows.length === 0)
-    return <Text style={styles.empty}>Không có số trong kỳ này.</Text>;
+  wide,
+}: Section & { data: Data[]; branches: Branch[]; wide: boolean }) {
+  const rows = compareUsage(data, group.name, days);
   return (
-    <Rise style={styles.panel} hoverStyle={styles.hover}>
-      <Text style={styles.panelTitle}>Trung bình mỗi ngày</Text>
-      {wide ? (
-        <View>
-          <View style={[styles.tableRow, styles.tableHead]}>
-            <Text style={[styles.cellName, styles.headText]}>Món</Text>
-            {data.map((d) => (
-              <Text key={d.branchId} style={[styles.cell, styles.headText]}>
-                {d.name}
-              </Text>
-            ))}
-          </View>
-          {rows.map((row) => (
-            <View key={`${row.name}|${row.unit}`} style={styles.tableRow}>
-              <Text style={styles.cellName}>
-                {row.name} ({row.unit.toLowerCase()})
-              </Text>
-              {row.averages.map((value, i) => (
-                <Text key={data[i].branchId} style={styles.cell}>
-                  {read(value)}
-                </Text>
-              ))}
-            </View>
-          ))}
-        </View>
+    <>
+      <Rise>
+        <Tabs
+          label="Nhóm"
+          options={groups.map((g) => ({ key: g.name, label: g.name }))}
+          value={group.name}
+          onChange={onGroup}
+        />
+      </Rise>
+      {rows.length === 0 ? (
+        <Text style={styles.empty}>
+          Nhóm {group.name} không có số trong {days.length} ngày này.
+        </Text>
       ) : (
-        rows.map((row) => (
-          <View key={`${row.name}|${row.unit}`} style={styles.entry}>
-            <Text style={styles.rowName}>
-              {row.name} ({row.unit.toLowerCase()})
-            </Text>
-            {row.averages.map((value, i) => (
-              <View key={data[i].branchId} style={styles.rowHead}>
-                <Text style={styles.rowValue}>{data[i].name}</Text>
-                <Text style={styles.entryValue}>{read(value)}</Text>
-              </View>
-            ))}
-          </View>
-        ))
+        <Rise index={1} style={styles.panel}>
+          <Text style={styles.caption}>
+            Trung bình mỗi ngày, quán dùng nhiều nhất in đậm
+          </Text>
+          <UsageCompare
+            key={group.name}
+            rows={rows}
+            branches={branches}
+            wide={wide}
+          />
+        </Rise>
       )}
-    </Rise>
+    </>
   );
 }
 
 const styles = themedStyles((c: Palette) => ({
   page: { padding: 16, gap: 16 },
-  controls: { flexDirection: "row", flexWrap: "wrap", gap: 8, columnGap: 24 },
-  cards: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  card: {
-    flexGrow: 1,
-    flexBasis: 220,
-    padding: 16,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: c.line,
-    borderRadius: 16,
-    backgroundColor: c.surface,
-  },
-  cardTitle: { fontSize: 14, color: c.muted },
-  cardValue: { fontSize: 24, fontWeight: "700", color: c.ink },
-  cardNote: { fontSize: 13, color: c.muted },
+  columns: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
   panel: {
-    padding: 16,
-    gap: 12,
+    overflow: "hidden",
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 16,
     backgroundColor: c.surface,
   },
-  hover: { borderColor: c.accent },
+  main: { flex: 1, minWidth: 0 },
+  aside: {
+    position: "sticky" as "relative",
+    top: 16,
+    width: 380,
+    padding: 16,
+    gap: 8,
+  },
   panelTitle: { fontSize: 18, fontWeight: "700", color: c.ink },
-  rowHead: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "baseline",
-    gap: 8,
-  },
-  row: { gap: 4 },
-  rowName: { fontSize: 15, fontWeight: "600", color: c.ink },
-  rowValue: { fontSize: 14, color: c.muted },
-  track: { height: 8, borderRadius: 4, backgroundColor: c.accentSoft },
-  fill: { height: 8, borderRadius: 4, backgroundColor: c.accentDeep },
-  warn: { fontSize: 13, color: c.amber },
-  plot: { flexDirection: "row", alignItems: "flex-end", gap: 2 },
-  column: { flex: 1, alignItems: "center", gap: 4 },
-  columnArea: {
-    height: CHART_HEIGHT,
-    alignSelf: "stretch",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    borderBottomWidth: 1,
-    borderBottomColor: c.line,
-  },
-  bar: {
-    width: "70%",
-    maxWidth: 40,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    backgroundColor: c.accentDeep,
-  },
-  barOn: { backgroundColor: c.ink },
-  axis: { fontSize: 11, color: c.muted },
-  tableRow: {
-    flexDirection: "row",
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: c.line,
-  },
-  tableHead: { backgroundColor: c.accentSoft },
-  headText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: c.accentDeep,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  entry: {
-    gap: 4,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: c.line,
-  },
-  entryValue: { fontSize: 14, color: c.ink },
-  cellName: { flex: 2, minWidth: 180, fontSize: 14, color: c.ink },
-  cell: {
-    flex: 1,
-    minWidth: 90,
-    fontSize: 14,
-    color: c.ink,
-    textAlign: "right",
-  },
+  caption: { padding: 16, fontSize: 13, color: c.muted },
   empty: { fontSize: 15, color: c.muted },
-  error: { fontSize: 15, fontWeight: "600", color: c.red },
-  retry: {
-    alignSelf: "flex-start",
-    minHeight: 44,
-    paddingHorizontal: 16,
-    justifyContent: "center",
-    borderRadius: 8,
-    backgroundColor: c.accentDeep,
-  },
-  retryText: { fontSize: 15, fontWeight: "600", color: c.onAccent },
 }));

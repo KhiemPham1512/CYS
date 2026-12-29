@@ -28,10 +28,11 @@ describe("adminWebView", () => {
 });
 
 describe("ADMIN_PAGES", () => {
-  it("Quản trị quán có đúng 4 mục theo thứ tự: Nhật ký, Số liệu, Người dùng, Danh mục và không còn bulk", () => {
+  it("Quản trị quán có đúng 5 mục theo thứ tự, AI đặt hàng đứng riêng sau Số liệu, và không còn bulk", () => {
     expect(adminPages(false)).toEqual([
       { key: "audit", label: "Nhật ký", icon: "history" },
       { key: "usage", label: "Số liệu", icon: "chart" },
+      { key: "suggest", label: "AI đặt hàng", icon: "cart" },
       { key: "users", label: "Người dùng", icon: "users" },
       { key: "catalog", label: "Danh mục", icon: "package" },
     ]);

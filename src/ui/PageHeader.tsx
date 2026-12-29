@@ -4,7 +4,6 @@ import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { Text } from "./Text";
 
-// Tiêu đề trang của web admin: tên trang + dòng phụ và vùng thao tác bên phải.
 export function PageHeader({
   title,
   sub,
@@ -42,7 +41,13 @@ const styles = themedStyles((c: Palette) => ({
     flexWrap: "wrap",
     gap: 12,
   },
-  right: { flexDirection: "row", alignItems: "center", gap: 8 },
+  right: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    flexShrink: 1,
+    alignItems: "center",
+    gap: 8,
+  },
   title: { fontSize: 24, fontWeight: "700", color: c.ink },
   sub: { fontSize: 14, color: c.muted },
 }));

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Movement } from "./ledger";
 import {
-  changePercent,
   compareUsage,
   cupEstimate,
   itemUsage,
   periodDays,
   stockDay,
-  summarizeUsage,
   usageByItem,
+  usageRows,
+  weekdayAverages,
 } from "./usage";
 
 let seq = 0;
@@ -160,11 +160,12 @@ describe("itemUsage", () => {
   });
 });
 
-describe("summarizeUsage", () => {
+describe("usageRows", () => {
   const usage = usageByItem([
-    count(10, "2026-12-05T21:00"),
-    count(9, "2026-12-06T21:00"),
-    count(6, "2026-12-07T21:00"),
+    count(10, "2026-12-04T21:00"),
+    count(8, "2026-12-05T21:00"),
+    count(7, "2026-12-06T21:00"),
+    count(0, "2026-12-07T21:00"),
     { ...count(20, "2026-12-06T21:00"), item_id: "b" },
     { ...count(10, "2026-12-07T21:00"), item_id: "b" },
   ]);
@@ -177,26 +178,64 @@ describe("summarizeUsage", () => {
     ]);
   });
 
-  it("cộng theo ngày, xếp món dùng nhiều nhất, ngày không có số là null", () => {
-    const s = summarizeUsage(usage, ["a", "b"], periodDays("2026-12-07", 3));
-    expect(s.byDay).toEqual([null, 1, 13]);
-    expect(s.total).toBe(14);
-    expect(s.average).toBe(12);
-    expect(s.items).toEqual([
-      { id: "b", total: 10, average: 10, empty: false },
-      { id: "a", total: 4, average: 2, empty: false },
+  it("mỗi món một dòng: mức từng ngày, trung bình, so kỳ trước, số ngày hết", () => {
+    const days = periodDays("2026-12-07", 2);
+    expect(usageRows(usage, ["a", "b", "c"], days)).toEqual([
+      {
+        id: "a",
+        series: [1, 7],
+        total: 8,
+        average: 4,
+        change: 100,
+        emptyDays: 1,
+        discarded: 0,
+      },
+      {
+        id: "b",
+        series: [null, 10],
+        total: 10,
+        average: 10,
+        change: null,
+        emptyDays: 0,
+        discarded: 0,
+      },
     ]);
-    expect(s.weekdays).toEqual([13, null, null, null, null, null, 1]);
   });
 
-  it("không có số thì trung bình là null", () => {
-    const s = summarizeUsage(usage, ["a"], periodDays("2026-11-01", 7));
-    expect(s.total).toBe(0);
-    expect(s.average).toBeNull();
-    expect(s.items).toEqual([]);
+  it("món chỉ có bỏ hàng trong kỳ vẫn hiện, trung bình là null", () => {
+    const thrown = new Map([
+      [
+        "a",
+        {
+          used: new Map<string, number>(),
+          discarded: new Map([["2026-12-07", 2]]),
+          empty: new Set<string>(),
+        },
+      ],
+    ]);
+    expect(usageRows(thrown, ["a"], periodDays("2026-12-07", 2))).toMatchObject(
+      [{ average: null, total: 0, discarded: 2, change: null }]
+    );
   });
 
-  it("ước tính ly 7 ngày: chỉ món Ly tính bằng Cây, mỗi cây 25 ly", () => {
+  it("ngoài kỳ có số thì không có dòng nào", () => {
+    expect(usageRows(usage, ["a"], periodDays("2026-11-01", 7))).toEqual([]);
+  });
+
+  it("trung bình theo thứ, thứ chưa có số là null", () => {
+    const days = periodDays("2026-12-08", 9);
+    expect(weekdayAverages([4, 1, 1, 1, 1, null, 2, 8, 3], days)).toEqual([
+      6,
+      2,
+      1,
+      1,
+      1,
+      null,
+      2,
+    ]);
+  });
+
+  it("ước tính ly: chỉ món Ly tính bằng Cây, mỗi cây 25 ly", () => {
     const week = usageByItem([
       count(10, "2026-11-30T21:00"),
       count(3, "2026-12-07T21:00"),
@@ -208,22 +247,9 @@ describe("summarizeUsage", () => {
     expect(cupEstimate(week, items, periodDays("2026-12-07", 7))).toBe(175);
   });
 
-  it("chưa đủ 7 ngày có số thì không ước tính ly", () => {
+  it("có ngày chưa có số thì không ước tính ly", () => {
     const items = [{ id: "a", name: "Ly nhựa lớn", unit: "Cây" }];
     expect(cupEstimate(usage, items, periodDays("2026-12-07", 7))).toBeNull();
-  });
-
-  it("so với kỳ trước chỉ trên món có số ở cả hai kỳ", () => {
-    const item = (id: string, average: number) => ({ id, average });
-    expect(
-      changePercent(
-        { items: [item("a", 10)] },
-        { items: [item("a", 8), item("b", 12)] }
-      )
-    ).toBe(25);
-    expect(
-      changePercent({ items: [item("a", 10)] }, { items: [item("b", 12)] })
-    ).toBeNull();
   });
 });
 
