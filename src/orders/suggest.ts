@@ -210,11 +210,34 @@ export type Model = {
   demand: (day: string) => number;
 };
 
+function weekdayFactors(
+  usage: Map<string, ItemUsage>,
+  groupIds: string[],
+  today: string
+): number[] {
+  const levels = periodDays(today, WEEKDAY_DAYS).flatMap((day) => {
+    const values = groupIds.flatMap((id) => usage.get(id)?.used.get(day) ?? []);
+    return values.length > 0 ? [{ day, level: mean(values) }] : [];
+  });
+  const calmLevels = calmSpike(levels.map((d) => d.level));
+  const groupDays = levels.map(({ day }, i) => ({ day, level: calmLevels[i] }));
+  const overall =
+    groupDays.length > 0 ? mean(groupDays.map((d) => d.level)) : 0;
+  return Array.from({ length: 7 }, (_, weekday) => {
+    const same = groupDays
+      .filter((d) => weekdayIndex(d.day) === weekday)
+      .map((d) => d.level);
+    if (same.length === 0 || overall <= 0) return 1;
+    return 1 + (mean(same) / overall - 1) * (same.length / (same.length + 4));
+  });
+}
+
 export function learn(
   usage: Map<string, ItemUsage>,
   groupIds: string[],
   itemId: string,
-  today: string
+  today: string,
+  factors = weekdayFactors(usage, groupIds, today)
 ): Model | null {
   const own = usage.get(itemId);
   if (!own) return null;
@@ -234,21 +257,6 @@ export function learn(
     mean(known.map((k) => (k.empty ? Math.max(k.used, floor) : k.used)))
   );
 
-  const levels = periodDays(today, WEEKDAY_DAYS).flatMap((day) => {
-    const values = groupIds.flatMap((id) => usage.get(id)?.used.get(day) ?? []);
-    return values.length > 0 ? [{ day, level: mean(values) }] : [];
-  });
-  const calmLevels = calmSpike(levels.map((d) => d.level));
-  const groupDays = levels.map(({ day }, i) => ({ day, level: calmLevels[i] }));
-  const overall =
-    groupDays.length > 0 ? mean(groupDays.map((d) => d.level)) : 0;
-  const factors = Array.from({ length: 7 }, (_, weekday) => {
-    const same = groupDays
-      .filter((d) => weekdayIndex(d.day) === weekday)
-      .map((d) => d.level);
-    if (same.length === 0 || overall <= 0) return 1;
-    return 1 + (mean(same) / overall - 1) * (same.length / (same.length + 4));
-  });
   const demand = (day: string) => round4(rate * factors[weekdayIndex(day)]);
   const misses = known
     .filter((k) => !k.empty)
@@ -354,6 +362,14 @@ const freshLast = (item: ReplayItem, arrival: string, age: number) =>
     expiryItem(item)
   );
 
+function once<T>(make: (key: string) => T) {
+  const made = new Map<string, T>();
+  return (key: string): T => {
+    if (!made.has(key)) made.set(key, make(key));
+    return made.get(key)!;
+  };
+}
+
 const before = (at: string) => (iso: string | null) =>
   iso !== null && Date.parse(iso) < Date.parse(at);
 
@@ -366,7 +382,22 @@ function knownAt(data: ReplayData, past: (iso: string | null) => boolean) {
   const received = new Set(receipts.map((r) => r.order_line_id));
   const byItem = groupByItem(movements);
   const usage = new Map<string, ItemUsage>();
+  const placedDay = new Map(orders.map((o) => [o.id, stockDay(o.placed_at!)]));
   return {
+    placedDay,
+    reviewOf: once((groupId) => reviewDays(orders, groupId)),
+    factors: new Map<string, number[]>(),
+    ages: new Map<string, number>(),
+    firstOrders: once((groupId) => {
+      const firstAt = new Map<string, string>();
+      for (const o of orders) {
+        if (o.group_id !== groupId) continue;
+        const day = placedDay.get(o.id)!;
+        const at = firstAt.get(day);
+        if (!at || o.placed_at! < at) firstAt.set(day, o.placed_at!);
+      }
+      return [...firstAt].sort(([a], [b]) => a.localeCompare(b));
+    }),
     movements: byItem,
     usageOf: (ids: string[]) => {
       for (const id of ids)
@@ -384,18 +415,40 @@ function knownAt(data: ReplayData, past: (iso: string | null) => boolean) {
 }
 type Known = ReturnType<typeof knownAt>;
 
+function ageOf(item: ReplayItem, known: Known): number {
+  const age =
+    known.ages.get(item.id) ??
+    ageAtReceipt(item, known.movements.get(item.id) ?? []);
+  known.ages.set(item.id, age);
+  return age;
+}
+
+function modelOf(
+  item: ReplayItem,
+  groupIds: string[],
+  known: Known,
+  today: string
+): Model | null {
+  const usage = known.usageOf(groupIds);
+  const key = `${item.group_id} ${today}`;
+  const factors =
+    known.factors.get(key) ?? weekdayFactors(usage, groupIds, today);
+  known.factors.set(key, factors);
+  return learn(usage, groupIds, item.id, today, factors);
+}
+
 function arrivalsOf(
   item: ReplayItem,
   known: Known,
   earliest: string,
   open = known.open
 ): Arrival[] {
-  const age = ageAtReceipt(item, known.movements.get(item.id) ?? []);
+  const age = ageOf(item, known);
   return open
     .filter((l) => l.item_id === item.id)
     .map((l) => {
       const due = addDuration(
-        stockDay(known.placed.get(l.order_id)!),
+        known.placedDay.get(l.order_id)!,
         known.lead,
         "day"
       );
@@ -416,13 +469,9 @@ function planFor(
   extra = 0
 ) {
   const arrival = addDuration(today, known.lead, "day");
-  const end = addDuration(
-    arrival,
-    reviewDays(known.orders, item.group_id),
-    "day"
-  );
+  const end = addDuration(arrival, known.reviewOf(item.group_id), "day");
   const days = periodDays(end, daysBetween(from, end) + 1);
-  const age = ageAtReceipt(item, known.movements.get(item.id) ?? []);
+  const age = ageOf(item, known);
   return planQty({
     ...state,
     days,
@@ -447,26 +496,27 @@ function pastGaps(
   known: Known,
   today: string
 ): number[] {
-  const firstAt = new Map<string, string>();
-  for (const o of known.orders) {
-    if (o.group_id !== item.group_id) continue;
-    const day = stockDay(o.placed_at!);
-    const at = firstAt.get(day);
-    if (day < today && (!at || o.placed_at! < at))
-      firstAt.set(day, o.placed_at!);
-  }
+  const voided = voidedIds(known.movements.get(item.id) ?? []);
+  const own = (known.movements.get(item.id) ?? []).map((m) => ({
+    m,
+    at: Date.parse(m.created_at),
+    counted:
+      m.kind === "count" && !voided.has(m.id) ? stockDay(m.created_at) : null,
+  }));
   const lines = known.lines.filter((l) => l.item_id === item.id);
-  return [...firstAt]
-    .sort(([a], [b]) => a.localeCompare(b))
+  return known
+    .firstOrders(item.group_id)
+    .filter(([day]) => day < today)
     .slice(-HABIT_ORDERS)
     .flatMap(([day, at]) => {
       const past = before(at);
-      const own = (known.movements.get(item.id) ?? []).filter((m) =>
-        past(m.created_at)
-      );
-      const counted = latestCount(own);
+      const seen = own.filter((x) => x.at < Date.parse(at));
+      const counted = seen
+        .flatMap((x) => x.counted ?? [])
+        .sort()
+        .at(-1);
       if (!counted || daysBetween(counted, day) > 1) return [];
-      const model = learn(known.usageOf(groupIds), groupIds, item.id, counted);
+      const model = modelOf(item, groupIds, known, counted);
       if (!model) return [];
       const from = addDuration(counted, 1, "day");
       const open = lines.filter(
@@ -478,7 +528,10 @@ function pastGaps(
         item,
         known,
         {
-          batches: batchesOf(item, own),
+          batches: batchesOf(
+            item,
+            seen.map((x) => x.m)
+          ),
           arrivals: arrivalsOf(item, known, from, open),
         },
         day,
@@ -486,7 +539,7 @@ function pastGaps(
         model
       );
       const ordered = lines
-        .filter((l) => stockDay(known.placed.get(l.order_id)!) === day)
+        .filter((l) => known.placedDay.get(l.order_id) === day)
         .reduce((sum, l) => sum + l.qty, 0);
       return [round4(ordered - qty)];
     });
@@ -500,10 +553,9 @@ function suggest(
   today: string,
   from: string
 ) {
-  const usage = known.usageOf(groupIds);
-  const model = learn(usage, groupIds, item.id, today);
+  const model = modelOf(item, groupIds, known, today);
   if (!model) return null;
-  const empty = usage.get(item.id)!.empty;
+  const empty = known.usageOf(groupIds).get(item.id)!.empty;
   const extra = habit(
     pastGaps(item, groupIds, known, today),
     model.rate,
@@ -753,7 +805,7 @@ export function replay(data: ReplayData): Replay {
         const qty = result ? result.qty : orderedOn(day, item.id);
         if (qty > 0) {
           const arrival = addDuration(day, known.lead, "day");
-          const age = ageAtReceipt(item, known.movements.get(item.id) ?? []);
+          const age = ageOf(item, known);
           pending.push({
             day: arrival,
             qty,
