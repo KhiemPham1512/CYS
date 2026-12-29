@@ -38,12 +38,17 @@ import {
   type OrderLineRow,
   type OrderRow,
 } from "./api";
-import { draftGoneElsewhere, incomingByItem, projectedQty } from "./orders";
+import {
+  draftGoneElsewhere,
+  incomingByItem,
+  projectedQty,
+  suggestedDrafts,
+} from "./orders";
 import { DraftSheet } from "./DraftSheet";
 import { orderSheetRows, sheetModelFor } from "./exportSheet";
 import { formatDate } from "../stock/date";
 import { loadReceiptTimes, subscribeReceiving } from "./receivingApi";
-import { withSuggested, type ForecastRow } from "./suggest";
+import type { ForecastRow } from "./suggest";
 import { SuggestSheet, type SuggestData } from "./SuggestSheet";
 
 type Props = { branchId: string; branchName: string };
@@ -250,12 +255,16 @@ export function OrderScreen({ branchId, branchName }: Props) {
 
   // Alert xác nhận giữ closure cũ; đọc dữ liệu mới nhất từ ref khi thực sự lưu/đặt.
   const latest = useRef({
+    orders,
+    lines,
     draft,
     draftLines,
     wanted: parsed.wanted,
     scope: new Set<string>(),
   });
   latest.current = {
+    orders,
+    lines,
     draft,
     draftLines,
     wanted: parsed.wanted,
@@ -373,55 +382,44 @@ export function OrderScreen({ branchId, branchName }: Props) {
   };
 
   const handleApply = (rows: ForecastRow[]) => {
-    if (hasErrors) {
+    const reject = (reason: string) => {
       setSuggestOpen(false);
-      setMessage("Sửa ô nhập sai trước khi áp dụng đề xuất");
-      return;
-    }
-    const fills = () =>
-      groups.flatMap((g) => {
-        const own = rows.filter((r) => r.groupId === g.id);
-        if (own.length === 0) return [];
-        const order =
-          orders.find((o) => o.group_id === g.id && o.placed_at === null) ??
-          null;
-        const existing =
-          g.id === groupId
-            ? { order: latest.current.draft, lines: latest.current.draftLines }
-            : {
-                order,
-                lines: order
-                  ? lines.filter((l) => l.order_id === order.id)
-                  : [],
-              };
-        const typed =
-          g.id === groupId
-            ? latest.current.wanted
-            : new Map(existing.lines.map((l) => [l.item_id, l.qty]));
-        return [{ id: g.id, existing, ...withSuggested(typed, own) }];
+      setMessage(reason);
+    };
+    if (hasErrors) return reject("Sửa ô nhập sai trước khi áp dụng đề xuất");
+    if (busy.current) return reject("Đang lưu dở. Chờ lưu xong rồi áp dụng.");
+    const drafts = () =>
+      suggestedDrafts(rows, latest.current.orders, latest.current.lines, {
+        groupId,
+        wanted: latest.current.wanted,
       });
+    const ordersNow = () =>
+      latest.current.orders.map((o) => `${o.id} ${o.placed_at}`).join();
+    const seen = ordersNow();
     const apply = () => {
       setSuggestOpen(false);
       void run(async () => {
-        for (const fill of fills()) {
+        if (ordersNow() !== seen)
+          return "Đơn vừa thay đổi trên máy khác. Bấm AI để xem lại đề xuất.";
+        for (const { groupId: id, existing, wanted } of drafts()) {
           const { error: err } = await saveDraft(
             branchId,
-            fill.id,
-            fill.existing,
-            fill.wanted,
+            id,
+            existing,
+            wanted,
             new Set(
               items
-                .filter((i) => i.group_id === fill.id && !i.is_hidden)
+                .filter((i) => i.group_id === id && !i.is_hidden)
                 .map((i) => i.id)
             )
           );
           if (err)
             return "Chưa điền hết đề xuất. Kiểm tra mạng rồi áp dụng lại.";
-          if (fill.id === groupId) {
+          if (id === groupId) {
             dirty.current = false;
             setInputs(
               Object.fromEntries(
-                [...fill.wanted].map(([id, qty]) => [id, String(qty)])
+                [...wanted].map(([itemId, qty]) => [itemId, String(qty)])
               )
             );
           }
@@ -430,7 +428,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
         return `Đã điền ${rows.length} món vào đơn nháp. Xem lại từng Nhóm rồi bấm Đặt hàng.`;
       });
     };
-    const replaced = fills().reduce((sum, f) => sum + f.replaced, 0);
+    const replaced = drafts().reduce((sum, d) => sum + d.replaced, 0);
     if (replaced === 0) return apply();
     confirmAction({
       title: "Thay số đã gõ?",
@@ -591,6 +589,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
               <Pressable
                 key={item.id}
                 style={styles.row}
+                disabled={saving}
                 onPress={() => setEditingItemId(item.id)}
                 accessibilityRole="button"
               >

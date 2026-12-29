@@ -234,10 +234,12 @@ export function learn(
     mean(known.map((k) => (k.empty ? Math.max(k.used, floor) : k.used)))
   );
 
-  const groupDays = periodDays(today, WEEKDAY_DAYS).flatMap((day) => {
+  const levels = periodDays(today, WEEKDAY_DAYS).flatMap((day) => {
     const values = groupIds.flatMap((id) => usage.get(id)?.used.get(day) ?? []);
     return values.length > 0 ? [{ day, level: mean(values) }] : [];
   });
+  const calmLevels = calmSpike(levels.map((d) => d.level));
+  const groupDays = levels.map(({ day }, i) => ({ day, level: calmLevels[i] }));
   const overall =
     groupDays.length > 0 ? mean(groupDays.map((d) => d.level)) : 0;
   const factors = Array.from({ length: 7 }, (_, weekday) => {
@@ -463,7 +465,7 @@ function pastGaps(
         past(m.created_at)
       );
       const counted = latestCount(own);
-      if (!counted) return [];
+      if (!counted || daysBetween(counted, day) > 1) return [];
       const model = learn(known.usageOf(groupIds), groupIds, item.id, counted);
       if (!model) return [];
       const from = addDuration(counted, 1, "day");
@@ -550,18 +552,6 @@ export type ForecastRow = Suggestion & {
   estimated: boolean;
   countedOn: string | null;
 };
-export function withSuggested(
-  wanted: Map<string, number>,
-  rows: { itemId: string; qty: number }[]
-): { wanted: Map<string, number>; replaced: number } {
-  const next = new Map(wanted);
-  let replaced = 0;
-  for (const { itemId, qty } of rows) {
-    if (next.has(itemId) && next.get(itemId) !== qty) replaced += 1;
-    next.set(itemId, qty);
-  }
-  return { wanted: next, replaced };
-}
 
 export type Forecast = {
   day: string;

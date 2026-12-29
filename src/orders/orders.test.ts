@@ -13,6 +13,7 @@ import {
   receivedBlocks,
   projectedQty,
   draftGoneElsewhere,
+  suggestedDrafts,
   placedDayLabels,
   receiveLock,
   type Order,
@@ -504,12 +505,12 @@ describe("dueOrderDay: đơn đáng lẽ đã về mà chưa bấm Nhận hàng"
     created_at: `${at}:00+07:00`,
   });
   const orders = [
-    order("o26", "2026-12-26T21:20"),
-    order("o27", "2026-12-27T21:41"),
-    order("o28", "2026-12-28T21:38"),
+    order("o26", "2026-12-26T21:00"),
+    order("o27", "2026-12-27T21:30"),
+    order("o28", "2026-12-28T21:30"),
   ];
   const lines = [line("o26"), line("o27"), line("o28"), line("o28", "b")];
-  const first = receipt("o26", "2026-12-28T16:36");
+  const first = receipt("o26", "2026-12-28T16:30");
   const due = (
     receipts: { order_line_id: string; created_at: string }[],
     now: string,
@@ -527,7 +528,7 @@ describe("dueOrderDay: đơn đáng lẽ đã về mà chưa bấm Nhận hàng"
 
   it("vừa nhận đơn 27/12 hôm nay thì không hỏi đơn 28/12 mới đặt tối qua", () => {
     expect(
-      due([first, receipt("o27", "2026-12-29T19:02")], "2026-12-29T20:40")
+      due([first, receipt("o27", "2026-12-29T19:00")], "2026-12-29T20:40")
     ).toBeNull();
   });
 
@@ -541,7 +542,7 @@ describe("dueOrderDay: đơn đáng lẽ đã về mà chưa bấm Nhận hàng"
 
   it("đã nhận chuyến hôm nay, đặt đơn mới rồi kiểm lại cũng không hỏi", () => {
     expect(
-      due([first, receipt("o27", "2026-12-29T19:02")], "2026-12-29T22:00", [
+      due([first, receipt("o27", "2026-12-29T19:00")], "2026-12-29T22:00", [
         order("o29", "2026-12-29T21:30"),
       ])
     ).toBeNull();
@@ -554,7 +555,7 @@ describe("dueOrderDay: đơn đáng lẽ đã về mà chưa bấm Nhận hàng"
         new Set(["c"]),
         orders,
         rest,
-        [first, receipt("o27", "2026-12-29T19:02")],
+        [first, receipt("o27", "2026-12-29T19:00")],
         [],
         "2026-12-29T20:40:00+07:00"
       )
@@ -574,5 +575,51 @@ describe("receiveDayOf: nhận xong thì ở lại ngày vừa nhận", () => {
       "2026-12-08"
     );
     expect(receiveDayOf(["2026-12-08"], "2026-12-07", null)).toBe("2026-12-08");
+  });
+});
+
+describe("suggestedDrafts: điền đề xuất vào Đơn nháp từng Nhóm", () => {
+  const orders = [
+    { id: "d1", group_id: "g1", placed_at: null },
+    { id: "p2", group_id: "g2", placed_at: "2026-12-28T21:00:00+07:00" },
+    { id: "d3", group_id: "g3", placed_at: null },
+  ];
+  const lines = [
+    { id: "l1", order_id: "d1", item_id: "a", qty: 1 },
+    { id: "l2", order_id: "p2", item_id: "x", qty: 9 },
+    { id: "l3", order_id: "d3", item_id: "m", qty: 4 },
+    { id: "l4", order_id: "d3", item_id: "n", qty: 2 },
+  ];
+  const rows = [
+    { itemId: "a", groupId: "g1", qty: 6 },
+    { itemId: "x", groupId: "g2", qty: 3 },
+    { itemId: "m", groupId: "g3", qty: 4 },
+  ];
+  const typed = new Map([
+    ["a", 2],
+    ["b", 5],
+  ]);
+  const [open, fresh, other] = suggestedDrafts(rows, orders, lines, {
+    groupId: "g1",
+    wanted: typed,
+  });
+
+  it("Nhóm đang mở: giữ món người dùng tự gõ, đếm số bị thay", () => {
+    expect(open.existing.order?.id).toBe("d1");
+    expect(Object.fromEntries(open.wanted)).toEqual({ a: 6, b: 5 });
+    expect(open.replaced).toBe(1);
+    expect(typed.get("a")).toBe(2);
+  });
+
+  it("Nhóm chỉ có đơn đã đặt: lập nháp mới, không đụng đơn cũ", () => {
+    expect(fresh.existing).toEqual({ order: null, lines: [] });
+    expect(Object.fromEntries(fresh.wanted)).toEqual({ x: 3 });
+    expect(fresh.replaced).toBe(0);
+  });
+
+  it("Nhóm khác: lấy số từ nháp đã lưu, trùng số thì không tính là thay", () => {
+    expect(other.existing.order?.id).toBe("d3");
+    expect(Object.fromEntries(other.wanted)).toEqual({ m: 4, n: 2 });
+    expect(other.replaced).toBe(0);
   });
 });

@@ -4,13 +4,13 @@ import { loadCatalog } from "../catalog/api";
 import { useNow } from "../lib/useNow";
 import { loadOrders, subscribeOrders } from "../orders/api";
 import { loadReceiptTimes } from "../orders/receivingApi";
+import { SuggestBlock } from "../orders/SuggestBlock";
 import {
   countWarning,
-  SuggestBlock,
   suggestGroups,
   suggestSize,
   type SuggestGroup,
-} from "../orders/SuggestBlock";
+} from "../orders/suggestText";
 import type { SuggestData } from "../orders/SuggestSheet";
 import { forecast } from "../orders/suggest";
 import { loadMovements, subscribeMovements } from "../stock/api";

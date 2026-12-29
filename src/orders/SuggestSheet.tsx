@@ -9,12 +9,8 @@ import { CloseButton } from "../ui/CloseButton";
 import { Loading } from "../ui/Loading";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
-import {
-  countWarning,
-  SuggestBlock,
-  suggestGroups,
-  type SuggestGroup,
-} from "./SuggestBlock";
+import { SuggestBlock } from "./SuggestBlock";
+import { countWarning, suggestGroups, type SuggestGroup } from "./suggestText";
 import {
   forecast,
   type Forecast,

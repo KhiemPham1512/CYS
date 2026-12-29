@@ -13,7 +13,6 @@ import {
   planQty,
   replay,
   safetyStock,
-  withSuggested,
   type Plan,
   type ReplayData,
 } from "./suggest";
@@ -276,6 +275,14 @@ describe("learn", () => {
     );
   });
 
+  it("một thứ Hai đông đột xuất không làm mọi thứ Hai sau tăng theo", () => {
+    const usage = itemUsage(steady("a", 3));
+    usage.used.set("2026-12-14", 30);
+    const model = learn(new Map([["a", usage]]), ["a"], "a", "2026-12-30")!;
+    expect(model.demand("2027-01-04")).toBe(3);
+    expect(model.demand("2027-01-05")).toBe(3);
+  });
+
   it("chưa đủ 7 ngày số liệu thì chưa đề xuất", () => {
     const usage = itemUsage(steady("a", 3).slice(0, 6));
     expect(learn(new Map([["a", usage]]), ["a"], "a", "2026-12-05")).toBeNull();
@@ -314,24 +321,6 @@ function data(extra: Movement[] = []): ReplayData {
     receipts: [],
   };
 }
-
-describe("withSuggested: điền đề xuất vào đơn nháp", () => {
-  it("món đề xuất lấy số đề xuất, món khác giữ số đã gõ, đếm số bị thay", () => {
-    const typed = new Map([
-      ["a", 2],
-      ["b", 5],
-      ["c", 4],
-    ]);
-    const { wanted, replaced } = withSuggested(typed, [
-      { itemId: "a", qty: 6 },
-      { itemId: "c", qty: 4 },
-      { itemId: "d", qty: 1 },
-    ]);
-    expect(Object.fromEntries(wanted)).toEqual({ a: 6, b: 5, c: 4, d: 1 });
-    expect(replaced).toBe(1);
-    expect(typed.get("a")).toBe(2);
-  });
-});
 
 describe("replay", () => {
   it("đề xuất từng lần đặt cạnh số quán đặt, bỏ nhóm Đóng gói", () => {
@@ -563,6 +552,58 @@ describe("forecast", () => {
     ).rows;
     expect(row.learned).toBe(3);
     expect(row.qty).toBeGreaterThan(3);
+  });
+
+  it("quán đặt sáng và tối đều đúng mức thì không bị coi là đặt dư", () => {
+    const morning = (day: string) => `${day}T09:00:00+07:00`;
+    const night = (day: string) => `${day}T21:30:00+07:00`;
+    const twice: ReplayData = {
+      ...low(),
+      movements: DAYS.flatMap((day) => [
+        mv("a", "receive", 3, `${day}T15:00`),
+        mv("a", "count", 4, `${day}T21:00`),
+      ]),
+      orders: DAYS.flatMap((day) => [
+        { id: `s${day}`, group_id: "g", placed_at: morning(day) },
+        { id: `t${day}`, group_id: "g", placed_at: night(day) },
+      ]),
+      lines: DAYS.flatMap((day) => [
+        { id: `ls${day}`, order_id: `s${day}`, item_id: "a", qty: 1 },
+        { id: `lt${day}`, order_id: `t${day}`, item_id: "a", qty: 2 },
+      ]),
+      receipts: DAYS.slice(1).flatMap((day, i) =>
+        ["ls", "lt"].map((id) => ({
+          order_line_id: `${id}${DAYS[i]}`,
+          created_at: `${day}T15:00:00+07:00`,
+        }))
+      ),
+    };
+    expect(forecast(twice, "2026-12-31T08:00:00+07:00").rows[0].learned).toBe(
+      0
+    );
+  });
+
+  it("lần đặt mà món đã lâu không đếm thì không dùng để học", () => {
+    const base = low();
+    const days = DAYS.slice(-6);
+    const stale: ReplayData = {
+      ...base,
+      movements: [
+        mv("a", "receive", 75, "2026-11-30T15:00"),
+        ...DAYS.slice(0, -6).map((day, i) =>
+          mv("a", "count", 75 - 3 * (i + 1), `${day}T21:00`)
+        ),
+      ],
+      orders: days.map((day) => ({
+        id: day,
+        group_id: "g",
+        placed_at: `${day}T21:30:00+07:00`,
+      })),
+      lines: [],
+    };
+    const [row] = forecast(stale, NOW).rows;
+    expect(row.qty).toBeGreaterThan(0);
+    expect(row.learned).toBe(0);
   });
 
   it("quán chưa Kiểm kho lần nào", () => {

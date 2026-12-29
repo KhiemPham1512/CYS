@@ -277,6 +277,33 @@ export function draftGoneElsewhere(
   return !old || old.group_id === groupId;
 }
 
+export function suggestedDrafts<
+  O extends { id: string; group_id: string; placed_at: string | null },
+  L extends { order_id: string; item_id: string; qty: number },
+>(
+  rows: { itemId: string; groupId: string; qty: number }[],
+  orders: O[],
+  lines: L[],
+  open: { groupId: string | null; wanted: Map<string, number> }
+) {
+  return [...new Set(rows.map((r) => r.groupId))].map((groupId) => {
+    const order =
+      orders.find((o) => o.group_id === groupId && o.placed_at === null) ??
+      null;
+    const own = order ? lines.filter((l) => l.order_id === order.id) : [];
+    const wanted =
+      groupId === open.groupId
+        ? new Map(open.wanted)
+        : new Map(own.map((l) => [l.item_id, l.qty]));
+    let replaced = 0;
+    for (const { itemId, qty } of rows.filter((r) => r.groupId === groupId)) {
+      if (wanted.has(itemId) && wanted.get(itemId) !== qty) replaced += 1;
+      wanted.set(itemId, qty);
+    }
+    return { groupId, existing: { order, lines: own }, wanted, replaced };
+  });
+}
+
 // Nhận hàng theo thứ tự (máy chủ receive_order_line kiểm cùng luật): chỉ đơn ngày cũ nhất còn chờ, và chỉ khi
 // đã đặt đơn cho ngày sau (hàng đơn ngày D về sau khi đặt đơn D+1), tính chung mọi Nhóm. "noNext": chỉ Quản trị nhận.
 export function receiveLock(

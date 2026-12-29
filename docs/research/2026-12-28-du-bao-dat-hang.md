@@ -11,9 +11,9 @@ Cập nhật 29/12/2026, khi đưa vào app:
 - Chỉ đề xuất cho hôm nay, tính từ lần Kiểm kho gần nhất.
 - Giữ trung bình 14 ngày × hệ số thứ. Đã chấm 16 cách đoán mức dùng (trung bình 7 đến 28 ngày, san bằng mũ, bỏ ngoại lệ, gộp nhiều cách) trên hai quán: sai số gộp 3 ngày gần như bằng nhau, nên đổi cách đoán không đáng. Hệ số ngày lễ chưa làm.
 - Thứ làm giảm hết hàng là mức dự phòng: 1,28 × độ lệch thật của món × căn số ngày phải chờ (khoảng 90% nếu sai số theo phân phối chuẩn).
-- Ngày đông đột xuất: ngày dùng nhiều nhất trong 14 ngày được hạ về bằng ngày nhiều thứ hai trước khi tính.
-- Học từ người đặt: lấy trung vị chênh lệch giữa số thật đặt và số đề xuất qua 10 lần đặt gần nhất, cần ít nhất 5 lần. Trung vị nên một, hai lần đặt lạ không kéo được. Tăng tối đa bằng một ngày dùng, giảm tối đa nửa ngày; món vừa hết hàng trong 14 ngày thì không giảm.
-- Chạy lại 14 ngày cũ, số lần hết hàng giảm khoảng ba phần mười so với công thức trước ở cả hai quán: một quán xuống thấp hơn người đặt, quán kia vẫn cao hơn một chút.
+- Ngày đông đột xuất: ngày dùng nhiều nhất trong 14 ngày được hạ về bằng ngày nhiều thứ hai trước khi tính; hệ số thứ cũng hạ như vậy trên 56 ngày, nếu không một thứ Hai đông sẽ thổi mọi thứ Hai sau.
+- Học từ người đặt: lấy trung vị chênh lệch giữa số thật đặt và số đề xuất qua 10 lần đặt gần nhất, cần ít nhất 5 lần. Trung vị nên một, hai lần đặt lạ không kéo được. Tăng tối đa bằng một ngày dùng (ít nhất 1 đơn vị), giảm tối đa một nửa mức đó; món vừa hết hàng trong 14 ngày thì không giảm; lần đặt mà món đã quá một ngày chưa đếm thì không dùng để học.
+- Chạy lại 14 ngày cũ, số lần hết hàng giảm so với công thức trước ở cả hai quán: một quán xuống thấp hơn người đặt, quán kia vẫn cao hơn một chút (số đo ở `docs/local/`).
 
 ## Đã kiểm trên số của một quán
 
