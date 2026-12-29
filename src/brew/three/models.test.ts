@@ -24,7 +24,7 @@ import {
   fridgeModel,
   shelvesModel,
 } from "./coldProps";
-import { cupModel, cupStackModel } from "./cupShape";
+import { cupModel, cupStackModel, STACK_COUNT } from "./cupShape";
 import type { Model } from "./kit";
 import { pearlLayout } from "./pearl";
 import {
@@ -61,8 +61,8 @@ const ZONES: Record<string, Model[]> = {
     waterModel(bench.water),
     ladleModel(),
     cupModel("L"),
-    cupStackModel("M", 15),
-    cupStackModel("L", 13),
+    cupStackModel("M", STACK_COUNT.M),
+    cupStackModel("L", STACK_COUNT.L),
     ...itemsAt("khay_topping").map(trayLidModel),
     ...itemsAt("ngan_sot").map(sauceBottleModel),
   ],

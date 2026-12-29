@@ -132,9 +132,9 @@ function carton(k: Kit, [x, y, z]: Vec) {
   k.box("solid", CARTON, [0.1, 0.19, 0.1], [x, y + 0.095, z]);
   k.box("solid", "#FFFFFF", [0.06, 0.05, 0.002], [x, y + 0.13, z + 0.051]);
   k.box("solid", "#2C6F9C", [0.1, 0.03, 0.002], [x, y + 0.04, z + 0.051]);
-  const roof = new THREE.CylinderGeometry(0.0001, 0.0708, 0.05, 4, 1)
-    .rotateY(Math.PI / 4)
-    .scale(1, 1, 1);
+  const roof = new THREE.CylinderGeometry(0.0001, 0.0708, 0.05, 4, 1).rotateY(
+    Math.PI / 4
+  );
   k.add("solid", "#6CC4E3", roof, [x, y + 0.215, z]);
   k.box("solid", CARTON, [0.1, 0.03, 0.008], [x, y + 0.24, z]);
 }

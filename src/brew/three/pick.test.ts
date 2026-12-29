@@ -12,11 +12,13 @@ import type { Difficulty, GameState } from "../engine/types";
 import { itemsAt } from "../play/zones/logic";
 import type { CupCc } from "../play/measure";
 import {
+  bodyData,
   glassTapDoor,
   isTargetOpen,
   pickAction,
   pickFromHits,
   targetItem,
+  type PickTarget,
 } from "./pick";
 
 const TU_LANH_SCOOPS = new Set<IngredientId>([
@@ -1143,5 +1145,20 @@ describe("targetItem", () => {
     expect(targetItem({ kind: "pitcher" })).toBeUndefined();
     expect(targetItem({ kind: "sealer" })).toBeUndefined();
     expect(targetItem({ kind: "cupRack" })).toBeUndefined();
+  });
+});
+
+describe("bodyData", () => {
+  const door: PickTarget = { kind: "door", station: "tu_lanh" };
+
+  it("tủ đang mở: chạm vào thân tủ là đóng, vì cánh mở ra gần hết ngoài khung", () => {
+    const body = { userData: bodyData(true, door), parent: null };
+    expect(pickFromHits([body])).toBe(door);
+  });
+
+  it("tủ đang đóng: thân tủ chỉ chắn, không mở", () => {
+    const behind = { userData: { pick: door }, parent: null };
+    const body = { userData: bodyData(false, door), parent: null };
+    expect(pickFromHits([body, behind])).toBeUndefined();
   });
 });

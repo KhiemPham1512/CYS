@@ -5,6 +5,8 @@ import { modelOf } from "./kit";
 const CUP_PLASTIC = "#EDF6FA";
 const NESTED = 0.055;
 
+export const STACK_COUNT: Record<Size, number> = { M: 14, L: 9 };
+
 const cupStep = (size: Size) => CUP_SIZE[size].height * NESTED;
 
 function profile(size: Size) {

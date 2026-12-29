@@ -1,5 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import {
+  Children,
   useCallback,
   useEffect,
   useMemo,
@@ -200,6 +201,15 @@ function CameraRig({
   });
 
   return null;
+}
+
+function OnePerFrame({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(0);
+  const all = Children.toArray(children);
+  useFrame(() => {
+    if (shown < all.length) setShown(shown + 1);
+  });
+  return all.slice(0, shown);
 }
 
 function PickBridge({
@@ -894,22 +904,24 @@ export function Counter3D({
             pitcher={selectedCup?.pitcher ?? []}
             reduceMotion={reduceMotion}
           />
-          <Cold3D
-            isOpen={(t) => isTargetOpen(t, state, localOpen)}
-            lifted={scooping?.item ?? lifted?.item}
-            reduceMotion={reduceMotion}
-          />
-          <Tea3D
-            isOpen={(t) => isTargetOpen(t, state, localOpen)}
-            lifted={lifted?.item}
-            pitcher={selectedCup?.pitcher ?? []}
-            reduceMotion={reduceMotion}
-          />
-          <Pearl3D
-            isOpen={(t) => isTargetOpen(t, state, localOpen)}
-            closable={state.config.manualDoors}
-            reduceMotion={reduceMotion}
-          />
+          <OnePerFrame>
+            <Cold3D
+              isOpen={(t) => isTargetOpen(t, state, localOpen)}
+              lifted={scooping?.item ?? lifted?.item}
+              reduceMotion={reduceMotion}
+            />
+            <Tea3D
+              isOpen={(t) => isTargetOpen(t, state, localOpen)}
+              lifted={lifted?.item}
+              pitcher={selectedCup?.pitcher ?? []}
+              reduceMotion={reduceMotion}
+            />
+            <Pearl3D
+              isOpen={(t) => isTargetOpen(t, state, localOpen)}
+              closable={state.config.manualDoors}
+              reduceMotion={reduceMotion}
+            />
+          </OnePerFrame>
           {selectedCup ? (
             <Cup3D
               cup={selectedCup}

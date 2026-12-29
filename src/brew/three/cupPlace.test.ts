@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { benchLayout, COUNTER_Y, CUP_SIZE } from "./bench";
 import { coldLayout } from "./cold";
 import { cupPlace } from "./cupPlace";
-import { cupModel, cupStackModel } from "./cupShape";
+import { cupModel, cupStackModel, STACK_COUNT } from "./cupShape";
 import {
   BENCH_ZONE,
   cameraFor,
@@ -51,6 +51,18 @@ describe("cỡ ly", () => {
       expect(stack.max.y).toBeLessThan(one.max.y * 1.6);
     }
   );
+
+  it.each(SCENES)("cảnh %i × %i: chồng ly không bị cắt đỉnh", (w, h) => {
+    const pose = cameraFor(w / h, BENCH_ZONE, false);
+    const { cupStacks, cupSpot } = benchLayout();
+    for (const size of ["M", "L"] as const) {
+      const { x, z } = cupStacks[size];
+      const top = box(cupStackModel(size, STACK_COUNT[size])).max.y;
+      const back = z - CUP_SIZE[size].top;
+      const at = projectToScreen([x, cupSpot.y + top, back], pose, w, h);
+      expect(at.y, size).toBeGreaterThanOrEqual(0);
+    }
+  });
 
   it("ở Bàn đá ly giữ cỡ thật để khớp chồng ly bên cạnh", () => {
     const spot = benchLayout().cupSpot;

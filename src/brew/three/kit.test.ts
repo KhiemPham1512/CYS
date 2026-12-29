@@ -1,6 +1,6 @@
 import { Color, Raycaster, Vector3, Mesh } from "three";
 import { describe, expect, it } from "vitest";
-import { Kit } from "./kit";
+import { Kit, softBox } from "./kit";
 
 const sample = () =>
   new Kit()
@@ -8,6 +8,36 @@ const sample = () =>
     .soft("solid", "#FF0000", [0.2, 0.2, 0.2], [0, 0.1, 0])
     .tube("steel", "#FFFFFF", 0.1, 0.05, 0.3, [0, 0.5, 0])
     .model();
+
+describe("softBox", () => {
+  it("hộp vát mép kín, đúng cỡ, mọi mặt quay ra ngoài, chỉ 24 đỉnh", () => {
+    const g = softBox([0.4, 0.1, 0.2]);
+    const p = g.getAttribute("position");
+    expect(p.count).toBe(24);
+    g.computeBoundingBox();
+    const size = g.boundingBox!.getSize(new Vector3());
+    expect(size.x).toBeCloseTo(0.4);
+    expect(size.y).toBeCloseTo(0.1);
+    expect(size.z).toBeCloseTo(0.2);
+
+    const edges = new Map<string, number>();
+    const faces = [...g.index!.array];
+    for (let i = 0; i < faces.length; i += 3) {
+      const ids = faces.slice(i, i + 3);
+      const [a, b, c] = ids.map((k) => new Vector3().fromBufferAttribute(p, k));
+      const out = b.clone().sub(a).cross(c.clone().sub(a));
+      expect(out.dot(a.clone().add(b).add(c))).toBeGreaterThan(0);
+      for (const [m, n] of [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ])
+        edges.set(`${ids[m]}>${ids[n]}`, 1);
+    }
+    for (const key of edges.keys())
+      expect(edges.has(key.split(">").reverse().join(">")), key).toBe(true);
+  });
+});
 
 describe("Kit", () => {
   it("gộp mọi chi tiết cùng chất liệu vào một lưới để ít lượt vẽ", () => {

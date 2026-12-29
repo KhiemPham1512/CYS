@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export type Look = "steel" | "solid" | "frost" | "glass";
 export type Model = { look: Look; geometry: THREE.BufferGeometry }[];
@@ -79,14 +78,60 @@ function merge(parts: readonly Part[]) {
   return g;
 }
 
-const softBoxes = new Map<string, THREE.BufferGeometry>();
-function softBox(size: Vec) {
-  const key = size.join();
-  let g = softBoxes.get(key);
-  if (!g) {
-    const r = Math.min(0.014, Math.min(...size) * 0.3);
-    softBoxes.set(key, (g = new RoundedBoxGeometry(...size, 1, r)));
+const softPoint = (i: number, size: Vec, r: number) =>
+  [0, 1, 2].map(
+    (axis) =>
+      ((i >> axis) & 1 ? 1 : -1) * (size[axis] / 2 - (i >> 3 === axis ? 0 : r))
+  );
+
+function softFaces() {
+  const at = (i: number) => new THREE.Vector3(...softPoint(i, [2, 2, 2], 0.2));
+  const faces: number[] = [];
+  const tri = (a: number, b: number, c: number) => {
+    const out = new THREE.Triangle(at(a), at(b), at(c)).getNormal(
+      new THREE.Vector3()
+    );
+    faces.push(a, ...(out.dot(at(a)) > 0 ? [b, c] : [c, b]));
+  };
+  const quad = (a: number, b: number, c: number, d: number) => {
+    tri(a, b, c);
+    tri(b, c, d);
+  };
+  for (const axis of [0, 1, 2]) {
+    const [next, last] = [(axis + 1) % 3, (axis + 2) % 3];
+    const [x, u, v] = [1 << axis, 1 << next, 1 << last];
+    for (const side of [axis * 8, axis * 8 + x])
+      quad(side, side + u, side + v, side + u + v);
+    for (const edge of [0, u, v, u + v])
+      quad(
+        next * 8 + edge,
+        next * 8 + edge + x,
+        last * 8 + edge,
+        last * 8 + edge + x
+      );
   }
+  for (let corner = 0; corner < 8; corner++)
+    tri(corner, corner + 8, corner + 16);
+  return new THREE.BufferAttribute(new Uint16Array(faces), 1);
+}
+
+const SOFT_CORNERS = [...Array(24).keys()];
+const SOFT_FACES = softFaces();
+const SOFT_NORMALS = new THREE.BufferAttribute(
+  new Float32Array(SOFT_CORNERS.flatMap((i) => softPoint(i, [2, 2, 2], 1))),
+  3
+);
+
+export function softBox(size: Vec) {
+  const r = Math.min(0.014, Math.min(...size) * 0.3);
+  const points = SOFT_CORNERS.flatMap((i) => softPoint(i, size, r));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(points), 3)
+  );
+  g.setAttribute("normal", SOFT_NORMALS);
+  g.setIndex(SOFT_FACES);
   return g;
 }
 

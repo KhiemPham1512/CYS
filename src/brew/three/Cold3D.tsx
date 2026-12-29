@@ -14,7 +14,7 @@ import {
 import { useLidSwing } from "./lid";
 import { coldShadows, STEEL_LOOK, WET_LOOK } from "./look";
 import { Model3D } from "./Model3D";
-import type { PickTarget } from "./pick";
+import { bodyData, type PickTarget } from "./pick";
 import { PAN_FLOOR, panGeometry, toppingGeometry } from "./pieces";
 import { STEEL } from "./props";
 import { Shadows } from "./Room3D";
@@ -122,8 +122,9 @@ export function Cold3D({ isOpen, lifted, reduceMotion }: Cold3DProps) {
   const layout = useMemo(() => coldLayout(), []);
   const { fridge, freezer } = layout;
   const freezerOpen = isOpen(FREEZER_DOOR_TARGET);
+  const fridgeOpen = isOpen(FRIDGE_DOOR_TARGET);
   const doorRef = useLidSwing(
-    isOpen(FRIDGE_DOOR_TARGET),
+    fridgeOpen,
     reduceMotion,
     "y",
     fridge.doorOpenRad
@@ -150,10 +151,10 @@ export function Cold3D({ isOpen, lifted, reduceMotion }: Cold3DProps) {
         <Model3D of={freezerLidModel(freezer)} />
       </group>
 
-      <group userData={{ block: true }}>
+      <group userData={bodyData(fridgeOpen, FRIDGE_DOOR_TARGET)}>
         <Model3D of={fridgeModel(fridge)} />
+        <Model3D of={shelvesModel(fridge)} />
       </group>
-      <Model3D of={shelvesModel(fridge)} />
       <group
         ref={doorRef}
         position={[fridge.hinge.x, 0, fridge.hinge.z]}

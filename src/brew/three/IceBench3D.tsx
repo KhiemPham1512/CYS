@@ -28,7 +28,7 @@ import {
   trayLidModel,
   waterModel,
 } from "./benchProps";
-import { cupStackModel } from "./cupShape";
+import { cupStackModel, STACK_COUNT } from "./cupShape";
 import { lidData, useLidSwing } from "./lid";
 import { benchShadows, brushedTexture, STEEL_LOOK, WET_LOOK } from "./look";
 import { Model3D } from "./Model3D";
@@ -48,7 +48,6 @@ export type IceBench3DProps = {
 };
 
 const DAMP_LAMBDA = 10;
-const STACK_COUNT = { M: 15, L: 13 };
 const SHELF_TOP = 0.015;
 
 const SAUCE_TARGET: PickTarget = { kind: "station", station: "ngan_sot" };
@@ -143,6 +142,9 @@ function SauceWell({
       <group ref={lidRef} position={[-0.23, 0.016, 0]}>
         <Model3D of={sauceLidModel()} />
       </group>
+      <mesh visible={false}>
+        <boxGeometry args={[0.62, 0.02, 0.62]} />
+      </mesh>
       <group ref={bottlesRef} position={[0, 0, 0]}>
         {sauces.map((id, i) => (
           <group
@@ -152,8 +154,11 @@ function SauceWell({
           >
             <Model3D of={sauceBottleModel(id)} />
             {open ? (
-              <mesh position={[0, 0.14, 0]} visible={false}>
-                <boxGeometry args={[0.22, 0.28, 0.26]} />
+              <mesh
+                position={[((i % 2) - 0.5) * 0.04, 0.14, 0]}
+                visible={false}
+              >
+                <boxGeometry args={[0.26, 0.28, 0.26]} />
               </mesh>
             ) : null}
           </group>
@@ -185,8 +190,8 @@ function IceBinMesh({
           <meshStandardMaterial vertexColors {...WET_LOOK} />
         </mesh>
         {open ? <Model3D of={iceScoopModel()} /> : null}
-        <mesh position={[0, 0, 0]} visible={false}>
-          <boxGeometry args={[0.42, 0.06, 0.42]} />
+        <mesh position={[0, 0.03, 0]} visible={false}>
+          <boxGeometry args={[0.42, 0.1, 0.42]} />
         </mesh>
       </group>
       <group
