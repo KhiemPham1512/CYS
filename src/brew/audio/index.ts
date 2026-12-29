@@ -29,6 +29,7 @@ type Playing = {
   track: MusicTrack;
   src: AudioBufferSourceNode;
   gain: GainNode;
+  loops: boolean;
 };
 
 let engine: Engine | null | undefined; // null = máy không tạo được AudioContext
@@ -129,7 +130,8 @@ async function startTrack(track: MusicTrack) {
     gain.connect(en.music);
     const src = en.ctx.createBufferSource();
     src.buffer = buf;
-    if (track !== ONCE && !onTrackEnd) {
+    const loops = track !== ONCE && !onTrackEnd;
+    if (loops) {
       const ch = Array.from({ length: buf.numberOfChannels }, (_, i) =>
         buf.getChannelData(i)
       );
@@ -146,7 +148,7 @@ async function startTrack(track: MusicTrack) {
     }
     src.connect(gain);
     src.start();
-    playing = { track, src, gain };
+    playing = { track, src, gain, loops };
   } catch (e) {
     warn(`nhạc ${track}`, e);
   }
@@ -155,7 +157,8 @@ async function startTrack(track: MusicTrack) {
 export function playMusic(track: MusicTrack, onEnd?: () => void): void {
   wanted = track;
   onTrackEnd = onEnd;
-  if (!settings.music || (playing?.track === track && track !== ONCE)) return;
+  const same = playing?.track === track && playing.loops === !onEnd;
+  if (!settings.music || (same && track !== ONCE)) return;
   void startTrack(track);
 }
 
@@ -183,5 +186,6 @@ export function setAudioSettings(s: AudioSettings): void {
     }
   }
   if (prev.music && !settings.music) silenceMusic();
-  else if (!prev.music && settings.music && wanted) playMusic(wanted);
+  else if (!prev.music && settings.music && wanted)
+    playMusic(wanted, onTrackEnd);
 }

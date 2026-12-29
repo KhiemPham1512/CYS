@@ -46,7 +46,7 @@ vi.mock("react-native-audio-api", () => ({
   },
 }));
 
-import { playMusic, stopMusic } from "./index";
+import { playMusic, setAudioSettings, stopMusic } from "./index";
 
 const started = (n: number) =>
   vi.waitFor(() => expect(sources).toHaveLength(n));
@@ -69,6 +69,29 @@ describe("playMusic", () => {
     await started(1);
     expect(sources[0]!.loop).toBe(false);
     sources[0]!.onended!();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("trùng bài đang phát nhưng khác kiểu lặp thì phát lại đúng kiểu", async () => {
+    playMusic("lofi");
+    await started(1);
+    playMusic("lofi", vi.fn());
+    await started(2);
+    expect(sources[1]!.loop).toBe(false);
+    playMusic("lofi");
+    await started(3);
+    expect(sources[2]!.loop).toBe(true);
+  });
+
+  it("tắt rồi bật lại nhạc thì vẫn hết bài mới đổi", async () => {
+    const onEnd = vi.fn();
+    playMusic("vpop", onEnd);
+    await started(1);
+    setAudioSettings({ music: false, sfx: true, volume: 1 });
+    setAudioSettings({ music: true, sfx: true, volume: 1 });
+    await started(2);
+    expect(sources[1]!.loop).toBe(false);
+    sources[1]!.onended!();
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 

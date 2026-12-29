@@ -59,14 +59,11 @@ const applySettings = (s: BrewSettings) => {
 };
 
 let lastTrack: MusicTrack | null = null;
-const playRandomMusic = () => {
+const playRandomMusic = (onEnd?: () => void) => {
   lastTrack = pickTrack(lastTrack);
-  playMusic(lastTrack);
+  playMusic(lastTrack, onEnd);
 };
-const playShiftMusic = () => {
-  lastTrack = pickTrack(lastTrack);
-  playMusic(lastTrack, playShiftMusic);
-};
+const playShiftMusic = () => playRandomMusic(playShiftMusic);
 
 export function BrewScreen({
   branchId,
