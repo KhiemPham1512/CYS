@@ -6,7 +6,6 @@ import { formatDayMonth } from "../stock/expiry";
 import { themedStyles } from "../theme/themedStyles";
 import type { Palette } from "../theme/themes";
 import { CloseButton } from "../ui/CloseButton";
-import { Loading } from "../ui/Loading";
 import { Pressable } from "../ui/Pressable";
 import { Text } from "../ui/Text";
 import { SuggestBlock } from "./SuggestBlock";
@@ -83,7 +82,7 @@ export function SuggestSheet({
         </View>
         {!plan ? (
           <View style={styles.center}>
-            <Loading />
+            <Text style={styles.empty}>Đang tính đề xuất…</Text>
           </View>
         ) : groups.length === 0 ? (
           <View style={styles.center}>
