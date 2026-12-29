@@ -11,7 +11,7 @@ Viết lại từ code đang chạy (`src/theme/themes.ts`, `src/ui/motion.ts`, 
 
 Ấm, gọn, thân thiện như sổ tay của quán; không "công nghệ", không lạnh. Chủ đề mặc định **Hồng nơ** (màu và nơ là dấu nhận diện của quán), đổi được sang **Xanh trắng** trên từng máy.
 
-Dial: ENERGY 1 / RHYTHM 1 / MOTION 1 (công cụ làm việc hằng ngày: yên, đều, chỉ chuyển cảnh ngắn có lý do).
+Dial: ENERGY 1 / RHYTHM 1 / MOTION 1 (công cụ làm việc hằng ngày: yên, đều, chỉ chuyển cảnh ngắn có lý do). Riêng Số liệu và AI đặt hàng: ENERGY 1 / RHYTHM 2 / MOTION 2, xem mục Trang số.
 
 ## Màu (giữ 1 màu nhấn + trạng thái)
 
@@ -30,7 +30,7 @@ Trạng thái dùng chung hai chủ đề: đỏ #B83232 (nền #FCE9E9) cho kh�
 
 ## Chữ
 
-Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không chồng nhau ở cỡ nhỏ. Tiêu đề trang 24/700, tiêu đề thẻ 18/700, chữ thường 16, nhãn đầu bảng 11/700 chữ hoa (chỉ ở đầu bảng, để tách khỏi dữ liệu).
+Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không chồng nhau ở cỡ nhỏ. Tiêu đề trang 24/700, tiêu đề thẻ 18/700, chữ thường 16, nhãn đầu bảng 11/700 chữ hoa (chỉ ở đầu bảng, để tách khỏi dữ liệu); đầu bảng của trang số 12/700 chữ thường vì bấm được để sắp xếp.
 
 ## Hình khối
 
@@ -42,10 +42,91 @@ Be Vietnam Pro (400/500/600/700): thiết kế cho tiếng Việt, dấu không 
 ## Web admin
 
 - Khung: thanh bên trái (≥ 900px) gồm logo + "Quản trị" (hoặc "Quản trị cấp cao"), ô chọn Chi nhánh dạng menu (`src/ui/Menu.tsx`) cho Quản trị cấp cao hoặc tên quán cho Quản trị quán, danh sách trang có icon, Hệ thống (Quản trị cấp cao), Mở app tồn kho, tài khoản và Đăng xuất ở đáy; hẹp hơn thì thanh trên gồm ô chọn quán và hàng tab cuộn ngang. Mục đang chọn: nền `accentSoft` + chữ `accentDeep` đậm (không chỉ đổi màu).
-- Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Dòng bảng chỉ có dữ liệu + nút ba chấm (`src/ui/Menu.tsx`); thao tác nguy hiểm (Khóa, Hủy) nằm trong menu, chữ đỏ, có hộp xác nhận. Một thao tác duy nhất thì để nút thường. Nút thêm (Thêm người dùng, Tạo Chi nhánh) ở đầu trang, mở hộp nổi; không để form hiện sẵn. Bộ lọc gọn một hàng (ô tìm + bộ chọn dạng menu + nhóm nút ngày).
+- Bảng: đầu bảng nền `accentSoft`, dòng cách nhau bằng kẻ `line`; hẹp thì thành danh sách thẻ. Dòng bảng chỉ có dữ liệu + nút ba chấm (`src/ui/Menu.tsx`); thao tác nguy hiểm (Khóa, Hủy) nằm trong menu, chữ đỏ, có hộp xác nhận. Một thao tác duy nhất thì để nút thường. Nút thêm (Thêm người dùng, Tạo Chi nhánh) ở đầu trang, mở hộp nổi; không để form hiện sẵn. Bộ lọc gọn một hàng (ô tìm + bộ chọn dạng menu + nhóm nút ngày). Số liệu dùng `Segmented` và `Tabs` (`src/ui/Segmented.tsx`) thay cho `Choices`.
 - Trang Tổng quan (Quản trị cấp cao, trang mở đầu): 4 ô số bấm để đổi danh sách bên dưới → thẻ từng quán, quán gấp nhất trước, bấm để chỉ xem quán đó → bảng chờ nhà cung cấp hoặc Lô hết hạn, cạnh cột "Hết hạn 7 ngày tới" (≥ 1200px, hẹp hơn thì xếp dưới).
-- Ngoại lệ chuyển động cho Tổng quan và Số liệu (user duyệt 29/12/2026, `src/ui/entrance.tsx`): thẻ trồi lên so le, số chạy lên, cột mọc từ đáy; chạy một lần khi mở, chỉ transform/opacity, bật giảm chuyển động thì hiện ngay. Rê chuột thì viền đổi sang `accent`.
 - Mỗi màn có trạng thái đang tải (`Loading`), lỗi (nêu lý do + nút Thử lại), rỗng (nói vì sao rỗng).
+
+## Trang số (Số liệu, So các quán, AI đặt hàng)
+
+User chốt 29/12/2026 sau khi chê bản cũ: rối, bảng không nổi, nút 7/14/30 ngày to hơn cả số. Quy tắc dưới áp dụng cho mọi trang số làm sau này. Tổng quan có trước nên vẫn giữ 4 ô số và nút lọc `Choices`; nó chỉ dùng chung phần chuyển động lúc mở trang.
+
+### Mỗi trang trả lời một câu hỏi
+
+| Trang       | Câu hỏi                                            | Thứ nổi nhất              |
+| ----------- | -------------------------------------------------- | ------------------------- |
+| Số liệu     | Món nào dùng nhiều, món nào đang đổi bất thường?   | Bảng món, cột "Mỗi ngày"  |
+| So các quán | Cùng một món, quán nào dùng nhiều hơn?             | Quán cao nhất ở từng dòng |
+| AI đặt hàng | Hôm nay đặt gì, bao nhiêu? Mai và ngày kia ra sao? | Cột "Hôm nay"             |
+
+Khác câu hỏi thì khác trang: AI đặt hàng tách khỏi Số liệu vì một bên là việc phải làm hôm nay, một bên là nhìn lại. AI chỉ đoán hôm nay và 2 ngày kế, không có phần xem lại ngày cũ. Quán Mẫu không bao giờ vào Tổng quan hay So các quán.
+
+### Bốn bậc nổi bật
+
+| Bậc | Dùng cho                                 | Cỡ chữ             | Nền và màu                                                |
+| --- | ---------------------------------------- | ------------------ | --------------------------------------------------------- |
+| 1   | Đúng một số chính mỗi trang              | 44/700             | `ink`, đặt thẳng trên nền trang, không đóng khung         |
+| 2   | Bảng chính và cột trả lời câu hỏi        | 18 đến 20/700      | bảng nền `surface`, đầu bảng `accentSoft` có kẻ `hubFrom` |
+| 3   | Số phụ, chi tiết món đang chọn           | 22/700, tiêu đề 18 | khung viền `line`; bấm được thì mới có khung              |
+| 4   | Nút lọc, đơn vị, lý do, cột phụ, ghi chú | 12 đến 14          | `muted`; nút lọc cao 32px, mục đang chọn nền `accentSoft` |
+
+- Nút lọc không bao giờ dùng nền đậm `accentDeep`: màu đậm chỉ dành cho dữ liệu đang được chỉ vào và nút làm việc chính.
+- Số bằng 0 hoặc không đổi thì mờ đi; đổi từ 20% trở lên mới in đậm. Không tô xanh/đỏ cho tăng giảm: dùng nhiều hơn chưa chắc là tốt hay xấu.
+- Không cộng số khác đơn vị (bao + hộp + kg). Cần một con số cho cả Nhóm thì đếm số món.
+- Vàng chỉ cho việc cần để ý (hết hàng, phải bỏ, cân nhắc), luôn kèm chữ.
+
+### Chọn bảng hay biểu đồ
+
+| Muốn biết                        | Dùng                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| Nhiều món, mỗi món một số        | Bảng, xếp giảm dần, bấm đầu cột để xếp lại                                      |
+| Hình dáng lên xuống của từng món | Cột nhỏ trong chính dòng đó (128×28), không trục, không số                      |
+| Một món theo ngày                | Biểu đồ cột ở khung chi tiết, một màu nhạt, cột đang xem màu đậm                |
+| Thói quen theo thứ               | Cột thấp có ghi số, chỉ hiện khi xem từ 14 ngày (7 ngày thì trùng biểu đồ trên) |
+| So các quán                      | Bảng món × quán, dưới mỗi số có thanh ngang dài theo quán cao nhất của dòng     |
+| Một tổng quan trọng              | Chữ số lớn, không vẽ                                                            |
+
+Không dùng bánh, vành khuyên, đồng hồ đo, hai trục, hay mỗi món một màu. Hai biểu đồ cùng nói một điều thì bỏ một.
+
+### Bố cục
+
+- Thứ tự từ trên xuống: tên trang và nút lọc nhỏ cùng một hàng → số chính và 2 số phụ → tab Nhóm dạng chữ gạch chân → bảng. Bảng phải thấy được ngay, không cuộn, ở màn 1024×768.
+- Từ 1200px: bảng bên trái, khung chi tiết 380px bên phải, bám theo khi cuộn. Hẹp hơn: chi tiết mở ngay dưới dòng vừa bấm, bấm lại để đóng.
+- Dưới 900px: bỏ cột nhỏ theo ngày, giữ Món, Mỗi ngày, Thay đổi. Vùng chạm của nút lọc cao 44px dù khung nhìn thấy vẫn nhỏ.
+- Dòng bảng cao 52px (có chỗ cho nhãn hết hàng; AI đặt hàng 56px vì có thêm dòng lý do), chữ số cùng bề ngang (`tabular-nums`), số căn phải để dễ so.
+
+### Chuyển động (`src/ui/entrance.tsx`, `src/ui/Segmented.tsx`)
+
+Mỗi chuyển động phải trả lời "cái gì vừa đổi". Chỉ dùng transform và opacity.
+
+| Lúc                     | Chuyển động                                                                                                                                | Thời gian                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Mở trang                | Từng khối trồi lên 10px và rõ dần, theo thứ tự đọc                                                                                         | 240 ms, cách nhau 40 ms, tối đa 8 bậc |
+| Đổi số ngày             | Biểu đồ của món đang xem: cột có sẵn đổi chiều cao từ số cũ, ngày mới mọc từ đáy. Cột nhỏ trong bảng vẽ lại từ đáy. Số chính chạy từ số cũ | 400 ms                                |
+| Chọn món khác           | Cột vẽ lại từ đáy (dữ liệu của món khác, không biến hình)                                                                                  | 400 ms                                |
+| Bấm đầu cột             | Từng dòng trượt tới chỗ mới để mắt theo kịp; đang mở chi tiết dưới dòng thì đổi chỗ ngay                                                   | 280 ms                                |
+| Bấm nút lọc, đổi tab    | Nền chọn hoặc gạch chân trượt sang mục mới                                                                                                 | 280 ms                                |
+| Rê chuột hoặc focus cột | Đổi màu và số đọc ngay                                                                                                                     | tức thì                               |
+
+Vào trang dùng đường cong (0, 0, 0.38, 0.9), đổi chỗ dùng (0.2, 0, 0.38, 0.9). Cả trang đứng yên trong khoảng 1 giây. Không có gì chạy lặp. Bật giảm chuyển động thì hiện thẳng kết quả.
+
+### Trạng thái
+
+Đang tải: `Loading`, tên trang và nút lọc vẫn đứng yên. Lỗi khi chưa có số: nêu lỗi và nút Thử lại. Lỗi khi tải lại: giữ số cũ và ghi "đang xem số cũ". Rỗng: nói cần Kiểm kho thêm bao nhiêu ngày. AI đặt hàng: hôm qua chưa Kiểm kho thì có dải vàng báo số có thể lệch.
+
+### Người dùng bàn phím và trình đọc màn hình
+
+Mỗi cột ngày là một nút, có tên đủ thứ, ngày, số, đơn vị; mỗi dòng bảng đọc đủ mức dùng, thay đổi, hết hàng. Màu cột nhạt của Hồng nơ (`hubFrom` trên trắng) dưới 3:1 nên con số luôn phải có dạng chữ, không để người xem đoán theo chiều cao cột.
+
+### Nguồn đã đọc
+
+- Thứ bậc, vị trí, giới hạn số chỉ số: [Carbon, Dashboards](https://carbondesignsystem.com/data-visualization/dashboards/).
+- Độ dài và vị trí dễ so nhất, tránh bánh và đồng hồ đo: [NN/g, Dashboards](https://www.nngroup.com/articles/dashboards-preattentive/).
+- Thứ tự cột, cột đầu là tên đọc được: [NN/g, Data Tables](https://www.nngroup.com/articles/data-tables/). Cỡ dòng, đầu bảng, mũi tên sắp xếp chỉ ở cột đang xếp: [Carbon, Data table](https://carbondesignsystem.com/components/data-table/usage/).
+- Thời gian và đường cong: [Carbon, Motion](https://carbondesignsystem.com/elements/motion/overview/), [NN/g, Animation Duration](https://www.nngroup.com/articles/animation-duration/).
+- Giữ dấu cho cùng một dữ liệu, không dùng lại cho dữ liệu khác, so le nhẹ: [Heer và Robertson 2007](https://idl.uw.edu/papers/animated-transitions).
+- Vùng chạm tối thiểu 24px: [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+
+Số căn phải, ngưỡng 20%, cỡ 44/18/12 và bề rộng 380px là lựa chọn của dự án, không phải của nguồn trên.
 
 ## Chuyển động
 

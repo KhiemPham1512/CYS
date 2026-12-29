@@ -131,65 +131,60 @@ export function usageByItem(movements: Movement[]): Map<string, ItemUsage> {
 export const periodDays = (last: string, length: number) =>
   Array.from({ length }, (_, i) => dayText(dayNumber(last) - length + 1 + i));
 
+export const previousDays = (days: string[]) =>
+  periodDays(days[0], days.length + 1).slice(0, -1);
+
 const sum = (values: number[]) => round4(values.reduce((s, v) => s + v, 0));
 const mean = (values: number[]) =>
   values.length > 0 ? round4(sum(values) / values.length) : null;
 const known = (values: (number | null | undefined)[]) =>
   values.filter((v): v is number => typeof v === "number");
 
-export function summarizeUsage(
+export type UsageRow = {
+  id: string;
+  series: (number | null)[];
+  total: number;
+  average: number | null;
+  change: number | null;
+  emptyDays: number;
+  discarded: number;
+};
+
+export function usageRows(
   usage: Map<string, ItemUsage>,
   itemIds: string[],
   days: string[]
-) {
-  const own = itemIds.flatMap((id) => {
-    const u = usage.get(id);
-    return u ? [{ id, ...u }] : [];
+): UsageRow[] {
+  const earlier = previousDays(days);
+  return itemIds.flatMap((id) => {
+    const own = usage.get(id);
+    if (!own) return [];
+    const series = days.map((day) => own.used.get(day) ?? null);
+    const discarded = sum(known(days.map((day) => own.discarded.get(day))));
+    const average = mean(known(series));
+    if (average === null && discarded === 0) return [];
+    const before = mean(known(earlier.map((day) => own.used.get(day))));
+    return [
+      {
+        id,
+        series,
+        total: sum(known(series)),
+        average,
+        change:
+          average !== null && before
+            ? Math.round((average / before - 1) * 100)
+            : null,
+        emptyDays: days.filter((day) => own.empty.has(day)).length,
+        discarded,
+      },
+    ];
   });
-  const byDay = days.map((day) => {
-    const values = known(own.map((u) => u.used.get(day)));
-    return values.length > 0 ? sum(values) : null;
-  });
-  const items = own
-    .flatMap((u) => {
-      const values = known(days.map((day) => u.used.get(day)));
-      return values.length > 0
-        ? [
-            {
-              id: u.id,
-              total: sum(values),
-              average: mean(values)!,
-              empty: days.some((day) => u.empty.has(day)),
-            },
-          ]
-        : [];
-    })
-    .sort((a, b) => b.total - a.total);
-  const weekdays = Array.from({ length: 7 }, (_, weekday) =>
-    mean(known(byDay.filter((_, i) => weekdayIndex(days[i]) === weekday)))
+}
+
+export const weekdayAverages = (series: (number | null)[], days: string[]) =>
+  Array.from({ length: 7 }, (_, weekday) =>
+    mean(known(series.filter((_, i) => weekdayIndex(days[i]) === weekday)))
   );
-  return {
-    byDay,
-    total: sum(known(byDay)),
-    average: items.length > 0 ? sum(items.map((i) => i.average)) : null,
-    discarded: sum(
-      own.flatMap((u) => known(days.map((day) => u.discarded.get(day))))
-    ),
-    items,
-    weekdays,
-  };
-}
-
-type Averages = { items: { id: string; average: number }[] };
-
-export function changePercent(now: Averages, before: Averages): number | null {
-  const old = new Map(before.items.map((i) => [i.id, i.average]));
-  const both = now.items.filter((i) => old.has(i.id));
-  const base = sum(both.map((i) => old.get(i.id)!));
-  return base
-    ? Math.round((sum(both.map((i) => i.average)) / base - 1) * 100)
-    : null;
-}
 
 export function cupEstimate(
   usage: Map<string, ItemUsage>,
@@ -201,9 +196,9 @@ export function cupEstimate(
       (i) => /^ly\s/i.test(i.name.trim()) && i.unit.toLowerCase() === "cây"
     )
     .map((i) => i.id);
-  const summary = summarizeUsage(usage, sleeves, days);
-  return summary.byDay.every((v) => v !== null)
-    ? Math.round(summary.total * CUPS_PER_SLEEVE)
+  const rows = usageRows(usage, sleeves, days);
+  return days.every((_, i) => rows.some((r) => r.series[i] !== null))
+    ? Math.round(sum(rows.map((r) => r.total)) * CUPS_PER_SLEEVE)
     : null;
 }
 
@@ -229,12 +224,13 @@ export function compareUsage(
         .map((g) => g.id)
     );
     const items = branch.items.filter((it) => groupIds.has(it.group_id));
-    const summary = summarizeUsage(
+    const summary = usageRows(
       branch.usage,
       items.map((it) => it.id),
       days
     );
-    for (const { id, average } of summary.items) {
+    for (const { id, average } of summary) {
+      if (average === null) continue;
       const item = items.find((it) => it.id === id)!;
       const key = `${normalizeVi(item.name)}|${item.unit.toLowerCase()}`;
       const row = rows.get(key) ?? {

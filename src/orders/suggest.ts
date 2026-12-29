@@ -330,8 +330,7 @@ const freshLast = (item: ReplayItem, arrival: string, age: number) =>
 const before = (at: string) => (iso: string | null) =>
   iso !== null && Date.parse(iso) < Date.parse(at);
 
-function knownAt(data: ReplayData, at: string) {
-  const past = before(at);
+function knownAt(data: ReplayData, past: (iso: string | null) => boolean) {
   const movements = data.movements.filter((m) => past(m.created_at));
   const orders = data.orders.filter((o) => past(o.placed_at));
   const receipts = data.receipts.filter((r) => past(r.created_at));
@@ -382,9 +381,9 @@ function suggest(
   known: Known,
   state: { batches: Batch[]; arrivals: Arrival[] },
   today: string,
-  from: string
+  from: string,
+  model = learn(known.usageOf(groupIds), groupIds, item.id, today)
 ) {
-  const model = learn(known.usageOf(groupIds), groupIds, item.id, today);
   if (!model) return null;
   const arrival = addDuration(today, known.lead, "day");
   const end = addDuration(
@@ -410,10 +409,7 @@ function suggest(
   return { ...result, rate: model.rate };
 }
 
-export function replay(data: ReplayData): Replay {
-  const empty = () => ({ stockouts: 0, wasted: 0, stock: 0 });
-  const suggested = empty();
-  const actual = empty();
+function orderable(data: ReplayData) {
   const groups = data.groups.filter(
     (g) => normalizeVi(g.name) !== EXCLUDED_GROUP
   );
@@ -422,15 +418,112 @@ export function replay(data: ReplayData): Replay {
   );
   const idsOf = (groupId: string) =>
     items.filter((i) => i.group_id === groupId).map((i) => i.id);
+  return { groups, items, idsOf };
+}
 
-  const voided = voidedIds(data.movements);
-  const counts = data.movements.filter(
-    (m) => m.kind === "count" && !voided.has(m.id)
-  );
-  const lastDay = counts
+function liveCounts(movements: Movement[]) {
+  const voided = voidedIds(movements);
+  return movements.filter((m) => m.kind === "count" && !voided.has(m.id));
+}
+
+const latestCount = (movements: Movement[]) =>
+  liveCounts(movements)
     .map((m) => stockDay(m.created_at))
     .sort()
     .at(-1);
+
+export type ForecastRow = {
+  itemId: string;
+  groupId: string;
+  have: number;
+  incoming: number;
+  rate: number;
+  shelfDays: number | null;
+  estimated: boolean;
+  orders: Suggestion[];
+};
+export type Forecast = {
+  days: string[];
+  countedOn: string | null;
+  rows: ForecastRow[];
+  unknown: number;
+};
+
+export function forecast(data: ReplayData, now: string): Forecast {
+  const { items, idsOf } = orderable(data);
+  const known = knownAt(data, (iso) => iso !== null);
+  const today = stockDay(now);
+  const days = [0, 1, 2].map((n) => addDuration(today, n, "day"));
+  const rows = items.flatMap((item): ForecastRow[] => {
+    const own = known.movements.get(item.id) ?? [];
+    const groupIds = idsOf(item.group_id);
+    const model = learn(known.usageOf(groupIds), groupIds, item.id, today);
+    if (!model) return [];
+    const age = ageAtReceipt(item, own);
+    const counted = latestCount(own) ?? addDuration(today, -1, "day");
+    let from = addDuration(counted, 1, "day");
+    const batches = batchesOf(item, own);
+    let pending = arrivalsOf(item, known, from);
+    const have = total(batches);
+    const incoming = total(pending);
+    const orders = days.map((day) => {
+      const order = suggest(
+        item,
+        groupIds,
+        known,
+        { batches, arrivals: pending },
+        day,
+        from,
+        model
+      )!;
+      if (order.qty > 0) {
+        const arrival = addDuration(day, known.lead, "day");
+        pending.push({
+          day: arrival,
+          qty: order.qty,
+          last: freshLast(item, arrival, age),
+        });
+      }
+      for (; from <= day; from = addDuration(from, 1, "day")) {
+        batches.push(...pending.filter((a) => a.day <= from));
+        pending = pending.filter((a) => a.day > from);
+        consume(batches, model.demand(from));
+        expire(batches, addDuration(from, 1, "day"));
+      }
+      return order;
+    });
+    return [
+      {
+        itemId: item.id,
+        groupId: item.group_id,
+        have,
+        incoming,
+        rate: model.rate,
+        shelfDays: item.shelf_life_unit === "day" ? item.shelf_life : null,
+        estimated:
+          item.shelf_life_unit === "day" &&
+          item.shelf_life !== null &&
+          stockLots(own).some((lot) => !lot.mfgDate),
+        orders,
+      },
+    ];
+  });
+  return {
+    days,
+    countedOn: latestCount(data.movements) ?? null,
+    rows,
+    unknown: items.length - rows.length,
+  };
+}
+
+export function replay(data: ReplayData): Replay {
+  const empty = () => ({ stockouts: 0, wasted: 0, stock: 0 });
+  const suggested = empty();
+  const actual = empty();
+  const { groups, items, idsOf } = orderable(data);
+
+  const voided = voidedIds(data.movements);
+  const lastDay = latestCount(data.movements);
   if (!lastDay)
     return {
       moments: [],
@@ -464,7 +557,7 @@ export function replay(data: ReplayData): Replay {
 
   const knownCache = new Map<string, Known>();
   const at = (iso: string) => {
-    const cached = knownCache.get(iso) ?? knownAt(data, iso);
+    const cached = knownCache.get(iso) ?? knownAt(data, before(iso));
     knownCache.set(iso, cached);
     return cached;
   };

@@ -17,6 +17,7 @@ export type Database = {
         Row: {
           branch_id: string;
           branch_name: string;
+          is_sample: boolean;
           sheet: Json;
           shifts: string[];
           topping_layout: string[] | null; // 9 khay topping; null = mặc định của app. Ghi qua set_topping_layout

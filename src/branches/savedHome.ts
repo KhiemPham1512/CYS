@@ -21,7 +21,9 @@ export function parseSavedHome(text: string | null): SavedHome | null {
     return v &&
       isBranch(v.branch) &&
       typeof v.isAdmin === "boolean" &&
-      (owners === null || (Array.isArray(owners) && owners.every(isBranch)))
+      (owners === null ||
+        (Array.isArray(owners) &&
+          owners.every((b) => isBranch(b) && typeof b.is_sample === "boolean")))
       ? v
       : null;
   } catch {

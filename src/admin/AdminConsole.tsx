@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Pressable } from "../ui/Pressable";
 import { CatalogScreen } from "../catalog/CatalogScreen";
@@ -19,12 +19,11 @@ import type { Branch } from "../branches/api";
 import { SystemScreen } from "../branches/SystemScreen";
 import { AuditScreen } from "./AuditScreen";
 import { OverviewScreen } from "./OverviewScreen";
+import { SuggestScreen } from "./SuggestScreen";
 import { UsageScreen } from "./UsageScreen";
 
 type Page = AdminPageKey | "system";
 
-// Web dành cho Quản trị: thanh bên trái + một trang một lúc. Dùng lại các màn quản trị đã có.
-// branches != null: Quản trị cấp cao, đổi được quán đang xem và có trang Hệ thống.
 export function AdminConsole({
   branchId: ownBranchId,
   branchName: ownBranchName,
@@ -49,10 +48,13 @@ export function AdminConsole({
   const side = width >= WIDE_LAYOUT;
   const online = useOnline();
   const owner = branches !== null;
+  const realBranches = useMemo(
+    () => branches?.filter((b) => !b.is_sample) ?? null,
+    [branches]
+  );
   const [page, setPage] = useState<Page>(owner ? "overview" : "audit");
   const [branchId, setBranchId] = useState(ownBranchId);
   const allBranches = page === "system" || page === "overview";
-  // Quán đang xem vừa bị xóa ở trang Hệ thống: quay về quán của mình.
   useEffect(() => {
     if (branches && !branches.some((b) => b.branch_id === branchId))
       setBranchId(ownBranchId);
@@ -120,7 +122,6 @@ export function AdminConsole({
         setPage("system")
       )
     : null;
-  // Quay về app tồn kho (iPhone qua Safari không có app riêng).
   const appNav = navItem(
     "open-app",
     "Mở app tồn kho",
@@ -216,18 +217,18 @@ export function AdminConsole({
         </View>
       )}
 
-      {/* key=branchId: đổi quán thì các trang tải lại từ đầu, không lẫn dữ liệu quán cũ. */}
       <View style={styles.content} key={allBranches ? page : branchId}>
         {!online && (
           <Text style={styles.offline}>Mất mạng, đang chờ kết nối lại</Text>
         )}
-        {page === "overview" && branches && (
-          <OverviewScreen branches={branches} />
+        {page === "overview" && realBranches && (
+          <OverviewScreen branches={realBranches} />
         )}
         {page === "audit" && <AuditScreen branchId={branchId} />}
         {page === "usage" && (
-          <UsageScreen branchId={branchId} branches={branches} />
+          <UsageScreen branchId={branchId} branches={realBranches} />
         )}
+        {page === "suggest" && <SuggestScreen branchId={branchId} />}
         {page === "users" && (
           <UsersScreen
             branchId={branchId}

@@ -3,7 +3,14 @@ import type { SystemUser } from "../users/api";
 export type RoleFilter = "all" | "admin" | "staff";
 export type SystemUserFilter = { branch: string | null; role: RoleFilter };
 
-// Quản trị cấp cao không thuộc Chi nhánh nào (vào được mọi quán) nên tách riêng, không chịu bộ lọc.
+export const visibleUsers = (
+  users: SystemUser[],
+  branches: { branch_id: string }[]
+) =>
+  users.filter(
+    (u) => u.is_owner || branches.some((b) => b.branch_id === u.branch_id)
+  );
+
 export function splitSystemUsers(
   users: SystemUser[],
   nameOf: (branchId: string) => string,

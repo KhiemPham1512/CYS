@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Movement } from "../stock/ledger";
 import { itemUsage, periodDays } from "../stock/usage";
 import {
+  forecast,
   leadDays,
   realDemand,
   reviewDays,
@@ -355,5 +356,101 @@ describe("replay", () => {
       })),
     };
     expect(replay(daily).score.suggested.stockouts).toBe(0);
+  });
+});
+
+describe("forecast", () => {
+  const NOW = "2026-12-31T10:00:00+07:00";
+  const low = (extra: Partial<ReplayData> = {}): ReplayData => ({
+    ...data(),
+    movements: [
+      mv("a", "receive", 97, "2026-11-30T15:00"),
+      ...DAYS.map((day, i) =>
+        mv("a", "count", 97 - 3 * (i + 1), `${day}T21:00`)
+      ),
+    ],
+    orders: [],
+    lines: [],
+    ...extra,
+  });
+
+  it("đoán hôm nay và hai ngày kế, đơn hôm nay tính là hàng đang về của ngày sau", () => {
+    const result = forecast(low(), NOW);
+    expect(result.days).toEqual(["2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(result.countedOn).toBe("2026-12-30");
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      itemId: "a",
+      groupId: "g",
+      have: 7,
+      incoming: 0,
+      rate: 3,
+    });
+    expect(result.rows[0].orders.map((o) => o.qty)).toEqual([6, 3, 3]);
+  });
+
+  it("đã đặt hôm nay rồi thì hôm nay không đoán đặt thêm", () => {
+    const placed = low({
+      orders: [
+        { id: "o", group_id: "g", placed_at: "2026-12-31T09:00:00+07:00" },
+      ],
+      lines: [{ id: "l", order_id: "o", item_id: "a", qty: 6 }],
+    });
+    const [row] = forecast(placed, NOW).rows;
+    expect(row.incoming).toBe(6);
+    expect(row.orders.map((o) => o.qty)).toEqual([0, 3, 3]);
+  });
+
+  it("trước 7h sáng vẫn là ngày hôm trước", () => {
+    expect(forecast(low(), "2026-12-31T06:00:00+07:00").days[0]).toBe(
+      "2026-12-30"
+    );
+  });
+
+  it("lần Kiểm kho đã hủy không tính là lần gần nhất", () => {
+    const base = low();
+    const wrong = mv("a", "count", 50, "2026-12-31T08:00");
+    const undo = mv("a", "void", 0, "2026-12-31T08:05", { voids_id: wrong.id });
+    const result = forecast(
+      { ...base, movements: [...base.movements, wrong, undo] },
+      NOW
+    );
+    expect(result.countedOn).toBe("2026-12-30");
+    expect(result.rows[0].have).toBe(7);
+  });
+
+  it("máy chạy chậm giờ vẫn tính lần Kiểm kho vừa lưu", () => {
+    const base = low();
+    const fresh = mv("a", "count", 1, "2026-12-31T10:03");
+    const result = forecast(
+      { ...base, movements: [...base.movements, fresh] },
+      NOW
+    );
+    expect(result.countedOn).toBe("2026-12-31");
+    expect(result.rows[0].have).toBe(1);
+  });
+
+  it("món chưa đủ số liệu thì đếm riêng, nhóm Đóng gói và món ẩn bỏ qua", () => {
+    const result = forecast(
+      {
+        ...low(),
+        items: [
+          item("a", "g"),
+          item("c", "g"),
+          item("b", "p"),
+          { ...item("d", "g"), is_hidden: true },
+        ],
+      },
+      NOW
+    );
+    expect(result.rows.map((r) => r.itemId)).toEqual(["a"]);
+    expect(result.unknown).toBe(1);
+  });
+
+  it("quán chưa Kiểm kho lần nào", () => {
+    expect(forecast({ ...low(), movements: [] }, NOW)).toMatchObject({
+      countedOn: null,
+      rows: [],
+    });
   });
 });

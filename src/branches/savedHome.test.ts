@@ -11,9 +11,11 @@ vi.mock("../lib/localData", () => ({
 import { parseSavedHome, type SavedHome } from "./savedHome";
 
 const home: SavedHome = {
-  branch: { branch_id: "b1", branch_name: "Quán Mẫu" },
+  branch: { branch_id: "b1", branch_name: "Quán Mẫu", is_sample: true },
   isAdmin: true,
-  ownerBranches: [{ branch_id: "b2", branch_name: "Quán Hai" }],
+  ownerBranches: [
+    { branch_id: "b2", branch_name: "Quán Hai", is_sample: false },
+  ],
 };
 
 describe("parseSavedHome", () => {
@@ -37,5 +39,15 @@ describe("parseSavedHome", () => {
     expect(
       parseSavedHome(JSON.stringify({ ...home, ownerBranches: undefined }))
     ).toBeNull();
+  });
+  it("danh sách quán lưu từ bản cũ, chưa biết quán nào là Quán Mẫu, thì chờ tải lại", () => {
+    const old = [{ branch_id: "b2", branch_name: "Quán Hai" }];
+    expect(
+      parseSavedHome(JSON.stringify({ ...home, ownerBranches: old }))
+    ).toBeNull();
+    const branch = { branch_id: "b1", branch_name: "Quán Một" };
+    expect(
+      parseSavedHome(JSON.stringify({ ...home, branch, ownerBranches: null }))
+    ).not.toBeNull();
   });
 });

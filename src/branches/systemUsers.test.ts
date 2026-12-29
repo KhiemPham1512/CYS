@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SystemUser } from "../users/api";
-import { splitSystemUsers } from "./systemUsers";
+import { splitSystemUsers, visibleUsers } from "./systemUsers";
 
 const u = (
   email: string,
@@ -63,5 +63,16 @@ describe("splitSystemUsers", () => {
       role: "staff",
     });
     expect(emails(staff.members)).toEqual(["zed@example.test"]);
+  });
+});
+
+describe("visibleUsers", () => {
+  it("bỏ người của quán mình không thấy, nhưng luôn giữ Quản trị cấp cao", () => {
+    expect(emails(visibleUsers(users, [{ branch_id: "a" }]))).toEqual([
+      "boss@example.test",
+      "boss2@example.test",
+      "zed@example.test",
+      "ann@example.test",
+    ]);
   });
 });

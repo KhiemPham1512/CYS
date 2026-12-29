@@ -1,29 +1,32 @@
 import { supabase } from "../lib/supabase";
 import { rpcError } from "./errors";
 
-export type Branch = { branch_id: string; branch_name: string };
+export type Branch = {
+  branch_id: string;
+  branch_name: string;
+  is_sample: boolean;
+};
 
-// RLS: Quản trị cấp cao đọc được mọi quán, người khác chỉ quán mình.
 export async function listBranches(): Promise<{
   data: Branch[] | null;
   error: string | null;
 }> {
   const { data, error } = await supabase
     .from("branch_settings")
-    .select("branch_id, branch_name")
+    .select("branch_id, branch_name, is_sample")
     .order("branch_name");
   return { data, error: error ? "Không tải được danh sách Chi nhánh." : null };
 }
 
-// Quán = dòng members của chính mình (mỗi người đúng một quán), kèm tên quán trong cùng một request.
-// Không đọc branch_settings trước: Quản trị cấp cao đọc được mọi quán nên có thể vào nhầm quán.
 export async function loadMyBranch(userId: string): Promise<{
   data: { branch: Branch; isAdmin: boolean } | null;
   error: boolean;
 }> {
   const { data, error } = await supabase
     .from("members")
-    .select("is_admin, branches(branch_settings(branch_id, branch_name))")
+    .select(
+      "is_admin, branches(branch_settings(branch_id, branch_name, is_sample))"
+    )
     .eq("user_id", userId)
     .maybeSingle();
   const branch = data?.branches?.branch_settings;
