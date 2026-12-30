@@ -12,4 +12,11 @@ describe("saveError", () => {
       "Máy chủ chưa lưu được. Thử lại, vẫn lỗi thì báo Quản trị."
     );
   });
+
+  it("nói đúng việc đang làm", () => {
+    expect(saveError({}, "gửi")).toBe("Không gửi được. Kiểm tra mạng.");
+    expect(saveError({ code: "42P17" }, "xóa")).toBe(
+      "Máy chủ chưa xóa được. Thử lại, vẫn lỗi thì báo Quản trị."
+    );
+  });
 });

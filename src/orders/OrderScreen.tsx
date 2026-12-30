@@ -24,6 +24,7 @@ import { loadCatalog } from "../catalog/api";
 import { compareGroups, compareItems } from "../catalog/sections";
 import { ItemQtyModal } from "../components/ItemQtyModal";
 import type { Tables } from "../lib/database.types";
+import { NET_ERROR } from "../lib/saveError";
 import { useOnline } from "../lib/useOnline";
 import { loadMovements, subscribeMovements } from "../stock/api";
 import { localDate, stockByItem, totalQty } from "../stock/ledger";
@@ -284,7 +285,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
       setMessage(err);
       await fetchData();
     } catch {
-      setMessage("Không lưu được. Kiểm tra mạng.");
+      setMessage(NET_ERROR);
     } finally {
       busy.current = false;
       setSaving(false);
@@ -302,6 +303,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
     busy.current = true;
     dirty.current = false;
     setSaveState("saving");
+    let reason = NET_ERROR;
     try {
       const { error: err } = await saveDraft(
         branchId,
@@ -310,7 +312,10 @@ export function OrderScreen({ branchId, branchName }: Props) {
         cur.wanted,
         cur.scope
       );
-      if (err) throw new Error(err);
+      if (err) {
+        reason = err;
+        throw new Error(err);
+      }
       await fetchData();
       setMessage(null);
       setSaveState("saved");
@@ -318,7 +323,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
       dirty.current = true;
       failedInputs.current = inputsRef.current;
       setSaveState("error");
-      setMessage("Chưa lưu được nháp. Kiểm tra mạng rồi gõ lại để lưu.");
+      setMessage(`${reason} Gõ lại để lưu nháp.`);
       await fetchData(); // có thể máy khác đã tạo nháp Nhóm này: nạp lại để lần sau ghi đúng
     } finally {
       busy.current = false;
@@ -413,8 +418,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
                 .map((i) => i.id)
             )
           );
-          if (err)
-            return "Chưa điền hết đề xuất. Kiểm tra mạng rồi áp dụng lại.";
+          if (err) return `Chưa điền hết đề xuất. ${err}`;
           if (id === groupId) {
             dirty.current = false;
             setInputs(

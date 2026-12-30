@@ -1,4 +1,5 @@
 import type { ItemChanges } from "../catalog/bulkEdit";
+import { saveError } from "../lib/saveError";
 import { supabase } from "../lib/supabase";
 import type { Database } from "../lib/database.types";
 import type { AuditCategory } from "./auditView";
@@ -47,7 +48,7 @@ export async function saveItemEdits(
       .from("items")
       .update(u.changes)
       .eq("id", u.id);
-    if (error) return { done, error: "Không lưu được. Kiểm tra mạng." };
+    if (error) return { done, error: saveError(error) };
     done += 1;
   }
   return { done, error: null };
