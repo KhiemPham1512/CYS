@@ -47,7 +47,7 @@ vi.mock("../lib/supabase", () => ({
 }));
 vi.mock("../lib/subscribeTables", () => ({ subscribeTables: vi.fn() }));
 
-const { loadOrders } = await import("./api");
+const { loadOrderHistory } = await import("./api");
 const { loadOwedLedger, loadReceivingData } = await import("./receivingApi");
 
 const uuid = (n: number) =>
@@ -65,13 +65,13 @@ beforeEach(() => {
   requests = {};
 });
 
-describe("loadOrders", () => {
+describe("loadOrderHistory", () => {
   it("trả đủ dòng đơn khi Chi nhánh có hơn 1000 dòng, không lặp, không lẫn quán khác", async () => {
     tables.purchase_order_lines = [
       ...many(2300),
       { id: uuid(9999), branch_id: "b2" },
     ];
-    const { lines } = await loadOrders("b1");
+    const { lines } = await loadOrderHistory("b1");
     expect(lines).toHaveLength(2300);
     expect(new Set(lines.map((l) => l.id)).size).toBe(2300);
   });
@@ -81,7 +81,7 @@ describe("loadOrders", () => {
     tables.purchase_orders = many(1001, (i) => ({
       created_at: new Date(start + i * 60_000).toISOString(),
     }));
-    const { orders } = await loadOrders("b1");
+    const { orders } = await loadOrderHistory("b1");
     expect(orders).toHaveLength(1001);
     expect(orders[0].created_at).toBe("2026-01-01T16:40:00.000Z");
     expect(orders[1000].created_at).toBe("2026-01-01T00:00:00.000Z");
@@ -89,24 +89,30 @@ describe("loadOrders", () => {
 
   it("đúng 1000 dòng vẫn trả đủ", async () => {
     tables.purchase_order_lines = many(1000);
-    expect((await loadOrders("b1")).lines).toHaveLength(1000);
+    expect((await loadOrderHistory("b1")).lines).toHaveLength(1000);
   });
 
   it("lỗi ở trang sau thì báo lỗi, không trả danh sách thiếu", async () => {
     tables.purchase_order_lines = many(1500);
     failAt = { table: "purchase_order_lines", request: 2 };
-    await expect(loadOrders("b1")).rejects.toThrow("mất mạng");
+    await expect(loadOrderHistory("b1")).rejects.toThrow("mất mạng");
   });
 });
 
 describe("loadReceivingData", () => {
-  it("nhận ra mọi dòng đã nhận khi có hơn 1000 lần nhận", async () => {
-    tables.purchase_receipts = many(1200, (i) => ({
-      order_line_id: `line-${i}`,
+  it("Lý do thiếu lấy từ lần nhận, không tải mọi lần nhận", async () => {
+    tables.supplier_owed = many(2, (i) => ({
+      item_id: `item-${i}`,
+      kind: "short",
+      qty: 1,
+      receipt_id: i === 0 ? "r1" : null,
       note: null,
+      created_at: "2026-12-01T00:00:00Z",
+      purchase_receipts: i === 0 ? { note: "hết hàng" } : null,
     }));
-    const { receivedLineIds } = await loadReceivingData("b1");
-    expect(receivedLineIds.size).toBe(1200);
+    const { owedNotes } = await loadReceivingData("b1");
+    expect([...owedNotes]).toEqual([["item-0", ["hết hàng"]]]);
+    expect(requests.purchase_receipts).toBeUndefined();
   });
 
   it("xếp sổ Chờ nhà cung cấp theo thời gian, không theo mã dòng", async () => {

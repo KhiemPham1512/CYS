@@ -36,7 +36,7 @@ import {
 } from "../stock/ledger";
 import {
   loadBranchSheet,
-  loadOrders,
+  loadRecentOrders,
   type OrderLineRow,
   type OrderRow,
 } from "./api";
@@ -53,7 +53,6 @@ import { businessDay, incomingBefore, orderedOnDay } from "./orders";
 import { imageFileName } from "./webImage";
 import { WebShots, type Shot } from "./WebShots";
 import { TeaExport } from "./TeaExport";
-import { loadReceivingData } from "./receivingApi";
 
 type Props = { branchId: string; branchName: string };
 type Kind = "order" | "stock";
@@ -92,11 +91,10 @@ export function ExportScreen({ branchId, branchName }: Props) {
     setError(false);
     setLoading(true);
     try {
-      const [catalog, movs, ord, rec, bs] = await Promise.all([
+      const [catalog, movs, ord, bs] = await Promise.all([
         loadCatalog(branchId),
         loadMovements(branchId),
-        loadOrders(branchId),
-        loadReceivingData(branchId),
+        loadRecentOrders(branchId),
         loadBranchSheet(branchId),
       ]);
       setGroups([...catalog.groups].sort(compareGroups));
@@ -104,7 +102,7 @@ export function ExportScreen({ branchId, branchName }: Props) {
       setMovements(movs);
       setOrders(ord.orders);
       setLines(ord.lines);
-      setReceived(rec.receivedLineIds);
+      setReceived(ord.receivedLineIds);
       setBranchSheet(bs);
     } catch {
       setError(true);

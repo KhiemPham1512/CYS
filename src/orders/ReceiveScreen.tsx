@@ -58,7 +58,7 @@ import {
 } from "../stock/qty";
 import {
   deleteOrderLine,
-  loadOrders,
+  loadRecentOrders,
   subscribeOrders,
   type OrderLineRow,
   type OrderRow,
@@ -70,7 +70,6 @@ import {
   type GroupLineInput,
 } from "./receiving";
 import {
-  loadReceivingData,
   loadRecentReceipts,
   receiveLines,
   subscribeReceiving,
@@ -141,10 +140,9 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
     const request = ++latestRequest.current;
     setError(false);
     try {
-      const [catalog, ord, rec, movs, recentReceipts] = await Promise.all([
+      const [catalog, ord, movs, recentReceipts] = await Promise.all([
         loadCatalog(branchId),
-        loadOrders(branchId),
-        loadReceivingData(branchId),
+        loadRecentOrders(branchId),
         loadMovements(branchId),
         loadRecentReceipts(
           branchId,
@@ -156,7 +154,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
       setItems(catalog.items);
       setOrders(ord.orders);
       setLines(ord.lines);
-      setReceivedLineIds(rec.receivedLineIds);
+      setReceivedLineIds(ord.receivedLineIds);
       setCountTimes(getCountTimes(movs));
       setCheckedAt(latestCheckTimes(movs));
       setRecent(recentReceipts);

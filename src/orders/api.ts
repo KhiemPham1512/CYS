@@ -7,12 +7,96 @@ import { supabase } from "../lib/supabase";
 import type { TeaQty, TeaSlot } from "./teaSheet";
 
 export type OrderRow = Tables<"purchase_orders">;
-export type OrderLineRow = Tables<"purchase_order_lines">;
+export type OrderLineRow = Omit<Tables<"purchase_order_lines">, "branch_id">;
 
-export async function loadOrders(
+const RECENT_ORDERS_MS = 7 * 24 * 60 * 60 * 1000;
+const LINE_COLUMNS = "id, order_id, item_id, qty";
+const RECENT_LINE_COLUMNS =
+  `${LINE_COLUMNS}, purchase_receipts(created_at)` as const;
+
+const newestFirst = (a: OrderRow, b: OrderRow) =>
+  b.created_at.localeCompare(a.created_at);
+
+type ReceiptTime = { order_line_id: string; created_at: string };
+export type OrderHistory = {
+  orders: OrderRow[];
+  lines: OrderLineRow[];
+  receipts: ReceiptTime[];
+};
+
+export async function loadRecentOrders(
   branchId: string
-): Promise<{ orders: OrderRow[]; lines: OrderLineRow[] }> {
-  const [orders, lines] = await Promise.all([
+): Promise<OrderHistory & { receivedLineIds: Set<string> }> {
+  const since = new Date(Date.now() - RECENT_ORDERS_MS).toISOString();
+  const [recent, olderLines, lastPlaced] = await Promise.all([
+    fetchAllById((after, limit) =>
+      supabase
+        .from("purchase_orders")
+        .select(`*, purchase_order_lines(${RECENT_LINE_COLUMNS})`)
+        .eq("branch_id", branchId)
+        .or(`placed_at.is.null,placed_at.gte.${since}`)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
+    fetchAllById((after, limit) =>
+      supabase
+        .from("purchase_order_lines")
+        .select(
+          `${RECENT_LINE_COLUMNS}, purchase_orders!inner(*), settled:purchase_receipts(id)`
+        )
+        .eq("branch_id", branchId)
+        .lt("purchase_orders.placed_at", since)
+        .lt("settled.created_at", since)
+        .is("settled", null)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
+    supabase
+      .from("purchase_orders")
+      .select("*")
+      .eq("branch_id", branchId)
+      .not("placed_at", "is", null)
+      .order("placed_at", { ascending: false })
+      .limit(1),
+  ]);
+  if (lastPlaced.error) throw lastPlaced.error;
+
+  const orders = new Map(lastPlaced.data.map((o) => [o.id, o]));
+  const lines: OrderLineRow[] = [];
+  const receipts: ReceiptTime[] = [];
+  const addLine = ({
+    id,
+    order_id,
+    item_id,
+    qty,
+    purchase_receipts: receipt,
+  }: OrderLineRow & { purchase_receipts: { created_at: string } | null }) => {
+    lines.push({ id, order_id, item_id, qty });
+    if (receipt)
+      receipts.push({ order_line_id: id, created_at: receipt.created_at });
+  };
+  for (const line of olderLines) {
+    orders.set(line.order_id, line.purchase_orders);
+    addLine(line);
+  }
+  for (const { purchase_order_lines, ...order } of recent) {
+    orders.set(order.id, order);
+    purchase_order_lines.forEach(addLine);
+  }
+  return {
+    orders: [...orders.values()].sort(newestFirst),
+    lines,
+    receipts,
+    receivedLineIds: new Set(receipts.map((r) => r.order_line_id)),
+  };
+}
+
+export async function loadOrderHistory(
+  branchId: string
+): Promise<OrderHistory> {
+  const [orders, lines, receipts] = await Promise.all([
     fetchAllById((after, limit) =>
       supabase
         .from("purchase_orders")
@@ -25,15 +109,24 @@ export async function loadOrders(
     fetchAllById((after, limit) =>
       supabase
         .from("purchase_order_lines")
-        .select("*")
+        .select(LINE_COLUMNS)
+        .eq("branch_id", branchId)
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
+    fetchAllById((after, limit) =>
+      supabase
+        .from("purchase_receipts")
+        .select("id, order_line_id, created_at")
         .eq("branch_id", branchId)
         .gt("id", after)
         .order("id")
         .limit(limit)
     ),
   ]);
-  orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return { orders, lines };
+  orders.sort(newestFirst);
+  return { orders, lines, receipts };
 }
 
 // Lưu nháp: tạo đơn nếu chưa có, rồi đồng bộ dòng (thêm/sửa/xóa) theo `wanted` (món → số lượng > 0).

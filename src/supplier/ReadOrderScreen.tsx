@@ -14,7 +14,11 @@ import { compareGroups, compareItems } from "../catalog/sections";
 import type { Tables } from "../lib/database.types";
 import { useOnline } from "../lib/useOnline";
 import { formatItemQty } from "../stock/qty";
-import { loadOrders, type OrderLineRow, type OrderRow } from "../orders/api";
+import {
+  loadRecentOrders,
+  type OrderLineRow,
+  type OrderRow,
+} from "../orders/api";
 import {
   incomingByDay,
   pendingBlocks,
@@ -23,7 +27,6 @@ import {
 import { loadMovements } from "../stock/api";
 import { countTimes as getCountTimes } from "../stock/ledger";
 import { DayTabs, activeDayOf } from "../ui/DayTabs";
-import { loadReceivingData } from "../orders/receivingApi";
 import { sheetStrings } from "../orders/exportSheet";
 import {
   lineAliasKey,
@@ -109,10 +112,9 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
     const request = ++latestRequest.current;
     setLoadError(false);
     try {
-      const [catalog, ord, rec, movs, al, ro] = await Promise.all([
+      const [catalog, ord, movs, al, ro] = await Promise.all([
         loadCatalog(branchId),
-        loadOrders(branchId),
-        loadReceivingData(branchId),
+        loadRecentOrders(branchId),
         loadMovements(branchId),
         loadAliases(branchId),
         loadCatalogReadOnly(branchId),
@@ -122,7 +124,7 @@ export function ReadOrderScreen({ userId, branchId }: Props) {
       setItems(catalog.items);
       setOrders(ord.orders);
       setLines(ord.lines);
-      setReceivedLineIds(rec.receivedLineIds);
+      setReceivedLineIds(ord.receivedLineIds);
       setCountTimes(getCountTimes(movs));
       setAliases(al);
       setReadOnly(ro);

@@ -32,10 +32,12 @@ import { formatItemQty, parseQty, qtyOptsOf, unitHint } from "../stock/qty";
 import {
   deleteDraft,
   loadBranchSheet,
-  loadOrders,
+  loadOrderHistory,
+  loadRecentOrders,
   placeOrder,
   saveDraft,
   subscribeOrders,
+  type OrderHistory,
   type OrderLineRow,
   type OrderRow,
 } from "./api";
@@ -48,9 +50,9 @@ import {
 import { DraftSheet } from "./DraftSheet";
 import { orderSheetRows, sheetModelFor } from "./exportSheet";
 import { formatDate } from "../stock/date";
-import { loadReceiptTimes, subscribeReceiving } from "./receivingApi";
+import { subscribeReceiving } from "./receivingApi";
 import type { ForecastRow } from "./suggest";
-import { SuggestSheet, type SuggestData } from "./SuggestSheet";
+import { SuggestSheet } from "./SuggestSheet";
 
 type Props = { branchId: string; branchName: string };
 
@@ -61,7 +63,10 @@ export function OrderScreen({ branchId, branchName }: Props) {
   const [movements, setMovements] = useState<Tables<"stock_movements">[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [lines, setLines] = useState<OrderLineRow[]>([]);
-  const [receipts, setReceipts] = useState<SuggestData["receipts"]>([]);
+  const [receivedLineIds, setReceivedLineIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [history, setHistory] = useState<OrderHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -111,11 +116,10 @@ export function OrderScreen({ branchId, branchName }: Props) {
     const request = ++latestRequest.current;
     setError(false);
     try {
-      const [catalog, movs, ord, rec, bs] = await Promise.all([
+      const [catalog, movs, ord, bs] = await Promise.all([
         loadCatalog(branchId),
         loadMovements(branchId),
-        loadOrders(branchId),
-        loadReceiptTimes(branchId),
+        loadRecentOrders(branchId),
         loadBranchSheet(branchId),
       ]);
       if (request !== latestRequest.current) return;
@@ -124,7 +128,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
       setMovements(movs);
       setOrders(ord.orders);
       setLines(ord.lines);
-      setReceipts(rec);
+      setReceivedLineIds(ord.receivedLineIds);
       setBranchSheet(bs);
       setGroupId((g) => g ?? catalog.groups[0]?.id ?? null);
     } catch {
@@ -151,17 +155,29 @@ export function OrderScreen({ branchId, branchName }: Props) {
 
   const lotsByItem = useMemo(() => stockByItem(movements), [movements]);
   const incoming = useMemo(
-    () =>
-      incomingByItem(
-        orders,
-        lines,
-        new Set(receipts.map((r) => r.order_line_id))
-      ),
-    [orders, lines, receipts]
+    () => incomingByItem(orders, lines, receivedLineIds),
+    [orders, lines, receivedLineIds]
   );
-  const suggestData = useMemo<SuggestData>(
-    () => ({ groups, items, movements, orders, lines, receipts }),
-    [groups, items, movements, orders, lines, receipts]
+  useEffect(() => {
+    if (!suggestOpen) return;
+    let stale = false;
+    loadOrderHistory(branchId).then(
+      (loaded) => {
+        if (!stale) setHistory(loaded);
+      },
+      () => {
+        if (stale) return;
+        setSuggestOpen(false);
+        setMessage(NET_ERROR);
+      }
+    );
+    return () => {
+      stale = true;
+    };
+  }, [suggestOpen, branchId, orders]);
+  const suggestData = useMemo(
+    () => history && { groups, items, movements, ...history },
+    [groups, items, movements, history]
   );
   const draft = useMemo(
     () =>
@@ -645,6 +661,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
           style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}
           onPress={() => {
             flush();
+            setHistory(null);
             setSuggestOpen(true);
           }}
           accessibilityRole="button"

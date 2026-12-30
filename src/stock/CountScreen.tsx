@@ -16,9 +16,8 @@ import type { Tables } from "../lib/database.types";
 import { confirmAction } from "../ui/confirm";
 import { useNow } from "../lib/useNow";
 import { useOnline } from "../lib/useOnline";
-import { loadOrders } from "../orders/api";
+import { loadRecentOrders } from "../orders/api";
 import { dueOrderDay, placedDayLabels } from "../orders/orders";
-import { loadReceiptTimes } from "../orders/receivingApi";
 import { assignMfg, loadMovements, saveCount } from "./api";
 import { loadCountDraft, storeCountDraft } from "./countDraft";
 import { parseShortDate } from "./date";
@@ -217,10 +216,7 @@ export function CountScreen({ branchId, onOpenReceive }: Props) {
         rows.filter((r) => r.qty > r.expected_qty).map((r) => r.item_id)
       );
       if (!skipReceiveCheck && surplus.size > 0) {
-        const [{ orders, lines }, receipts] = await Promise.all([
-          loadOrders(branchId),
-          loadReceiptTimes(branchId),
-        ]);
+        const { orders, lines, receipts } = await loadRecentOrders(branchId);
         const times = countTimes(latestMovements);
         const day = dueOrderDay(
           surplus,
