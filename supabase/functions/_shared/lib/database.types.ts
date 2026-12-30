@@ -211,7 +211,15 @@ export type Database = {
           qty: number;
         };
         Update: { qty?: number };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_lines_branch_id_order_id_fkey";
+            columns: ["branch_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_orders";
+            referencedColumns: ["branch_id", "id"];
+          },
+        ];
       };
       purchase_receipts: {
         Row: {
@@ -227,7 +235,15 @@ export type Database = {
         };
         Insert: never;
         Update: never;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "purchase_receipts_order_line_id_fkey";
+            columns: ["order_line_id"];
+            isOneToOne: true;
+            referencedRelation: "purchase_order_lines";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       tea_out_lines: {
         Row: {
@@ -355,7 +371,15 @@ export type Database = {
         };
         Insert: never;
         Update: never;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "supplier_owed_receipt_id_fkey";
+            columns: ["receipt_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_receipts";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       supplier_aliases: {
         Row: {

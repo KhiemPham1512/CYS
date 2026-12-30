@@ -2,8 +2,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { loadCatalog } from "../catalog/api";
 import { useNow } from "../lib/useNow";
-import { loadOrders, subscribeOrders } from "../orders/api";
-import { loadReceiptTimes } from "../orders/receivingApi";
+import { loadOrderHistory, subscribeOrders } from "../orders/api";
 import { SuggestBlock } from "../orders/SuggestBlock";
 import {
   countWarning,
@@ -32,13 +31,12 @@ import { useLive } from "./useLive";
 const TWO_COLUMNS = 1200;
 
 async function loadData(branchId: string): Promise<SuggestData> {
-  const [catalog, movements, orders, receipts] = await Promise.all([
+  const [catalog, movements, history] = await Promise.all([
     loadCatalog(branchId),
     loadMovements(branchId),
-    loadOrders(branchId),
-    loadReceiptTimes(branchId),
+    loadOrderHistory(branchId),
   ]);
-  return { ...catalog, movements, ...orders, receipts };
+  return { ...catalog, movements, ...history };
 }
 
 const subscribe = (branchId: string, onChange: () => void) => [

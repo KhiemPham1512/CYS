@@ -30,7 +30,7 @@ import {
   subscribeMovements,
 } from "./api";
 import { formatDate, parseShortDate } from "./date";
-import { loadOrders, subscribeOrders } from "../orders/api";
+import { loadRecentOrders, subscribeOrders } from "../orders/api";
 import { DayTabs, activeDayOf } from "../ui/DayTabs";
 import {
   incomingByDay,
@@ -38,7 +38,7 @@ import {
   placedDayLabels,
   projectedQty,
 } from "../orders/orders";
-import { loadReceivingData, subscribeReceiving } from "../orders/receivingApi";
+import { subscribeReceiving } from "../orders/receivingApi";
 import {
   checkedSince,
   countTimes,
@@ -123,17 +123,16 @@ export function StockScreen({ branchId }: Props) {
     const request = ++latestRequest.current;
     setError(false);
     try {
-      const [catalog, movs, ord, rec] = await Promise.all([
+      const [catalog, movs, ord] = await Promise.all([
         loadCatalog(branchId),
         loadMovements(branchId),
-        loadOrders(branchId),
-        loadReceivingData(branchId),
+        loadRecentOrders(branchId),
       ]);
       if (request !== latestRequest.current) return;
-      setIncoming(incomingByItem(ord.orders, ord.lines, rec.receivedLineIds));
+      setIncoming(incomingByItem(ord.orders, ord.lines, ord.receivedLineIds));
       const counts = countTimes(movs);
       setIncomingDays(
-        incomingByDay(ord.orders, ord.lines, rec.receivedLineIds, counts)
+        incomingByDay(ord.orders, ord.lines, ord.receivedLineIds, counts)
       );
       setDayLabels(placedDayLabels(ord.orders, counts));
       setGroups(catalog.groups);

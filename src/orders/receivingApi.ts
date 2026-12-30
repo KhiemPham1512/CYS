@@ -15,55 +15,40 @@ function mapRpcError(
 }
 
 export async function loadReceivingData(branchId: string): Promise<{
-  receivedLineIds: Set<string>;
   owed: OwedRow[];
   owedNotes: Map<string, string[]>;
 }> {
   const { receipts, owed } = await loadOwedLedger(branchId);
   return {
-    receivedLineIds: new Set(receipts.map((r) => r.order_line_id)),
     owed: owed.map(({ item_id, kind, qty }) => ({ item_id, kind, qty })),
     owedNotes: owedNotes(owed, receipts),
   };
 }
 
 export async function loadOwedLedger(branchId: string) {
-  const [receipts, owed] = await Promise.all([
-    fetchAllById((after, limit) =>
-      supabase
-        .from("purchase_receipts")
-        .select("order_line_id, id, note")
-        .eq("branch_id", branchId)
-        .gt("id", after)
-        .order("id")
-        .limit(limit)
-    ),
-    fetchAllById((after, limit) =>
-      supabase
-        .from("supplier_owed")
-        .select(
-          "id, item_id, kind, qty, receipt_id, note, created_by, created_at"
-        )
-        .eq("branch_id", branchId)
-        .gt("id", after)
-        .order("id")
-        .limit(limit)
-    ),
-  ]);
-  owed.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  return { receipts, owed: owed.map((o) => ({ ...o, qty: Number(o.qty) })) };
-}
-
-export async function loadReceiptTimes(branchId: string) {
-  return fetchAllById((after, limit) =>
+  const rows = await fetchAllById((after, limit) =>
     supabase
-      .from("purchase_receipts")
-      .select("id, order_line_id, created_at")
+      .from("supplier_owed")
+      .select(
+        "id, item_id, kind, qty, receipt_id, note, created_by, created_at, purchase_receipts(note)"
+      )
       .eq("branch_id", branchId)
       .gt("id", after)
       .order("id")
       .limit(limit)
   );
+  rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return {
+    receipts: rows.flatMap((r) =>
+      r.receipt_id && r.purchase_receipts
+        ? [{ id: r.receipt_id, note: r.purchase_receipts.note }]
+        : []
+    ),
+    owed: rows.map(({ purchase_receipts: _, ...o }) => ({
+      ...o,
+      qty: Number(o.qty),
+    })),
+  };
 }
 
 // Trả hàng hư sau khi đã vào kho: trừ đúng một Lô (mfgDate hoặc enteredOn) và ghi vào Chờ nhà cung cấp.

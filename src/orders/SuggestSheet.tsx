@@ -38,7 +38,7 @@ export function SuggestSheet({
 }: {
   visible: boolean;
   onClose: () => void;
-  data: SuggestData;
+  data: SuggestData | null;
   disabled: boolean;
   onApply: (rows: ForecastRow[]) => void;
 }) {
@@ -51,6 +51,7 @@ export function SuggestSheet({
       setAhead(0);
       return;
     }
+    if (!data) return;
     const timer = setTimeout(
       () => setPlan(forecast(data, new Date().toISOString())),
       AFTER_SLIDE_MS
@@ -59,11 +60,11 @@ export function SuggestSheet({
   }, [visible, data]);
 
   const items = useMemo(
-    () => new Map(data.items.map((i) => [i.id, i])),
-    [data.items]
+    () => new Map(data?.items.map((i) => [i.id, i])),
+    [data]
   );
   const days = plan ? planDays(plan) : [];
-  const groups = plan ? suggestGroups(days[ahead], data.groups) : [];
+  const groups = plan && data ? suggestGroups(days[ahead], data.groups) : [];
   const picked = plan?.rows.filter((r) => r.qty > 0) ?? [];
   const warning = plan ? countWarning(plan, items) : null;
 
