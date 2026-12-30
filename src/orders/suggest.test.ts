@@ -423,7 +423,75 @@ describe("forecast", () => {
     ...extra,
   });
 
-  it("chỉ đoán hôm nay, tính từ lần Kiểm kho gần nhất", () => {
+  it("đoán mai và ngày kia, coi như hôm nay đặt đúng đề xuất", () => {
+    const { later } = forecast(low(), NOW);
+    expect(later.map((d) => d.day)).toEqual(["2027-01-01", "2027-01-02"]);
+    expect(later.map((d) => d.rows[0])).toMatchObject([
+      { itemId: "a", guessed: true, onHand: 1, incoming: 6, qty: 3 },
+      { itemId: "a", guessed: true, onHand: 4, incoming: 3, qty: 3 },
+    ]);
+  });
+
+  it("Kiểm kho xong hôm nay thì mai chỉ trừ mức dùng của ngày mai", () => {
+    const base = low();
+    const { rows, later } = forecast(
+      {
+        ...base,
+        movements: [...base.movements, mv("a", "count", 4, "2026-12-31T21:00")],
+      },
+      "2026-12-31T21:05:00+07:00"
+    );
+    expect(rows[0]).toMatchObject({ guessed: false, onHand: 4, qty: 6 });
+    expect(later[0].rows[0]).toMatchObject({ onHand: 1, incoming: 6, qty: 3 });
+  });
+
+  it("Lô đã hết hạn không gánh thay mức dùng của ngày sau", () => {
+    const base = low();
+    const { later } = forecast(
+      {
+        ...base,
+        items: base.items.map((i) => ({
+          ...i,
+          shelf_life: 35,
+          shelf_life_unit: "day" as const,
+        })),
+        movements: [
+          mv("a", "receive", 91, "2026-11-30T15:00", {
+            mfg_date: "2026-11-20",
+          }),
+          mv("a", "receive", 6, "2026-11-30T15:01", {
+            mfg_date: "2026-12-20",
+          }),
+          ...DAYS.map((day, i) =>
+            mv("a", "count", 97 - 3 * (i + 1), `${day}T21:00`)
+          ),
+        ],
+      },
+      NOW
+    );
+    expect(later[0].rows[0].onHand).toBe(0);
+  });
+
+  it("hàng hết hạn trong lúc chờ thì ngày sau không còn tính vào tồn", () => {
+    const base = low();
+    const { later } = forecast(
+      {
+        ...base,
+        items: base.items.map((i) => ({
+          ...i,
+          shelf_life: 33,
+          shelf_life_unit: "day" as const,
+        })),
+        movements: base.movements.map((m) =>
+          m.kind === "receive" ? { ...m, mfg_date: "2026-11-29" } : m
+        ),
+      },
+      NOW
+    );
+    expect(later[0].rows[0].onHand).toBe(0);
+  });
+
+  it("đề xuất hôm nay tính từ lần Kiểm kho gần nhất", () => {
     const result = forecast(low(), NOW);
     expect(result.day).toBe("2026-12-31");
     expect(result.countedOn).toBe("2026-12-30");

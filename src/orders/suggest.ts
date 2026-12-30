@@ -23,6 +23,7 @@ const WEEKDAY_DAYS = 56;
 const MIN_DAYS = 7;
 const SCORE_DAYS = 14;
 const DEFAULT_LEAD = 2;
+const LATER_DAYS = 2;
 const SAFETY_FACTOR = 1.28;
 const HABIT_ORDERS = 10;
 const HABIT_MIN = 5;
@@ -545,14 +546,14 @@ function pastGaps(
     });
 }
 
-function suggest(
+type Learned = { model: Model; extra: number };
+
+function learnItem(
   item: ReplayItem,
   groupIds: string[],
   known: Known,
-  state: Stock,
-  today: string,
-  from: string
-) {
+  today: string
+): Learned | null {
   const model = modelOf(item, groupIds, known, today);
   if (!model) return null;
   const empty = known.usageOf(groupIds).get(item.id)!.empty;
@@ -561,13 +562,47 @@ function suggest(
     model.rate,
     periodDays(today, RATE_DAYS).some((day) => empty.has(day))
   );
-  const plain = planFor(item, known, state, today, from, model);
-  const plan = planFor(item, known, state, today, from, model, extra);
+  return { model, extra };
+}
+
+function orderOn(
+  item: ReplayItem,
+  known: Known,
+  { model, extra }: Learned,
+  state: Stock,
+  day: string,
+  from: string
+) {
+  const plain = planFor(item, known, state, day, from, model);
+  const plan = planFor(item, known, state, day, from, model, extra);
   return {
     ...plan,
     rate: model.rate,
     learned: round4(plan.qty - plain.qty),
   };
+}
+
+function suggest(
+  item: ReplayItem,
+  groupIds: string[],
+  known: Known,
+  state: Stock,
+  today: string,
+  from: string
+) {
+  const learned = learnItem(item, groupIds, known, today);
+  return learned && orderOn(item, known, learned, state, today, from);
+}
+
+function passDay(state: Stock, day: string, demand: Model["demand"]): Stock {
+  const batches = [
+    ...state.batches,
+    ...state.arrivals.filter((a) => a.day <= day),
+  ].map(({ qty, last }) => ({ qty, last }));
+  expire(batches, day);
+  consume(batches, demand(day));
+  expire(batches, addDuration(day, 1, "day"));
+  return { batches, arrivals: state.arrivals.filter((a) => a.day > day) };
 }
 
 function orderable(data: ReplayData) {
@@ -603,12 +638,13 @@ export type ForecastRow = Suggestion & {
   shelfDays: number | null;
   estimated: boolean;
   countedOn: string | null;
+  guessed: boolean;
 };
 
-export type Forecast = {
-  day: string;
+export type ForecastDay = { day: string; rows: ForecastRow[] };
+export type Forecast = ForecastDay & {
   countedOn: string | null;
-  rows: ForecastRow[];
+  later: ForecastDay[];
   unknown: number;
 };
 
@@ -616,46 +652,68 @@ export function forecast(data: ReplayData, now: string): Forecast {
   const { items, idsOf } = orderable(data);
   const known = knownAt(data, (iso) => iso !== null);
   const day = stockDay(now);
-  const rows = items.flatMap((item): ForecastRow[] => {
+  const days = Array.from({ length: LATER_DAYS + 1 }, (_, n) =>
+    addDuration(day, n, "day")
+  );
+  const perItem = items.flatMap((item): ForecastRow[][] => {
     const own = known.movements.get(item.id) ?? [];
     const countedOn = latestCount(own) ?? null;
-    const from = addDuration(
-      countedOn ?? addDuration(day, -1, "day"),
-      1,
-      "day"
-    );
-    const batches = batchesOf(item, own);
-    const arrivals = arrivalsOf(item, known, from);
-    const order = suggest(
-      item,
-      idsOf(item.group_id),
-      known,
-      { batches, arrivals },
-      day,
-      from
-    );
-    if (!order) return [];
+    let from = addDuration(countedOn ?? addDuration(day, -1, "day"), 1, "day");
+    const learned = learnItem(item, idsOf(item.group_id), known, day);
+    if (!learned) return [];
+    let state: Stock = {
+      batches: batchesOf(item, own),
+      arrivals: arrivalsOf(item, known, from),
+    };
+    const fixed = {
+      itemId: item.id,
+      groupId: item.group_id,
+      shelfDays: item.shelf_life_unit === "day" ? item.shelf_life : null,
+      estimated:
+        item.shelf_life_unit === "day" &&
+        item.shelf_life !== null &&
+        stockLots(own).some((lot) => !lot.mfgDate),
+      countedOn,
+    };
     return [
-      {
-        ...order,
-        itemId: item.id,
-        groupId: item.group_id,
-        onHand: total(batches),
-        incoming: total(arrivals),
-        shelfDays: item.shelf_life_unit === "day" ? item.shelf_life : null,
-        estimated:
-          item.shelf_life_unit === "day" &&
-          item.shelf_life !== null &&
-          stockLots(own).some((lot) => !lot.mfgDate),
-        countedOn,
-      },
+      days.map((orderDay) => {
+        const guessed = orderDay > day;
+        while (guessed && from <= orderDay) {
+          state = passDay(state, from, learned.model.demand);
+          from = addDuration(from, 1, "day");
+        }
+        const order = orderOn(item, known, learned, state, orderDay, from);
+        const row = {
+          ...fixed,
+          ...order,
+          guessed,
+          onHand: total(state.batches),
+          incoming: total(state.arrivals),
+        };
+        if (order.qty > 0) {
+          const arrival = addDuration(orderDay, known.lead, "day");
+          const last = freshLast(item, arrival, ageOf(item, known));
+          state = {
+            ...state,
+            arrivals: [
+              ...state.arrivals,
+              { day: arrival, qty: order.qty, last },
+            ],
+          };
+        }
+        return row;
+      }),
     ];
   });
+  const [today, ...later] = days.map((orderDay, n) => ({
+    day: orderDay,
+    rows: perItem.map((rows) => rows[n]),
+  }));
   return {
-    day,
+    ...today,
+    later,
     countedOn: latestCount(data.movements) ?? null,
-    rows,
-    unknown: items.length - rows.length,
+    unknown: items.length - perItem.length,
   };
 }
 

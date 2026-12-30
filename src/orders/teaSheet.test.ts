@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Movement } from "../stock/ledger";
 import {
   isTea,
+  mfgText,
   teaDates,
   teaOut,
   teaOutAuto,
@@ -11,6 +12,7 @@ import {
   teaSlotPrefill,
   teaStock,
   teaUsedGuess,
+  undatedTeas,
 } from "./teaSheet";
 
 const SHIFTS = [
@@ -359,7 +361,7 @@ describe("teaSlotPrefill", () => {
 });
 
 describe("teaDates", () => {
-  it("gồm Lô đầu ngày, Lô nhận trong ngày và Lô còn lại, cũ trước", () => {
+  it("gồm Lô đầu ngày, Lô nhận trong ngày và Lô còn lại, cũ trước, bỏ Lô không ngày", () => {
     const list = [
       receive("green", 1, at("09:00", "2026-12-20"), "2026-12-10"),
       receive("green", 1, at("09:00", "2026-12-21"), "2026-12-01"),
@@ -374,9 +376,26 @@ describe("teaDates", () => {
       "2026-12-01",
       "2026-12-10",
       "2026-12-20",
-      null,
     ]);
     expect(teaDates(list, "milk", DAY)).toEqual([]);
+  });
+
+  it("phiếu hôm qua không gợi ý Lô sản xuất sau ngày của phiếu", () => {
+    const list = [
+      receive("green", 1, at("09:00", "2026-12-20"), "2026-12-10"),
+      receive("green", 1, at("09:00"), DAY),
+    ];
+
+    expect(teaDates(list, "green", "2026-12-27")).toEqual(["2026-12-10"]);
+    expect(teaDates(list, "green", DAY)).toEqual(["2026-12-10", DAY]);
+  });
+});
+
+describe("mfgText", () => {
+  it("cùng năm với phiếu thì ghi ngắn, khác năm thì ghi cả năm", () => {
+    expect(mfgText("2026-12-01", DAY)).toBe("01/12");
+    expect(mfgText("2025-12-31", DAY)).toBe("31/12/2025");
+    expect(mfgText("2026-12-31", "2027-01-02")).toBe("31/12/2026");
   });
 });
 
@@ -396,5 +415,24 @@ describe("teaPayload", () => {
         line("black", null, 1),
       ])
     ).toEqual([line("green", "2026-12-01", 3), line("black", null, 1)]);
+  });
+});
+
+describe("undatedTeas", () => {
+  it("nêu mỗi món có số mà chưa có Ngày sản xuất một lần, bỏ qua dòng 0", () => {
+    const line = (item_id: string, mfg_date: string | null, qty: number) => ({
+      item_id,
+      mfg_date,
+      qty,
+    });
+
+    expect(
+      undatedTeas([
+        line("green", null, 1),
+        line("green", null, 2),
+        line("black", "2026-12-01", 1),
+        line("oolong", null, 0),
+      ])
+    ).toEqual(["green"]);
   });
 });

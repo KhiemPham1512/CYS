@@ -138,7 +138,7 @@ Lần nhận phần hàng nhà cung cấp còn nợ trong Chờ nhà cung cấp 
 _Tránh_: giao bù, đền hàng
 
 **Phiếu xuất trà**:
-Tờ mỗi ngày ghi số bao trà và cafe đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Ca đã lưu tay thì dùng số tay, ca chưa lưu vẫn lấy từ Ghi dùng của ca đó. Số nhập tay không trừ Tồn kho.
+Tờ mỗi ngày ghi số bao trà và cafe đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Ca đã lưu tay thì dùng số tay, ca chưa lưu vẫn lấy từ Ghi dùng của ca đó. Số nhập tay không trừ Tồn kho. Món có số thì bắt buộc có Ngày sản xuất, gõ được cả ngày của Lô đã hết trong sổ.
 _Tránh_: báo cáo xuất kho
 
 **Phiếu tồn trà**:
@@ -177,7 +177,7 @@ Danh sách Nguyên vật liệu và số lượng quản lý muốn đặt, lậ
 _Tránh_: phiếu đặt, order
 
 **AI đề xuất đặt hàng**:
-Số lượng tối thiểu nên đặt hôm nay cho từng Nguyên vật liệu, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Nhóm Đóng gói chưa tính.
+Số lượng tối thiểu nên đặt hôm nay cho từng Nguyên vật liệu, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Có thêm số đoán cho mai và ngày kia, coi như các hôm trước đặt đúng đề xuất; chỉ để xem trước, không áp dụng được. Nhóm Đóng gói chưa tính.
 _Tránh_: dự báo, gợi ý
 
 **Ngày của đơn**:

@@ -29,7 +29,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare
   v_today date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
-  v_line jsonb := '{"item_id":"00000000-0000-0000-0000-0000000000a3","mfg_date":null,"qty":2}';
+  v_line jsonb := jsonb_build_object('item_id', '00000000-0000-0000-0000-0000000000a3', 'mfg_date', v_today - 5, 'qty', 2);
   bad jsonb;
 begin
   perform public.save_tea_out('00000000-0000-0000-0000-0000000000a1', v_today, 'ca12', jsonb_build_array(v_line));
@@ -47,6 +47,8 @@ begin
     v_line || '{"qty":1000}',
     v_line || '{"qty":"NaN"}',
     v_line || '{"qty":null}',
+    v_line || '{"mfg_date":null}',
+    v_line - 'mfg_date',
     v_line || jsonb_build_object('mfg_date', v_today + 1)
   ] loop
     begin
@@ -86,6 +88,13 @@ begin
   assert (select sum(qty) from public.tea_out_lines) = 7, 'lần lưu lỗi không xóa số cũ';
 
   perform public.save_tea_out('00000000-0000-0000-0000-0000000000a1', v_today - 1, 'ca3', jsonb_build_array(v_line));
+
+  begin
+    perform public.save_tea_out('00000000-0000-0000-0000-0000000000a1', v_today - 1, 'ca3',
+      jsonb_build_array(v_line || jsonb_build_object('mfg_date', v_today)));
+    assert false, 'Ngày sản xuất sau ngày của phiếu';
+  exception when sqlstate '22023' then null;
+  end;
 
   begin
     insert into public.tea_out_lines (branch_id, day, slot, item_id, qty)

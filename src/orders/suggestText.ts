@@ -1,6 +1,7 @@
 import type { Tables } from "../lib/database.types";
+import { formatDayMonth } from "../stock/expiry";
 import { formatItemQty } from "../stock/qty";
-import type { Forecast, ForecastRow } from "./suggest";
+import type { Forecast, ForecastDay, ForecastRow } from "./suggest";
 
 type Item = Pick<
   Tables<"items">,
@@ -16,7 +17,7 @@ export type SuggestGroup = {
 };
 
 export const suggestGroups = (
-  plan: Forecast,
+  plan: ForecastDay,
   groups: { id: string; name: string }[]
 ): SuggestGroup[] =>
   groups
@@ -26,6 +27,18 @@ export const suggestGroups = (
       rows: plan.rows.filter((r) => r.groupId === id),
     }))
     .filter((g) => g.rows.length > 0);
+
+const DAY_NAMES = ["Hôm nay", "Mai", "Kia"];
+
+export const planDays = (plan: Forecast): (ForecastDay & { name: string })[] =>
+  [plan, ...plan.later].map(({ day, rows }, i) => ({
+    day,
+    rows,
+    name: `${DAY_NAMES[i]} ${formatDayMonth(day)}`,
+  }));
+
+export const GUESS_NOTE =
+  "Đoán theo mức dùng, coi như các hôm trước đặt đúng đề xuất. Tới hôm đó Kiểm kho xong mở lại sẽ có số sát hơn.";
 
 export const suggestSize = (group: SuggestGroup) =>
   2 + group.rows.filter(needed).length;
@@ -50,8 +63,10 @@ export function suggestReason(
   const amount = (qty: number) =>
     formatItemQty(item, Math.round(qty * 10) / 10);
   return [
-    `Còn ${amount(row.onHand)}`,
-    row.incoming > 0 ? `đang về ${amount(row.incoming)}` : "",
+    `${row.guessed ? "Cuối ngày đoán còn" : "Còn"} ${amount(row.onHand)}`,
+    row.incoming > 0
+      ? `${row.guessed ? "sẽ" : "đang"} về ${amount(row.incoming)}`
+      : "",
     `dùng ${amount(row.rate)} mỗi ngày`,
     row.wasted > 0 ? `${amount(row.wasted)} sẽ hết hạn` : "",
     row.capped
@@ -62,7 +77,9 @@ export function suggestReason(
     row.learned > 0 ? "tăng theo thói quen đặt của quán" : "",
     row.learned < 0 ? "giảm theo thói quen đặt của quán" : "",
     row.estimated ? "hạn tính từ ngày nhận" : "",
-    (row.countedOn ?? "") < day && !item.skip_count ? "chưa kiểm hôm nay" : "",
+    !row.guessed && (row.countedOn ?? "") < day && !item.skip_count
+      ? "chưa kiểm hôm nay"
+      : "",
   ]
     .filter(Boolean)
     .join(", ");

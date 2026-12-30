@@ -60,8 +60,8 @@ type Kind = "order" | "stock";
 
 const NAMES_KEY = "cys.orderer-names";
 const TAB_NAME = {
-  order: "Đơn đặt hàng",
-  stock: "Tồn kho dự tính",
+  order: "Đặt hàng",
+  stock: "Tồn kho",
   tea: "Trà",
 };
 
@@ -471,7 +471,7 @@ const styles = themedStyles((c: Palette) => ({
     borderColor: c.line,
     backgroundColor: c.surface,
     borderRadius: 14,
-    padding: 12,
+    paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "center",
   },

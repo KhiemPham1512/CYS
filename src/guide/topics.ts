@@ -102,12 +102,12 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Tờ gửi nhà cung cấp",
-            text: 'Chọn Đơn đặt hàng hoặc Tồn kho dự tính, gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
+            text: 'Chọn tab Đặt hàng hoặc Tồn kho (dự tính, gồm hàng đang về), gõ Người đặt hàng. Nút Xuất lưu ảnh của mọi Nhóm một lần; muốn một Nhóm thì Xem trước rồi Lưu ảnh. Trên trình duyệt điện thoại: bấm Lưu ảnh rồi chọn "Lưu hình ảnh" (hoặc chạm giữ ảnh).',
             video: "export",
           },
           {
             heading: "Phiếu trà",
-            text: "Tab Trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − + và chọn Ngày sản xuất rồi Lưu (sửa được hôm nay và hôm qua). Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
+            text: "Tab Trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − +, gõ hoặc chọn Ngày sản xuất (bắt buộc) rồi Lưu (sửa được hôm nay và hôm qua). Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
           },
         ],
       },
@@ -343,7 +343,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Đặt hàng",
-            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Nút AI ở góc dưới đề xuất số tối thiểu cho hôm nay, bấm sau khi Kiểm kho; Áp dụng tất cả chỉ điền vào nháp, vẫn sửa được từng món. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
+            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Nút AI ở góc dưới đề xuất số tối thiểu cho hôm nay, bấm sau khi Kiểm kho; xem được cả số đoán cho mai và ngày kia. Áp dụng tất cả chỉ điền số hôm nay vào nháp, vẫn sửa được từng món. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
             video: "order",
           },
           {
