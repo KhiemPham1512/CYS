@@ -1,10 +1,9 @@
 import { fetchAllById } from "../lib/fetchAllById";
+import { NET_ERROR, saveError } from "../lib/saveError";
 import { subscribeTables } from "../lib/subscribeTables";
 import { supabase } from "../lib/supabase";
 import { owedNotes, type OwedRow } from "./receiving";
 import type { ReceiptRow } from "./orders";
-
-const NET_ERROR = "Không lưu được. Kiểm tra mạng.";
 
 function mapRpcError(
   error: { code?: string; message: string } | null
@@ -12,7 +11,7 @@ function mapRpcError(
   if (!error) return null;
   if (error.code === "23505") return "Dòng này đã được nhận rồi";
   if (error.code === "22023") return error.message;
-  return NET_ERROR;
+  return saveError(error);
 }
 
 export async function loadReceivingData(branchId: string): Promise<{

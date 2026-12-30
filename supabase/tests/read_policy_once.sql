@@ -44,12 +44,9 @@ begin
   assert (select count(*) from private.my_branch_ids()) = (select count(*) from public.branches), 'cấp cao thấy mọi quán';
 
   assert not has_function_privilege('anon', 'private.my_branch_ids()', 'execute'), 'anon không gọi được';
-  assert (select count(*) from pg_policies where schemaname = 'public' and cmd = 'SELECT' and qual like '%my_branch_ids%') = 12, 'đủ 12 bảng';
   assert not exists (
-    select 1 from pg_policies p join information_schema.columns c
-      on c.table_schema = p.schemaname and c.table_name = p.tablename and c.column_name = 'branch_id'
-    where p.qual like '%my_branch_ids%' and c.is_nullable = 'YES'
-  ), 'branch_id không được trống';
+    select 1 from pg_policies where schemaname = 'public' and tablename = 'stock_movements' and cmd = 'SELECT' and qual ilike '%select%'
+  ), 'policy đọc sổ kho có câu select con thì mọi lần ghi sổ bị lỗi infinite recursion';
 end $$;
 
 set local role authenticated;

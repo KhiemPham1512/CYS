@@ -1,3 +1,4 @@
+import { saveError } from "../lib/saveError";
 import { subscribeTables } from "../lib/subscribeTables";
 import { supabase } from "../lib/supabase";
 import type { Tables } from "../lib/database.types";
@@ -42,7 +43,7 @@ export async function endInUse(id: string): Promise<{ error: string | null }> {
     .from("in_use")
     .update({ ended_at: new Date().toISOString() })
     .eq("id", id);
-  return { error: error ? "Không lưu được. Kiểm tra mạng." : null };
+  return { error: error ? saveError(error) : null };
 }
 
 export function subscribeInUse(

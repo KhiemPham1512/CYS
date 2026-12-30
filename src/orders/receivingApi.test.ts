@@ -88,10 +88,17 @@ describe("receiveLines", () => {
     });
   });
 
-  it("lỗi khác (08006) trả thông báo kiểm tra mạng", async () => {
-    rpc.mockResolvedValue({ error: { code: "08006", message: "down" } });
+  it("mất mạng trả thông báo kiểm tra mạng", async () => {
+    rpc.mockResolvedValue({ error: { code: "", message: "down" } });
     expect(await receiveLines([line("a")])).toEqual({
       error: "Không lưu được. Kiểm tra mạng.",
+    });
+  });
+
+  it("máy chủ từ chối vì lỗi khác thì không đổ cho mạng", async () => {
+    rpc.mockResolvedValue({ error: { code: "42P17", message: "x" } });
+    expect(await receiveLines([line("a")])).toEqual({
+      error: "Máy chủ chưa lưu được. Thử lại, vẫn lỗi thì báo Quản trị.",
     });
   });
 });
@@ -119,7 +126,7 @@ describe("settleLines", () => {
   });
 
   it("lỗi mạng trả thông báo kiểm tra mạng", async () => {
-    rpc.mockResolvedValue({ error: { code: "08006", message: "down" } });
+    rpc.mockResolvedValue({ error: { code: "", message: "down" } });
     expect(await settleLines([{ itemId: "x", qty: 1, mfgDate: null }])).toEqual(
       {
         error: "Không lưu được. Kiểm tra mạng.",

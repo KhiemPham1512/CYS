@@ -1,3 +1,4 @@
+import { saveError } from "../lib/saveError";
 import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables, TablesInsert } from "../lib/database.types";
 import { supabase } from "../lib/supabase";
@@ -131,7 +132,7 @@ export async function saveCount(
 
   const { error } = await supabase.from("stock_movements").insert(payload);
   if (error) {
-    return { batchId, error: "Không lưu được. Kiểm tra mạng." };
+    return { batchId, error: saveError(error) };
   }
   return { batchId, error: null };
 }
@@ -156,7 +157,7 @@ export async function saveAdjust(
   });
 
   if (error) {
-    return { error: "Không lưu được. Kiểm tra mạng." };
+    return { error: saveError(error) };
   }
   return { error: null };
 }
@@ -189,7 +190,7 @@ export async function assignMfg(
     .select();
 
   return {
-    error: error ? "Không lưu được. Kiểm tra mạng." : null,
+    error: error ? saveError(error) : null,
     rows: data ?? [],
   };
 }
@@ -210,7 +211,7 @@ export async function saveUses(
     )
     .select();
   return {
-    error: error ? "Không lưu được. Kiểm tra mạng." : null,
+    error: error ? saveError(error) : null,
     rows: data ?? [],
   };
 }
@@ -301,7 +302,6 @@ export async function discardStock(
   });
   if (!error) return { error: null };
   return {
-    error:
-      error.code === "22023" ? error.message : "Không lưu được. Kiểm tra mạng.",
+    error: error.code === "22023" ? error.message : saveError(error),
   };
 }
