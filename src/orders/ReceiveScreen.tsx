@@ -429,13 +429,15 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
               return;
             }
           }
+          const deleted = new Set(line.parts.map((part) => part.id));
+          setLines((p) => p.filter((l) => !deleted.has(l.id)));
           setEditingLineId(null);
           const id = line.id;
           setShortInputs((p) => omitKeys(p, [id]));
           setNoteInputs((p) => omitKeys(p, [id]));
           setMfgInputs((p) => omitKeys(p, [id]));
           setMessage(`Đã xóa ${item?.name ?? "món"} khỏi đơn.`);
-          await fetchData();
+          void fetchData();
         }),
     });
   }
