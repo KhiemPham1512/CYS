@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  receiptsJustSaved,
   recentGroupReceipt,
   dueOrderDay,
   receiveDayOf,
@@ -621,5 +622,58 @@ describe("suggestedDrafts: điền đề xuất vào Đơn nháp từng Nhóm", 
     expect(other.existing.order?.id).toBe("d3");
     expect(Object.fromEntries(other.wanted)).toEqual({ m: 4, n: 2 });
     expect(other.replaced).toBe(0);
+  });
+});
+
+describe("receiptsJustSaved (lần nhận vừa lưu, dùng ngay khi chưa tải lại)", () => {
+  const orders = [
+    { id: "o1", group_id: "g1", placed_at: "2026-12-29T14:00:00Z" },
+    { id: "o2", group_id: "g1", placed_at: "2026-12-30T03:00:00Z" },
+  ];
+  const lines = [
+    { id: "l1", order_id: "o1", item_id: "i1", qty: 5 },
+    { id: "l2", order_id: "o1", item_id: "i2", qty: 4 },
+    { id: "l3", order_id: "o2", item_id: "i1", qty: 5 },
+  ];
+  const now = "2026-12-30T05:00:00Z";
+  const saved = receiptsJustSaved(
+    lines,
+    [
+      { lineId: "l1", received: 5, damaged: 0, note: null },
+      { lineId: "l2", received: 3, damaged: 1, note: "Giao thiếu" },
+    ],
+    now
+  );
+
+  it("tính đủ, thiếu, hư như máy chủ ghi", () => {
+    expect(saved).toEqual([
+      {
+        id: "l1",
+        order_line_id: "l1",
+        created_at: now,
+        good_qty: 5,
+        short_qty: 0,
+        damaged_qty: 0,
+        note: null,
+      },
+      {
+        id: "l2",
+        order_line_id: "l2",
+        created_at: now,
+        good_qty: 2,
+        short_qty: 1,
+        damaged_qty: 1,
+        note: "Giao thiếu",
+      },
+    ]);
+  });
+
+  it("bấm nhận tiếp đơn khác cùng Nhóm: vẫn cảnh báo Nhóm vừa nhận", () => {
+    const block = recentGroupReceipt(
+      receivedBlocks(orders, lines, saved, []),
+      "g1",
+      now
+    );
+    expect(block?.receivedAt).toBe(now);
   });
 });

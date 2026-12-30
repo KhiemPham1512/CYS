@@ -42,6 +42,7 @@ import {
   receiveLock,
   receivedBlocks,
   receiveDayOf,
+  receiptsJustSaved,
   recentGroupReceipt,
   type ReceivedBlock,
   type ReceiptRow,
@@ -342,6 +343,13 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         return;
       }
 
+      setReceivedLineIds(
+        (p) => new Set([...p, ...toSave.map((l) => l.lineId)])
+      );
+      setRecent((p) => [
+        ...p,
+        ...receiptsJustSaved(lines, toSave, new Date().toISOString()),
+      ]);
       setPickedDay(day);
       setReceivedDay(day);
       const allKeys = planLines.map((l) => l.key);
@@ -361,7 +369,7 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
         const shortCount = planLines.filter((l) => l.plan.short > 0).length;
         setMessage(`Đã nhận ${planLines.length} món (thiếu ${shortCount} món)`);
       }
-      await fetchData();
+      void fetchData();
     });
   }
 
