@@ -37,7 +37,6 @@ import {
   placeOrder,
   saveDraft,
   subscribeOrders,
-  type OrderHistory,
   type OrderLineRow,
   type OrderRow,
 } from "./api";
@@ -52,7 +51,7 @@ import { orderSheetRows, sheetModelFor } from "./exportSheet";
 import { formatDate } from "../stock/date";
 import { subscribeReceiving } from "./receivingApi";
 import type { ForecastRow } from "./suggest";
-import { SuggestSheet } from "./SuggestSheet";
+import { SuggestSheet, type SuggestData } from "./SuggestSheet";
 
 type Props = { branchId: string; branchName: string };
 
@@ -66,7 +65,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
   const [receivedLineIds, setReceivedLineIds] = useState<Set<string>>(
     () => new Set()
   );
-  const [history, setHistory] = useState<OrderHistory | null>(null);
+  const [suggestData, setSuggestData] = useState<SuggestData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -163,22 +162,18 @@ export function OrderScreen({ branchId, branchName }: Props) {
     let stale = false;
     loadOrderHistory(branchId).then(
       (loaded) => {
-        if (!stale) setHistory(loaded);
+        if (!stale) setSuggestData({ groups, items, movements, ...loaded });
       },
       () => {
         if (stale) return;
         setSuggestOpen(false);
-        setMessage(NET_ERROR);
+        setMessage("Không tải được dữ liệu. Kiểm tra mạng.");
       }
     );
     return () => {
       stale = true;
     };
-  }, [suggestOpen, branchId, orders]);
-  const suggestData = useMemo(
-    () => history && { groups, items, movements, ...history },
-    [groups, items, movements, history]
-  );
+  }, [suggestOpen, branchId, groups, items, movements, orders]);
   const draft = useMemo(
     () =>
       orders.find((o) => o.group_id === groupId && o.placed_at === null) ??
@@ -661,7 +656,7 @@ export function OrderScreen({ branchId, branchName }: Props) {
           style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}
           onPress={() => {
             flush();
-            setHistory(null);
+            setSuggestData(null);
             setSuggestOpen(true);
           }}
           accessibilityRole="button"
