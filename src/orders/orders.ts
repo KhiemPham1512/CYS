@@ -203,6 +203,28 @@ export type ReceiptRow = {
   damaged_qty: number;
   note: string | null; // Lý do thiếu
 };
+export function receiptsJustSaved(
+  lines: { id: string; qty: number }[],
+  saved: {
+    lineId: string;
+    received: number;
+    damaged: number;
+    note: string | null;
+  }[],
+  nowIso: string
+): ReceiptRow[] {
+  const qtyById = new Map(lines.map((l) => [l.id, l.qty]));
+  return saved.map((s) => ({
+    id: s.lineId,
+    order_line_id: s.lineId,
+    created_at: nowIso,
+    good_qty: round4(s.received - s.damaged),
+    short_qty: round4((qtyById.get(s.lineId) ?? s.received) - s.received),
+    damaged_qty: s.damaged,
+    note: s.note,
+  }));
+}
+
 export type ReceivedBlock = {
   key: string; // `${ngày}|${nhóm}`
   day: string; // Ngày của đơn (yyyy-mm-dd)
