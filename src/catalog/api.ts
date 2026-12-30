@@ -1,3 +1,4 @@
+import { saveError } from "../lib/saveError";
 import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables, TablesInsert } from "../lib/database.types";
 import { supabase } from "../lib/supabase";
@@ -44,7 +45,7 @@ export async function saveItem(
   if (res.error.code === "23505") {
     return { error: "Tên món đã có trong Danh mục" };
   }
-  return { error: "Không lưu được món. Kiểm tra mạng." };
+  return { error: saveError(res.error) };
 }
 
 export async function setHidden(
@@ -57,7 +58,7 @@ export async function setHidden(
     .eq("id", id);
 
   if (error) {
-    return { error: "Không cập nhật được trạng thái. Kiểm tra mạng." };
+    return { error: saveError(error) };
   }
   return { error: null };
 }

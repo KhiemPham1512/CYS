@@ -1,4 +1,5 @@
 import { fetchAllById } from "../lib/fetchAllById";
+import { NET_ERROR, saveError } from "../lib/saveError";
 import { subscribeTables } from "../lib/subscribeTables";
 import type { Tables } from "../lib/database.types";
 import { rpcError } from "../branches/errors";
@@ -7,8 +8,6 @@ import type { TeaQty, TeaSlot } from "./teaSheet";
 
 export type OrderRow = Tables<"purchase_orders">;
 export type OrderLineRow = Tables<"purchase_order_lines">;
-
-const NET_ERROR = "Không lưu được. Kiểm tra mạng.";
 
 export async function loadOrders(
   branchId: string
@@ -53,7 +52,7 @@ export async function saveDraft(
       .insert({ branch_id: branchId, group_id: groupId })
       .select("id")
       .single();
-    if (error || !data) return { orderId: null, error: NET_ERROR };
+    if (error) return { orderId: null, error: saveError(error) };
     orderId = data.id;
   }
 
@@ -87,7 +86,8 @@ export async function saveDraft(
         .eq("id", l.id)
     ),
   ]);
-  if (results.some((r) => r?.error)) return { orderId, error: NET_ERROR };
+  const failed = results.find((r) => r?.error)?.error;
+  if (failed) return { orderId, error: saveError(failed) };
   return { orderId, error: null };
 }
 
@@ -101,7 +101,7 @@ export async function placeOrder(
     .eq("id", orderId)
     .is("placed_at", null)
     .select("id");
-  if (error) return { error: NET_ERROR };
+  if (error) return { error: saveError(error) };
   return { error: data?.length ? null : "Đơn này đã được đặt hoặc xóa rồi." };
 }
 
@@ -112,7 +112,7 @@ export async function deleteDraft(
     .from("purchase_orders")
     .delete()
     .eq("id", orderId);
-  return { error: error ? NET_ERROR : null };
+  return { error: error ? saveError(error) : null };
 }
 
 // Xóa một dòng của đơn ĐÃ ĐẶT khi chưa nhận (mọi thành viên); hàm DB kiểm điều kiện và ghi Nhật ký.

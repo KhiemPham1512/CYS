@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { SAVED_PROFILE_PREFIX, saveForUser } from "../lib/localData";
+import { saveError } from "../lib/saveError";
 import { supabase } from "../lib/supabase";
 
 export type Profile = { display_name: string | null; avatar: string | null };
@@ -51,7 +52,7 @@ export async function saveProfile(
     .from("profiles")
     .upsert({ user_id: userId, ...profile });
   if (!error) remember(userId, profile);
-  return { error: error ? "Không lưu được. Kiểm tra mạng." : null };
+  return { error: error ? saveError(error) : null };
 }
 
 // Chọn ảnh, cắt vuông, thu về 128px JPEG (vài KB) để lưu thẳng trong bảng; null nếu huỷ.

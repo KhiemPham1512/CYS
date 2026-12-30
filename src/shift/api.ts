@@ -3,6 +3,7 @@ import { File } from "expo-file-system";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
+import { saveError } from "../lib/saveError";
 import { subscribeTables } from "../lib/subscribeTables";
 import { supabase } from "../lib/supabase";
 import { initialsOf } from "../profile/name";
@@ -79,7 +80,7 @@ export async function sendShiftMessage(
   const { error } = await supabase
     .from("shift_messages")
     .insert({ branch_id: branchId, body });
-  return { error: error ? "Không gửi được. Kiểm tra mạng." : null };
+  return { error: error ? saveError(error, "gửi") : null };
 }
 
 // Chỉ Quản trị quán xóa được (RLS); người khác xóa thì DB bỏ qua, không báo lỗi.
@@ -93,7 +94,7 @@ export async function deleteShiftMessage(
     .delete()
     .eq("id", id)
     .select("id");
-  if (error) return { error: "Không xóa được. Kiểm tra mạng." };
+  if (error) return { error: saveError(error, "xóa") };
   if (data.length === 0) return { error: "Không có quyền xóa tin này." };
   if (image)
     void supabase.storage
@@ -157,7 +158,7 @@ export async function sendShiftImage(
   const { error } = await supabase
     .from("shift_messages")
     .insert({ branch_id: branchId, image_path: path });
-  return { error: error ? "Không gửi được ảnh. Kiểm tra mạng." : null };
+  return { error: error ? saveError(error, "gửi") : null };
 }
 
 // Link xem ảnh (bucket riêng tư) giữ trong bộ nhớ để realtime tải lại không làm ảnh tải lại.
