@@ -384,6 +384,10 @@ export function ReceiveScreen({ branchId, isAdmin }: Props) {
 
   function handleUndo(block: ReceivedBlock) {
     if (!online || busy.current || block.blocked) return;
+    if (lines.some((l) => block.receiptIds.includes(l.id))) {
+      setMessage("Đang cập nhật lần nhận vừa rồi, thử gỡ lại sau giây lát.");
+      return;
+    }
     const groupName = groups.find((g) => g.id === block.groupId)?.name ?? "";
     confirmAction({
       title: `Gỡ nhận hàng ${groupName} (đơn ngày ${dayLabel(block.day)})?`,
