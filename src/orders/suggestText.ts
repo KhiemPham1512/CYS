@@ -1,11 +1,16 @@
 import type { Tables } from "../lib/database.types";
 import { addDuration, formatDayMonth } from "../stock/expiry";
 import { formatItemQty } from "../stock/qty";
-import type { Forecast, ForecastDay, ForecastRow } from "./suggest";
+import {
+  orderLimit,
+  type Forecast,
+  type ForecastDay,
+  type ForecastRow,
+} from "./suggest";
 
 type Item = Pick<
   Tables<"items">,
-  "case_size" | "unit" | "record_by_percent" | "skip_count"
+  "case_size" | "unit" | "record_by_percent" | "skip_count" | "sheet"
 >;
 
 export const needed = (row: ForecastRow) => row.qty > 0 || row.consider;
@@ -82,6 +87,9 @@ export function suggestReason(
       ? row.shelfDays
         ? `đặt ít vì hạn ${row.shelfDays} ngày`
         : "đặt ít vì hạn ngắn"
+      : "",
+    row.limited
+      ? `tối đa ${amount(orderLimit(item.sheet) ?? 0)} mỗi lần đặt`
       : "",
     row.learned > 0 ? "tăng theo thói quen đặt của quán" : "",
     row.learned < 0 ? "giảm theo thói quen đặt của quán" : "",

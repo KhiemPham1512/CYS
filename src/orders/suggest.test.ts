@@ -96,6 +96,20 @@ describe("planQty", () => {
     expect(result).toMatchObject({ qty: 1, consider: false });
   });
 
+  it("món có mức tối đa mỗi lần đặt thì cắt theo nguyên thùng", () => {
+    const big = { demand: () => 40, step: 12 };
+    expect(planQty(plan({ ...big, most: 24 }))).toMatchObject({
+      qty: 24,
+      limited: true,
+    });
+    expect(planQty(plan({ ...big, most: 30 })).qty).toBe(24);
+    expect(planQty(plan({ ...big, most: 0 })).qty).toBe(0);
+    expect(planQty(plan({ most: 5 }))).toMatchObject({
+      qty: 2,
+      limited: false,
+    });
+  });
+
   it("trần hạn dùng cắt bớt và báo là đã cắt", () => {
     const result = planQty(
       plan({ demand: () => 4, cautious: 0.5, fresh: "2026-12-07" })
@@ -500,6 +514,25 @@ describe("forecast", () => {
     expect(
       forecast(low({ orders }), "2027-01-01T10:00:00+07:00")
     ).toMatchObject({ ordering: true, nextOrder: "2027-01-01" });
+  });
+
+  it("mức tối đa tính chung các đơn đã đặt trong ngày", () => {
+    const qty = (sheet: object, placed = 0) => {
+      const at = "2026-12-31T21:00:00+07:00";
+      return forecast(
+        low({
+          items: [{ ...item("a", "g"), sheet: sheet as never }],
+          orders: [{ id: "o", group_id: "g", placed_at: at }],
+          lines: [{ id: "l", order_id: "o", item_id: "a", qty: placed }],
+        }),
+        NOW
+      ).rows[0].qty;
+    };
+    expect(qty({})).toBe(9);
+    expect(qty({ max_order: 5 })).toBe(5);
+    expect(qty({ max_order: 5 }, 3)).toBe(2);
+    expect(qty({ max_order: 5 }, 5)).toBe(0);
+    expect(qty({ max_order: "x" })).toBe(9);
   });
 
   it("trà không đường chừa dư nửa đơn vị thay vì ít nhất 1", () => {

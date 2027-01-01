@@ -9,6 +9,7 @@ const row = (itemId: string, extra: Partial<ForecastRow> = {}) =>
     qty: 3,
     consider: false,
     capped: false,
+    limited: false,
     have: 5,
     wasted: 0,
     onHand: 5,
@@ -33,6 +34,7 @@ const plan = (rows: ForecastRow[]): Forecast => ({
 });
 
 const item = (skip_count = false) => ({
+  sheet: {},
   case_size: null,
   unit: "Bao",
   record_by_percent: false,
@@ -114,4 +116,12 @@ describe("suggestReason", () => {
       "Còn 5 bao, đang về 4 bao, dùng 2 bao mỗi ngày, tăng theo thói quen đặt của quán, chưa kiểm hôm nay"
     );
   });
+});
+
+it("bị cắt vì mức tối đa thì nói rõ mức, theo thùng", () => {
+  const boxed = { ...item(), case_size: 20, sheet: { max_order: 40 } };
+  expect(
+    suggestReason(row("a", { limited: true }), boxed, "2026-12-29")
+  ).toContain("tối đa 2 thùng mỗi lần đặt");
+  expect(suggestReason(row("a"), boxed, "2026-12-29")).not.toContain("tối đa");
 });
