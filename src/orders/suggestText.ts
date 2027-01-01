@@ -1,5 +1,5 @@
 import type { Tables } from "../lib/database.types";
-import { formatDayMonth } from "../stock/expiry";
+import { addDuration, formatDayMonth } from "../stock/expiry";
 import { formatItemQty } from "../stock/qty";
 import type { Forecast, ForecastDay, ForecastRow } from "./suggest";
 
@@ -31,14 +31,23 @@ export const suggestGroups = (
 const DAY_NAMES = ["Hôm nay", "Mai", "Kia"];
 
 export const planDays = (plan: Forecast): (ForecastDay & { name: string })[] =>
-  [plan, ...plan.later].map(({ day, rows }, i) => ({
+  [plan, ...plan.later].map(({ day, ordering, rows }, i) => ({
     day,
+    ordering,
     rows,
     name: `${DAY_NAMES[i]} ${formatDayMonth(day)}`,
   }));
 
 export const GUESS_NOTE =
   "Đoán theo mức dùng, coi như các hôm trước đặt đúng đề xuất. Tới hôm đó Kiểm kho xong mở lại sẽ có số sát hơn.";
+
+export const restNote = (plan: Forecast, shown: ForecastDay) =>
+  shown.ordering
+    ? null
+    : `Đặt hàng 2 ngày 1 lần: ${formatDayMonth(shown.day)} không đặt. Kỳ tới ${formatDayMonth(
+        [plan, ...plan.later].find((d) => d.ordering && d.day > shown.day)
+          ?.day ?? addDuration(shown.day, 1, "day")
+      )}.`;
 
 export const suggestSize = (group: SuggestGroup) =>
   2 + group.rows.filter(needed).length;

@@ -77,7 +77,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Ghi nhầm",
-            text: "Bấm + để trả lại 1 từ lần trừ gần nhất của chính mình hôm nay. Nhầm số lớn hoặc nhầm của người khác thì báo Quản trị quán: trên web, Trang Quản trị → Nhật ký → menu ở dòng Ghi dùng → Sửa số lượng hoặc Hủy lần ghi này. Chỉ sửa được trong ngày.",
+            text: "Bấm + để trả lại 1 từ lần trừ gần nhất của chính mình hôm nay, kể cả sau khi đã Kiểm kho. Nhầm số lớn hoặc nhầm của người khác thì báo Quản trị quán: trên web, Trang Quản trị → Nhật ký → menu ở dòng Ghi dùng → Sửa số lượng hoặc Hủy lần ghi này. Chỉ sửa được trong ngày.",
             demo: {
               kind: "tap",
               items: ["Sửa số lượng", "Hủy lần ghi này"],
@@ -107,7 +107,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
           },
           {
             heading: "Phiếu trà",
-            text: "Tab Trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − +, gõ hoặc chọn Ngày sản xuất (bắt buộc) rồi Lưu (sửa được hôm nay và hôm qua). Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
+            text: "Tab Trà làm hai tờ mỗi ngày. Xuất trà: cả hai ca có Ghi dùng thì app tự điền; thiếu thì chọn ca, bấm − +, gõ hoặc chọn Ngày sản xuất (bắt buộc) rồi Lưu (sửa được hôm nay và hôm qua). Lưu rồi vẫn cộng trừ theo Ghi dùng mới. Kiểm kho thiếu thì điền vào Ca 3 nếu Ca 1+2 có Ghi dùng trà. Số gõ tay không trừ Tồn kho. Tồn trà: Kiểm kho đủ trà rồi mới làm được ảnh.",
           },
         ],
       },
@@ -343,7 +343,7 @@ export const GUIDE_SECTIONS: { title: string; topics: GuideTopic[] }[] = [
         pages: [
           {
             heading: "Đặt hàng",
-            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Nút AI ở góc dưới đề xuất số tối thiểu cho hôm nay, bấm sau khi Kiểm kho; xem được cả số đoán cho mai và ngày kia. Áp dụng tất cả chỉ điền số hôm nay vào nháp, vẫn sửa được từng món. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
+            text: "Chọn Nhóm nhà cung cấp ở trên, bấm món và gõ số cần đặt (gõ được 2T); số tự lưu nháp. Nút AI ở góc dưới đề xuất số đủ dùng cho nhịp 2 ngày đặt 1 lần, bấm sau khi Kiểm kho; ngày không đặt thì báo kỳ tới, xem được cả mai và ngày kia. Áp dụng tất cả chỉ điền số hôm nay vào nháp, vẫn sửa được từng món. Đặt xong với nhà cung cấp thì bấm Đặt hàng ở dưới và xác nhận: đơn khóa lại, không sửa được nữa, các món thành Hàng đang về.",
             video: "order",
           },
           {

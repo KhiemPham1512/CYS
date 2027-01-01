@@ -248,7 +248,7 @@ export async function loadBranchSheet(branchId: string): Promise<unknown> {
 export async function loadTeaOut(branchId: string, sinceDay: string) {
   const { data, error } = await supabase
     .from("tea_out_lines")
-    .select("day, slot, item_id, mfg_date, qty")
+    .select("day, slot, item_id, mfg_date, qty, created_at")
     .eq("branch_id", branchId)
     .gte("day", sinceDay)
     .order("slot")

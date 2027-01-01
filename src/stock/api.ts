@@ -10,7 +10,7 @@ import {
   type MovementCache,
 } from "./movementCache";
 import { clearLedgers, readLedgerText, writeLedgerText } from "./ledgerStore";
-import type { Lot } from "./ledger";
+import { returnUse, type Lot, type Movement, type UseChange } from "./ledger";
 
 const PAGE = 1000; // giới hạn dòng mỗi lần của PostgREST
 
@@ -216,50 +216,32 @@ export async function saveUses(
   };
 }
 
-// Hủy Ghi dùng (sổ chỉ ghi thêm): thêm dòng void; DB chỉ cho hủy Ghi dùng hôm nay.
-export async function voidUse(
-  branchId: string,
-  use: { id: string; item_id: string }
-): Promise<WriteResult> {
-  const { data, error } = await supabase
-    .from("stock_movements")
-    .insert({
-      branch_id: branchId,
-      item_id: use.item_id,
-      kind: "void",
-      qty: 0,
-      voids_id: use.id,
-    })
-    .select();
-  return {
-    error: error ? "Không hủy được (có thể đã hủy hoặc qua ngày)." : null,
-    rows: data ?? [],
-  };
-}
-
-// Sửa = hủy dòng cũ + ghi dòng mới trong MỘT lệnh insert (nguyên tử): lỗi thì giữ nguyên dòng cũ.
-export async function editUse(
+export async function changeUse(
   branchId: string,
   use: { id: string; item_id: string },
   qty: number
 ): Promise<WriteResult> {
+  const failed =
+    qty > 0
+      ? "Không sửa được (có thể đã hủy hoặc qua ngày)."
+      : "Không hủy được (có thể đã hủy hoặc qua ngày).";
+  // shortcut: số cộng lại tính ở máy, hai máy trả lại cùng món cùng lúc thì mất một lần cộng; gặp thật thì chuyển thành RPC.
+  let changes: UseChange[];
+  try {
+    changes = returnUse(
+      await loadMovements(branchId),
+      use,
+      qty,
+      new Date().toISOString()
+    );
+  } catch {
+    return { error: "Không lưu được. Kiểm tra mạng.", rows: [] };
+  }
   const { data, error } = await supabase
     .from("stock_movements")
-    .insert([
-      {
-        branch_id: branchId,
-        item_id: use.item_id,
-        kind: "void" as const,
-        qty: 0,
-        voids_id: use.id,
-      },
-      { branch_id: branchId, item_id: use.item_id, kind: "use" as const, qty },
-    ])
+    .insert(changes.map((c) => ({ ...c, branch_id: branchId })))
     .select();
-  return {
-    error: error ? "Không sửa được (có thể đã hủy hoặc qua ngày)." : null,
-    rows: data ?? [],
-  };
+  return { error: error ? failed : null, rows: data ?? [] };
 }
 
 export async function loadMemberNames(

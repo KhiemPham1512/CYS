@@ -14,6 +14,7 @@ import {
   countWarning,
   GUESS_NOTE,
   planDays,
+  restNote,
   suggestGroups,
 } from "./suggestText";
 import {
@@ -67,6 +68,7 @@ export function SuggestSheet({
   const groups = plan && data ? suggestGroups(days[ahead], data.groups) : [];
   const picked = plan?.rows.filter((r) => r.qty > 0) ?? [];
   const warning = plan ? countWarning(plan, items) : null;
+  const rest = plan && days[ahead] ? restNote(plan, days[ahead]) : null;
 
   return (
     <Modal
@@ -109,8 +111,9 @@ export function SuggestSheet({
                 value={ahead}
                 onChange={setAhead}
               />
+              {rest ? <Text style={styles.warn}>{rest}</Text> : null}
               {warning ? <Text style={styles.warn}>{warning}</Text> : null}
-              {groups.map((group) => (
+              {(rest ? [] : groups).map((group) => (
                 <SuggestBlock
                   key={group.id}
                   group={group}
@@ -140,9 +143,11 @@ export function SuggestSheet({
                   accessibilityRole="button"
                 >
                   <Text style={styles.primaryText}>
-                    {picked.length === 0
-                      ? "Hôm nay đủ hàng, không cần đặt"
-                      : `Áp dụng tất cả ${picked.length} món`}
+                    {!plan.ordering
+                      ? "Hôm nay không phải ngày đặt hàng"
+                      : picked.length === 0
+                        ? "Hôm nay đủ hàng, không cần đặt"
+                        : `Áp dụng tất cả ${picked.length} món`}
                   </Text>
                 </Pressable>
               )}

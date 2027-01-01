@@ -8,6 +8,7 @@ import {
   countWarning,
   GUESS_NOTE,
   planDays,
+  restNote,
   suggestGroups,
   suggestSize,
   type SuggestGroup,
@@ -62,6 +63,7 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
   const shown = days[ahead];
   const groups = data && shown ? suggestGroups(shown, data.groups) : [];
   const warning = plan ? countWarning(plan, items) : null;
+  const rest = plan && shown ? restNote(plan, shown) : null;
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
@@ -105,17 +107,24 @@ export function SuggestScreen({ branchId }: { branchId: string }) {
               />
             </Figures>
           </Rise>
+          {rest ? <Text style={styles.warn}>{rest}</Text> : null}
           {warning ? <Text style={styles.warn}>{warning}</Text> : null}
           <View style={styles.columns}>
-            {balance(groups, width >= TWO_COLUMNS ? 2 : 1).map((column, c) => (
-              <View key={c} style={styles.column}>
-                {column.map((group, i) => (
-                  <Rise key={group.id} index={1 + c + i * 2}>
-                    <SuggestBlock group={group} items={items} day={plan.day} />
-                  </Rise>
-                ))}
-              </View>
-            ))}
+            {balance(rest ? [] : groups, width >= TWO_COLUMNS ? 2 : 1).map(
+              (column, c) => (
+                <View key={c} style={styles.column}>
+                  {column.map((group, i) => (
+                    <Rise key={group.id} index={1 + c + i * 2}>
+                      <SuggestBlock
+                        group={group}
+                        items={items}
+                        day={plan.day}
+                      />
+                    </Rise>
+                  ))}
+                </View>
+              )
+            )}
           </View>
           <Text style={styles.muted}>
             {ahead > 0 ? `${GUESS_NOTE} ` : ""}Chưa tính nhóm Đóng gói

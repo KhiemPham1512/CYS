@@ -63,6 +63,28 @@ do $$ begin
   end;
 end $$;
 
+insert into public.stock_movements (branch_id, item_id, kind, qty)
+  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'use', 1);
+do $$ declare
+  v_use uuid := (select id from public.stock_movements where kind = 'use' and qty = 1 and created_by = '00000000-0000-0000-0000-00000000000d');
+begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e"}', true);
+  begin
+    insert into public.stock_movements (branch_id, item_id, kind, qty, voids_id, expected_qty, note, mfg_date, entered_on) values
+      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'void', 0, v_use, null, null, null, null),
+      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'adjust', 8, null, 7, 'Trả lại Ghi dùng sau Kiểm kho', null, null),
+      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'assign_mfg', 1, null, null, null, current_date, (now() at time zone 'Asia/Ho_Chi_Minh')::date);
+    assert false, 'người quán khác không trả lại được';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
+  insert into public.stock_movements (branch_id, item_id, kind, qty, voids_id, expected_qty, note, mfg_date, entered_on) values
+      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'void', 0, v_use, null, null, null, null),
+      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'adjust', 8, null, 7, 'Trả lại Ghi dùng sau Kiểm kho', null, null),
+      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3', 'assign_mfg', 1, null, null, null, current_date, (now() at time zone 'Asia/Ho_Chi_Minh')::date);
+  assert (select count(distinct created_at) from public.stock_movements where voids_id = v_use or kind in ('adjust', 'assign_mfg')) = 1, 'ba dòng trả lại cùng một lúc';
+end $$;
+
 -- Danh sách email chỉ cho thành viên cùng Chi nhánh.
 do $$ begin
   assert (select count(*) from public.branch_member_emails('00000000-0000-0000-0000-0000000000a1')) = 2, 'thấy 2 thành viên';

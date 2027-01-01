@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Forecast, ForecastRow } from "./suggest";
-import { countWarning, suggestReason } from "./suggestText";
+import { countWarning, restNote, suggestReason } from "./suggestText";
 
 const row = (itemId: string, extra: Partial<ForecastRow> = {}) =>
   ({
@@ -25,6 +25,8 @@ const row = (itemId: string, extra: Partial<ForecastRow> = {}) =>
 const plan = (rows: ForecastRow[]): Forecast => ({
   day: "2026-12-29",
   countedOn: "2026-12-29",
+  ordering: true,
+  nextOrder: "2026-12-29",
   rows,
   later: [],
   unknown: 0,
@@ -35,6 +37,28 @@ const item = (skip_count = false) => ({
   unit: "Bao",
   record_by_percent: false,
   skip_count,
+});
+
+describe("restNote: ngày không đặt thì báo kỳ tới", () => {
+  const rest = (day: string) => ({ day, ordering: false, rows: [] });
+
+  it("ngày đặt thì không báo gì", () => {
+    const today = plan([]);
+    expect(restNote(today, today)).toBeNull();
+  });
+
+  it("hôm nay nghỉ thì kỳ tới là mai, xem ngày kia nghỉ thì là hôm sau nữa", () => {
+    const today = {
+      ...plan([]),
+      ordering: false,
+      later: [
+        { day: "2026-12-30", ordering: true, rows: [] },
+        rest("2026-12-31"),
+      ],
+    };
+    expect(restNote(today, today)).toContain("29/12 không đặt. Kỳ tới 30/12");
+    expect(restNote(today, today.later[1])).toContain("Kỳ tới 01/01");
+  });
 });
 
 describe("countWarning: báo khi số có thể lệch vì chưa Kiểm kho", () => {
