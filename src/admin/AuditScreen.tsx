@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useOnline } from "../lib/useOnline";
 import { WIDE_LAYOUT } from "../navigation/adminWeb";
-import { editUse, loadMemberNames, voidUse } from "../stock/api";
+import { changeUse, loadMemberNames } from "../stock/api";
 import { parseShortDate } from "../stock/date";
 import { localDate, localTime } from "../stock/ledger";
 import { round4 } from "../stock/qty";
@@ -258,7 +258,7 @@ export function AuditScreen({ branchId }: Props) {
     }
     setSavingEdit(true);
     setEditError(null);
-    const res = await editUse(
+    const res = await changeUse(
       branchId,
       { id: editing.fix.id, item_id: editing.fix.itemId },
       nextQty
@@ -286,10 +286,11 @@ export function AuditScreen({ branchId }: Props) {
       onConfirm: () => {
         void (async () => {
           setActionError(null);
-          const res = await voidUse(branchId, {
-            id: fix.id,
-            item_id: fix.itemId,
-          });
+          const res = await changeUse(
+            branchId,
+            { id: fix.id, item_id: fix.itemId },
+            0
+          );
           if (res.error) {
             setActionError(res.error);
             return;

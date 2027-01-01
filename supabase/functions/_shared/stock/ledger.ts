@@ -115,6 +115,23 @@ export function usageCounts(
   return counts;
 }
 
+function replayOrder(movements: Movement[]): Movement[] {
+  const sorted = [...movements].sort((a, b) => a.seq - b.seq);
+  const key = (m: Movement) => `${m.item_id} ${m.created_at}`;
+  const replaced = new Map(
+    sorted.flatMap((m) => (m.voids_id ? [[key(m), m.voids_id] as const] : []))
+  );
+  if (replaced.size === 0) return sorted;
+  const place = new Map<string, number>();
+  for (const m of sorted) {
+    const original = m.kind === "use" ? replaced.get(key(m)) : undefined;
+    place.set(m.id, place.get(original ?? "") ?? m.seq);
+  }
+  return sorted.sort(
+    (a, b) => place.get(a.id)! - place.get(b.id)! || a.seq - b.seq
+  );
+}
+
 const EARLY_ARRIVAL_MS = 36 * 60 * 60 * 1000;
 
 export function stockLots(
@@ -122,7 +139,7 @@ export function stockLots(
   onUse?: (use: Movement, mfgDate: string | null, qty: number) => void,
   onRemove?: (removal: Movement, qty: number) => void
 ): Lot[] {
-  const sorted = [...movements].sort((a, b) => a.seq - b.seq);
+  const sorted = replayOrder(movements);
   const voided = voidedIds(sorted);
   const dated = new Map<string, number>(); // Ngày sản xuất → số lượng
   const undated = new Map<string, number>(); // ngày vào kho → số lượng chưa có Ngày sản xuất
@@ -227,6 +244,65 @@ export function totalQty(lots: Lot[]): number {
     sum += lot.qty;
   }
   return round4(sum);
+}
+
+export type UseChange = Pick<Movement, "item_id" | "kind" | "qty"> &
+  Partial<
+    Pick<
+      Movement,
+      "voids_id" | "expected_qty" | "mfg_date" | "entered_on" | "note"
+    >
+  >;
+
+export function returnUse(
+  movements: Movement[],
+  use: { id: string; item_id: string },
+  qty: number,
+  nowIso: string
+): UseChange[] {
+  const { item_id } = use;
+  const rows: UseChange[] = [
+    { item_id, kind: "void", qty: 0, voids_id: use.id },
+  ];
+  if (qty > 0) rows.push({ item_id, kind: "use", qty });
+
+  const own = replayOrder(movements.filter((m) => m.item_id === item_id));
+  const voided = voidedIds(own);
+  const index = own.findIndex((m) => m.id === use.id);
+  const checkedAfter = own
+    .slice(index + 1)
+    .some(
+      (m) => (m.kind === "count" || m.kind === "adjust") && !voided.has(m.id)
+    );
+  let back = index < 0 ? 0 : round4(own[index].qty - qty);
+  if (!checkedAfter || back <= 0) return rows;
+
+  const parts: { mfg_date: string | null; qty: number }[] = [];
+  const have = totalQty(
+    stockLots(own, (m, mfg_date, taken) => {
+      if (m.id === use.id) parts.unshift({ mfg_date, qty: taken });
+    })
+  );
+  rows.push({
+    item_id,
+    kind: "adjust",
+    qty: round4(have + back),
+    expected_qty: have,
+    note: "Trả lại Ghi dùng sau Kiểm kho",
+  });
+  for (const part of parts) {
+    const take = Math.min(back, part.qty);
+    back = round4(back - take);
+    if (take > 0 && part.mfg_date)
+      rows.push({
+        item_id,
+        kind: "assign_mfg",
+        qty: take,
+        mfg_date: part.mfg_date,
+        entered_on: localDate(nowIso),
+      });
+  }
+  return rows;
 }
 
 export function groupByItem(movements: Movement[]): Map<string, Movement[]> {

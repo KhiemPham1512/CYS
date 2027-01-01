@@ -4,12 +4,11 @@ import {
   isTea,
   mfgText,
   teaDates,
-  teaOut,
+  teaDay,
   teaOutAuto,
   teaPayload,
   teaRemaining,
   teaSlot,
-  teaSlotPrefill,
   teaStock,
   teaUsedGuess,
   undatedTeas,
@@ -167,48 +166,165 @@ describe("teaOutAuto: sửa và giới hạn", () => {
   });
 });
 
-describe("teaOut", () => {
-  const ca12 = {
-    slot: "ca12" as const,
-    item_id: "green",
-    mfg_date: null,
-    qty: 2,
-  };
-  const ca3 = { ...ca12, slot: "ca3" as const, qty: 1 };
+describe("teaDay", () => {
+  const MFG = "2026-12-01";
+  const LATER = "2026-12-10";
+  const stocked = () => [
+    receive("green", 20, at("09:00", "2026-12-20"), MFG),
+    receive("black", 20, at("09:00", "2026-12-20"), MFG),
+  ];
+  const line = (
+    slot: "ca12" | "ca3",
+    qty: number,
+    item_id = "green",
+    mfg_date: string | null = MFG
+  ) => ({ slot, item_id, mfg_date, qty });
+  const savedAt = (time: string, ...lines: ReturnType<typeof line>[]) =>
+    lines.map((l) => ({ ...l, created_at: at(time) }));
+  const run = (list: Movement[], saved: ReturnType<typeof savedAt> = []) =>
+    teaDay(list, saved, TEA, DAY, SHIFTS);
 
-  it("đã lưu tay cho ngày đó thì dùng số tay, nêu ca chưa nhập", () => {
-    expect(teaOut([ca12], [])).toEqual({
-      source: "manual",
-      lines: [ca12],
-      missing: ["ca3"],
-    });
-  });
-
-  it("chỉ lưu tay một ca thì ca kia vẫn lấy từ Ghi dùng", () => {
-    const typed = { ...ca3, qty: 5 };
-
-    expect(teaOut([typed], [ca12, ca3])).toEqual({
-      source: "manual",
-      lines: [ca12, typed],
-      missing: [],
-    });
-  });
-
-  it("chưa lưu tay, đủ Ghi dùng trà cả hai ca thì tự động", () => {
-    expect(teaOut([], [ca12, ca3])).toEqual({
+  it("chưa lưu, đủ Ghi dùng cả hai ca thì tự động", () => {
+    const list = [
+      ...stocked(),
+      mv("green", "use", 2, at("10:00")),
+      mv("green", "use", 1, at("18:00")),
+    ];
+    expect(run(list)).toEqual({
       source: "auto",
-      lines: [ca12, ca3],
+      lines: [line("ca12", 2), line("ca3", 1)],
+      missing: [],
+      uncounted: [],
+    });
+  });
+
+  it("thiếu ca nào thì nói rõ ca đó, vẫn giữ số của ca đã có để điền sẵn", () => {
+    expect(
+      run([...stocked(), mv("green", "use", 2, at("10:00"))])
+    ).toMatchObject({
+      source: "missing",
+      lines: [line("ca12", 2)],
+      missing: ["ca3"],
+    });
+    expect(run(stocked()).missing).toEqual(["ca12", "ca3"]);
+  });
+
+  it("ca đã lưu dùng số đã lưu, ca chưa lưu lấy từ Ghi dùng", () => {
+    const list = [
+      ...stocked(),
+      mv("green", "use", 2, at("10:00")),
+      mv("green", "use", 1, at("18:00")),
+    ];
+    expect(run(list, savedAt("20:00", line("ca3", 5)))).toMatchObject({
+      source: "manual",
+      lines: [line("ca12", 2), line("ca3", 5)],
       missing: [],
     });
   });
 
-  it("thiếu ca nào thì phải nhập tay và nói rõ ca đó", () => {
-    expect(teaOut([], [ca12])).toEqual({
-      source: "missing",
-      lines: [],
-      missing: ["ca3"],
+  it("Ghi dùng thêm sau khi lưu thì cộng vào số đã lưu", () => {
+    const list = [
+      ...stocked(),
+      mv("green", "use", 1, at("18:00")),
+      mv("green", "count", 15, at("21:00")),
+      mv("green", "use", 1, at("21:30")),
+      mv("black", "use", 2, at("21:31")),
+    ];
+    expect(run(list, savedAt("21:10", line("ca3", 4))).lines).toEqual([
+      line("ca3", 5),
+      line("ca3", 2, "black"),
+    ]);
+  });
+
+  it("trả lại sau khi lưu thì trừ khỏi đúng ca của lần ghi, không xuống dưới 0", () => {
+    const morning = mv("green", "use", 1, at("10:00"));
+    const evening = mv("green", "use", 1, at("18:00"));
+    const undo = (use: Movement) =>
+      mv("green", "void", 0, at("22:00"), { voids_id: use.id });
+    const list = [...stocked(), morning, evening, undo(morning), undo(evening)];
+    const saved = [
+      ...savedAt("16:00", line("ca12", 3)),
+      ...savedAt("21:00", line("ca3", 1)),
+    ];
+    expect(run(list, saved).lines).toEqual([line("ca12", 2)]);
+  });
+
+  it("trả lại Lô khác ngày với số đã lưu thì trừ ở ngày còn số", () => {
+    const use = mv("green", "use", 1, at("18:00"));
+    const list = [
+      ...stocked(),
+      use,
+      mv("green", "void", 0, at("22:00"), { voids_id: use.id }),
+    ];
+    expect(
+      run(list, savedAt("21:00", line("ca3", 2, "green", LATER))).lines
+    ).toEqual([line("ca3", 1, "green", LATER)]);
+  });
+
+  it("lưu lại sau lần ghi thêm thì không cộng hai lần", () => {
+    const list = [...stocked(), mv("green", "use", 1, at("21:30"))];
+    expect(run(list, savedAt("21:40", line("ca3", 5))).lines).toEqual([
+      line("ca3", 5),
+    ]);
+  });
+
+  it("Kiểm kho thiếu so với sổ thì điền vào Ca 3 khi Ca 1+2 có Ghi dùng trà", () => {
+    const list = [
+      ...stocked(),
+      mv("green", "use", 2, at("10:00")),
+      mv("green", "use", 1, at("18:00")),
+      mv("green", "count", 16, at("21:00")),
+      mv("black", "count", 19, at("21:00")),
+    ];
+    expect(run(list)).toMatchObject({
+      source: "auto",
+      uncounted: [
+        { item_id: "green", mfg_date: MFG, qty: 1 },
+        { item_id: "black", mfg_date: MFG, qty: 1 },
+      ],
     });
-    expect(teaOut([], []).missing).toEqual(["ca12", "ca3"]);
+  });
+
+  it("Ca 1+2 không có Ghi dùng trà thì Kiểm kho lệch không ghi vào phiếu", () => {
+    const list = [
+      ...stocked(),
+      mv("green", "use", 1, at("18:00")),
+      mv("green", "count", 16, at("21:00")),
+    ];
+    expect(run(list).uncounted).toEqual([]);
+    expect(run(list, savedAt("16:30", line("ca12", 2))).uncounted).toEqual([]);
+  });
+
+  it("Ghi dùng hoặc trả lại sau Kiểm kho không làm lệch phần thiếu", () => {
+    const morning = mv("green", "use", 3, at("10:00"));
+    const counted = [
+      ...stocked(),
+      morning,
+      mv("green", "count", 16, at("21:00")),
+    ];
+    const one = [{ item_id: "green", mfg_date: MFG, qty: 1 }];
+    expect(
+      run([...counted, mv("green", "use", 1, at("21:30"))]).uncounted
+    ).toEqual(one);
+    expect(
+      run([
+        ...counted,
+        mv("green", "void", 0, at("21:40"), { voids_id: morning.id }),
+        mv("green", "use", 2, at("21:40")),
+      ]).uncounted
+    ).toEqual(one);
+  });
+
+  it("đã xem và lưu Ca 3 sau Kiểm kho thì không nhắc phần thiếu nữa", () => {
+    const list = [
+      ...stocked(),
+      mv("green", "use", 2, at("10:00")),
+      mv("green", "count", 16, at("21:00")),
+    ];
+    expect(run(list, savedAt("20:00", line("ca3", 1))).uncounted).toEqual([
+      { item_id: "green", mfg_date: MFG, qty: 1 },
+    ]);
+    expect(run(list, savedAt("21:10", line("ca3", 1))).uncounted).toEqual([]);
   });
 });
 
@@ -311,52 +427,6 @@ describe("teaStock", () => {
       },
       { item_id: "black", first: null, rest: [] },
     ]);
-  });
-});
-
-describe("teaSlotPrefill", () => {
-  const green = (slot: "ca12" | "ca3", qty: number) => ({
-    slot,
-    item_id: "green",
-    mfg_date: "2026-12-01",
-    qty,
-  });
-  const guess = [{ item_id: "green", mfg_date: "2026-12-01", qty: 5 }];
-
-  it("số đã lưu thắng số Ghi dùng", () => {
-    expect(
-      teaSlotPrefill("ca12", [green("ca12", 2)], [green("ca12", 4)], guess)
-    ).toEqual([green("ca12", 2)]);
-  });
-
-  it("chưa lưu thì lấy Ghi dùng của đúng ca đó", () => {
-    expect(
-      teaSlotPrefill("ca3", [], [green("ca12", 4), green("ca3", 1)], guess)
-    ).toEqual([green("ca3", 1)]);
-  });
-
-  it("Ca 3 không có Ghi dùng thì lấy phần còn lại sau Ca 1+2", () => {
-    expect(teaSlotPrefill("ca3", [green("ca12", 2)], [], guess)).toEqual([
-      { item_id: "green", mfg_date: "2026-12-01", qty: 3 },
-    ]);
-  });
-
-  it("Ca 3: món có Ghi dùng lấy số đó, món không có lấy phần còn lại", () => {
-    const total = [
-      ...guess,
-      { item_id: "black", mfg_date: "2026-12-01", qty: 4 },
-    ];
-    const auto = [green("ca12", 1), green("ca3", 2)];
-
-    expect(teaSlotPrefill("ca3", [], auto, total)).toEqual([
-      green("ca3", 2),
-      { item_id: "black", mfg_date: "2026-12-01", qty: 4 },
-    ]);
-  });
-
-  it("chưa biết Ca 1+2 thì không đổ cả ngày vào Ca 3", () => {
-    expect(teaSlotPrefill("ca3", [], [], guess)).toEqual([]);
-    expect(teaSlotPrefill("ca12", [], [], guess)).toEqual([]);
   });
 });
 

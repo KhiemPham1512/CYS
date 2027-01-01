@@ -46,13 +46,12 @@ import {
   isTea,
   mfgText,
   teaDates,
-  teaOut,
+  teaDay,
   teaOutAuto,
   teaPayload,
+  teaPrefill,
   teaSlot,
-  teaSlotPrefill,
   teaStock,
-  teaUsedGuess,
   undatedTeas,
   type TeaQty,
   type TeaSlot,
@@ -203,17 +202,14 @@ export function TeaExport({ branchId, branchName }: Props) {
   const day =
     tab === "stock" ? dayAgo(0) : back === 0 ? today : dayBefore(today);
   const saved = data.saved.filter((s) => s.day === day);
-  const auto = teaOutAuto(data.movements, ids, day, data.shifts);
-  const out = teaOut(saved, auto);
+  const out = teaDay(data.movements, saved, ids, day, data.shifts);
   const slot = picked ?? teaSlot(now, data.shifts);
   const key = `${day}:${slot}`;
   const draft = drafts[key];
-  const savedSlot = saved.filter((s) => s.slot === slot);
-  const base = signature(savedSlot);
+  const prefill = teaPrefill(out, slot);
+  const base = signature(prefill);
   const overwritten = draft !== undefined && draft.base !== base;
-  const source =
-    draft?.lines ??
-    teaSlotPrefill(slot, saved, auto, teaUsedGuess(data.movements, ids, day));
+  const source = draft?.lines ?? prefill;
   const rows = teas.map((item) => {
     const dates = teaDates(data.movements, item.id, day);
     const own = source.filter((l) => l.item_id === item.id);
@@ -228,12 +224,15 @@ export function TeaExport({ branchId, branchName }: Props) {
   const all = rows.flatMap((r) => r.lines);
   const dirty = Object.keys(drafts).some((k) => k.startsWith(`${day}:`));
   const nameOf = (id: string) => data.items.find((i) => i.id === id)?.name;
-  const undated = out.lines
+  const undated = (out.source === "missing" ? [] : out.lines)
     .filter((l) => l.mfg_date === null)
     .map((l) => `${nameOf(l.item_id)} (${SLOT_NAME[l.slot]})`);
   const form =
     tab === "out" &&
-    (out.source !== "auto" || editingDay === day || undated.length > 0);
+    (out.source !== "auto" ||
+      editingDay === day ||
+      undated.length > 0 ||
+      out.uncounted.length > 0);
   const unchecked = teas.filter(
     (t) => !checkedSince(data.movements, now).has(t.id)
   );
@@ -244,7 +243,7 @@ export function TeaExport({ branchId, branchName }: Props) {
         : null
       : dirty
         ? "Lưu số đang sửa rồi mới xem được ảnh."
-        : out.lines.length === 0
+        : out.source === "missing" || out.lines.length === 0
           ? "Chưa có số đã lưu để làm ảnh."
           : undated.length > 0
             ? "Chưa đủ Ngày sản xuất để làm ảnh."
@@ -259,6 +258,11 @@ export function TeaExport({ branchId, branchName }: Props) {
             ? "Đủ cả hai ca."
             : `Còn thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}.`
           : `Ghi dùng trà chưa đủ (thiếu ${out.missing.map((s) => SLOT_NAME[s]).join(", ")}). Nhập tay rồi bấm Lưu.`;
+
+  const uncounted =
+    out.uncounted.length > 0
+      ? `Kiểm kho thiếu so với sổ: ${out.uncounted.map((l) => `${nameOf(l.item_id)} ${l.qty}`).join(", ")}. Đã điền vào Ca 3, xem lại rồi bấm Lưu.`
+      : null;
 
   const model = teaSheetModel({
     kind: tab,
@@ -306,7 +310,9 @@ export function TeaExport({ branchId, branchName }: Props) {
       setMessage(
         lines.length > 0
           ? `Đã lưu ${SLOT_NAME[slot]}.`
-          : auto.some((l) => l.slot === slot)
+          : teaOutAuto(data.movements, ids, day, data.shifts).some(
+                (l) => l.slot === slot
+              )
             ? `Phiếu không ghi được ca toàn số 0: ${SLOT_NAME[slot]} vẫn lấy số từ Ghi dùng.`
             : `Đã để trống ${SLOT_NAME[slot]}.`
       );
@@ -404,6 +410,7 @@ export function TeaExport({ branchId, branchName }: Props) {
               }}
             />
             <Text style={styles.note}>{status}</Text>
+            {uncounted ? <Text style={styles.warn}>{uncounted}</Text> : null}
           </>
         )}
         {form ? (
@@ -578,7 +585,8 @@ export function TeaExport({ branchId, branchName }: Props) {
             {overwritten ? (
               <View style={styles.warnBox}>
                 <Text style={styles.warn}>
-                  Máy khác vừa lưu ca này. Bấm Lưu sẽ ghi đè số của máy đó.
+                  Số của ca này vừa đổi (máy khác lưu, hoặc có Ghi dùng mới).
+                  Bấm Lưu sẽ giữ số đang gõ.
                 </Text>
                 <Pressable
                   style={styles.secondary}
@@ -598,7 +606,8 @@ export function TeaExport({ branchId, branchName }: Props) {
               <Text style={styles.warn}>
                 Ca kia còn số chưa lưu. Lưu ca đó rồi mới xem được ảnh.
               </Text>
-            ) : savedSlot.length === 0 && all.some((l) => l.qty > 0) ? (
+            ) : !saved.some((l) => l.slot === slot) &&
+              all.some((l) => l.qty > 0) ? (
               <Text style={styles.warn}>
                 Số điền sẵn, chưa lưu. Kiểm lại rồi bấm Lưu.
               </Text>

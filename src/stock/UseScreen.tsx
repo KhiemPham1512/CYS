@@ -17,12 +17,11 @@ import { inUseNotice, tracksInUse } from "./expiry";
 import { useOnline } from "../lib/useOnline";
 import { serialQueue } from "../lib/serialQueue";
 import {
-  editUse,
+  changeUse,
   type WriteResult,
   loadMovements,
   saveUses,
   subscribeMovements,
-  voidUse,
 } from "./api";
 import {
   latestQtyText,
@@ -225,9 +224,12 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
       ).get(item.id);
       if (!last) return null;
       setNotice(null); // báo ngày khui của lần vừa trừ không còn đúng
-      return last.qty <= 1
-        ? voidUse(branchId, last)
-        : editUse(branchId, last, round4(last.qty - 1));
+      return changeUse(
+        branchId,
+        last,
+        Math.max(0, round4(last.qty - 1)),
+        latestMovements.current
+      );
     });
 
   async function handleSave() {

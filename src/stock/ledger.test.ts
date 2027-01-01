@@ -10,6 +10,7 @@ import {
   myLastUses,
   rollbackBatches,
   rollbackPreview,
+  returnUse,
   stockByItem,
   stockLots,
   todaysUses,
@@ -1177,5 +1178,76 @@ describe("Kiểm kho dư rồi mới Nhận hàng (hàng về sớm)", () => {
       { mfgDate: "2026-12-06", qty: 3 },
       { mfgDate: null, qty: 1, enteredOn: "2026-12-07" },
     ]);
+  });
+});
+
+describe("returnUse: trả lại Ghi dùng", () => {
+  const OLD = "2026-12-28";
+  const NEW = "2026-12-31";
+  const base = [
+    mv({ seq: 1, kind: "receive", qty: 2, mfg_date: OLD }),
+    mv({ seq: 2, kind: "receive", qty: 10, mfg_date: NEW }),
+  ];
+  const now = "2026-11-17T14:00:00Z";
+  const write = (
+    list: Movement[],
+    rows: ReturnType<typeof returnUse>,
+    at = now
+  ) => [
+    ...list,
+    ...rows.map((r, i) =>
+      mv({ ...r, seq: 100 + i, id: `new-${i}`, created_at: at })
+    ),
+  ];
+
+  it("chưa Kiểm kho lại thì chỉ hủy, không thêm Điều chỉnh", () => {
+    const use = mv({ seq: 3, kind: "use", qty: 1 });
+    const list = [...base, use];
+    const rows = returnUse(list, use, 0, now);
+    expect(rows.map((r) => r.kind)).toEqual(["void"]);
+    expect(totalQty(stockLots(write(list, rows)))).toBe(12);
+  });
+
+  it("đã Kiểm kho rồi mới trả lại thì tồn tăng đúng Ngày sản xuất", () => {
+    const use = mv({ seq: 3, kind: "use", qty: 3 });
+    const last = mv({ seq: 4, kind: "use", qty: 1 });
+    const list = [...base, use, last, mv({ seq: 5, kind: "count", qty: 7 })];
+    const rows = returnUse(list, last, 0, now);
+    expect(rows.map((r) => r.kind)).toEqual(["void", "adjust", "assign_mfg"]);
+    expect(rows[1]).toMatchObject({ qty: 8, expected_qty: 7 });
+    expect(stockLots(write(list, rows))).toEqual([{ mfgDate: NEW, qty: 8 }]);
+  });
+
+  it("bớt một phần lần ghi lớn sau Kiểm kho: chỉ cộng phần trả lại", () => {
+    const use = mv({ seq: 3, kind: "use", qty: 4 });
+    const list = [...base, use, mv({ seq: 4, kind: "count", qty: 8 })];
+    const rows = returnUse(list, use, 3, now);
+    const after = write(list, rows);
+    expect(stockLots(after)).toEqual([{ mfgDate: NEW, qty: 9 }]);
+    const parts: [string | null, number][] = [];
+    stockLots(after, (_, mfg, qty) => parts.push([mfg, qty]));
+    expect(parts).toEqual([
+      [OLD, 2],
+      [NEW, 1],
+    ]);
+  });
+
+  it("sửa tăng một lần ghi trước Kiểm kho thì số đếm vẫn giữ nguyên", () => {
+    const use = mv({ seq: 3, kind: "use", qty: 1 });
+    const list = [...base, use, mv({ seq: 4, kind: "count", qty: 8 })];
+    const rows = returnUse(list, use, 2, now);
+    expect(rows.map((r) => r.kind)).toEqual(["void", "use"]);
+    expect(totalQty(stockLots(write(list, rows)))).toBe(8);
+  });
+
+  it("phần trả lại không có Ngày sản xuất thì cộng vào phần chưa có ngày", () => {
+    const list = [
+      mv({ seq: 1, kind: "receive", qty: 5 }),
+      mv({ seq: 2, kind: "use", qty: 1 }),
+      mv({ seq: 3, kind: "count", qty: 4 }),
+    ];
+    const rows = returnUse(list, list[1], 0, now);
+    expect(rows.map((r) => r.kind)).toEqual(["void", "adjust"]);
+    expect(totalQty(stockLots(write(list, rows)))).toBe(5);
   });
 });

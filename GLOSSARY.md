@@ -138,7 +138,7 @@ Lần nhận phần hàng nhà cung cấp còn nợ trong Chờ nhà cung cấp 
 _Tránh_: giao bù, đền hàng
 
 **Phiếu xuất trà**:
-Tờ mỗi ngày ghi số bao trà và cafe đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Ca đã lưu tay thì dùng số tay, ca chưa lưu vẫn lấy từ Ghi dùng của ca đó. Số nhập tay không trừ Tồn kho. Món có số thì bắt buộc có Ngày sản xuất, gõ được cả ngày của Lô đã hết trong sổ.
+Tờ mỗi ngày ghi số bao trà và cafe đã lấy ra pha, chia Ca 1+2 và Ca 3, kèm Ngày sản xuất; lấy từ Ghi dùng khi cả hai ca đều có, không thì nhập tay. Ca đã lưu tay thì dùng số tay, cộng trừ thêm các Ghi dùng và Hủy Ghi dùng xảy ra sau lúc lưu; ca chưa lưu vẫn lấy từ Ghi dùng của ca đó. Kiểm kho thiếu so với sổ thì phần thiếu được điền sẵn vào Ca 3 để xem lại rồi Lưu, chỉ khi Ca 1+2 hôm đó có Ghi dùng trà. Số nhập tay không trừ Tồn kho. Món có số thì bắt buộc có Ngày sản xuất, gõ được cả ngày của Lô đã hết trong sổ.
 _Tránh_: báo cáo xuất kho
 
 **Phiếu tồn trà**:
@@ -149,7 +149,7 @@ Lần một Người dùng khai báo các Nguyên vật liệu đã lấy ra dù
 _Tránh_: xuất kho, tiêu thụ, lấy hàng
 
 **Hủy Ghi dùng**:
-Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ngày ghi; Tồn kho thực tế được hoàn lại và lần hủy vẫn được lưu lại. Sửa một Ghi dùng là hủy rồi ghi số mới. Trên màn Ghi dùng, nút + trả lại từng đơn vị của lần Ghi dùng gần nhất của chính mình trong ngày (còn 1 thì hủy hẳn); màn không còn danh sách Ghi dùng trong ngày, xem lại ở Bàn giao ca.
+Lần một Người dùng gỡ một Ghi dùng đã ghi nhầm, chỉ trong ngày ghi; Tồn kho thực tế được hoàn lại và lần hủy vẫn được lưu lại. Sửa một Ghi dùng là hủy rồi ghi số mới. Trả lại sau khi món đã Kiểm kho thì Tồn kho vẫn được cộng lại đúng phần trả, đúng Ngày sản xuất (app ghi kèm một Điều chỉnh tồn kho); sửa tăng sau Kiểm kho thì số đếm giữ nguyên. Trên màn Ghi dùng, nút + trả lại từng đơn vị của lần Ghi dùng gần nhất của chính mình trong ngày (còn 1 thì hủy hẳn); màn không còn danh sách Ghi dùng trong ngày, xem lại ở Bàn giao ca.
 _Tránh_: xóa Ghi dùng, hoàn tác
 
 **Bàn giao ca**:
@@ -177,7 +177,7 @@ Danh sách Nguyên vật liệu và số lượng quản lý muốn đặt, lậ
 _Tránh_: phiếu đặt, order
 
 **AI đề xuất đặt hàng**:
-Số lượng tối thiểu nên đặt hôm nay cho từng Nguyên vật liệu, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Có thêm số đoán cho mai và ngày kia, coi như các hôm trước đặt đúng đề xuất; chỉ để xem trước, không áp dụng được. Nhóm Đóng gói chưa tính.
+Số lượng tối thiểu nên đặt cho từng Nguyên vật liệu, đủ dùng tới hết ngày chuyến hàng sau về, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Mọi quán đặt 2 ngày 1 lần (từ 30/12/2026), đếm từ lần đặt gần nhất: ngày không đặt thì không đề xuất và báo kỳ tới, đặt trễ thì lịch dời theo, đặt thêm vào ngày nghỉ thì không dời. Trà không đường chỉ chừa dư nửa đơn vị. Có thêm số đoán cho mai và ngày kia, coi như các hôm trước đặt đúng đề xuất; chỉ để xem trước, không áp dụng được. Nhóm Đóng gói chưa tính.
 _Tránh_: dự báo, gợi ý
 
 **Ngày của đơn**:

@@ -6,6 +6,7 @@ import {
   forecast,
   habit,
   leadDays,
+  nextOrderDay,
   realDemand,
   reviewDays,
   learn,
@@ -150,6 +151,36 @@ describe("reviewDays", () => {
     });
     expect(reviewDays([at("01"), at("04"), at("07")], "g")).toBe(3);
     expect(reviewDays([at("01")], "g")).toBe(1);
+  });
+});
+
+describe("nextOrderDay: 2 ngày đặt 1 lần", () => {
+  const next = (today: string, ...days: string[]) =>
+    nextOrderDay(
+      days.map((d) => ({ id: d, placed_at: `${d}T21:30:00+07:00` })),
+      today
+    );
+
+  it("đếm từ lần đặt gần nhất", () => {
+    expect(next("2027-01-02", "2027-01-01")).toBe("2027-01-03");
+    expect(next("2027-01-03", "2027-01-01")).toBe("2027-01-03");
+  });
+
+  it("đang đặt hôm nay thì hôm nay vẫn là ngày đặt", () => {
+    expect(next("2027-01-03", "2027-01-01", "2027-01-03")).toBe("2027-01-03");
+  });
+
+  it("đặt trễ thì lịch dời theo ngày đặt thật", () => {
+    expect(next("2027-01-04", "2027-01-01")).toBe("2027-01-04");
+    expect(next("2027-01-05", "2027-01-01", "2027-01-04")).toBe("2027-01-06");
+  });
+
+  it("đặt thêm vào ngày nghỉ thì lịch không dời", () => {
+    expect(next("2027-01-03", "2027-01-01", "2027-01-02")).toBe("2027-01-03");
+  });
+
+  it("chưa có đơn nào từ khi đổi nhịp thì hôm nay đặt được", () => {
+    expect(next("2026-12-31", "2026-12-29")).toBe("2026-12-31");
   });
 });
 
@@ -427,9 +458,57 @@ describe("forecast", () => {
     const { later } = forecast(low(), NOW);
     expect(later.map((d) => d.day)).toEqual(["2027-01-01", "2027-01-02"]);
     expect(later.map((d) => d.rows[0])).toMatchObject([
-      { itemId: "a", guessed: true, onHand: 1, incoming: 6, qty: 3 },
-      { itemId: "a", guessed: true, onHand: 4, incoming: 3, qty: 3 },
+      { itemId: "a", guessed: true, onHand: 1, incoming: 9, qty: 0 },
+      { itemId: "a", guessed: true, onHand: 7, incoming: 0, qty: 6 },
     ]);
+    expect(later.map((d) => d.ordering)).toEqual([false, true]);
+  });
+
+  it("mỗi lần đặt đủ dùng tới hết ngày chuyến hàng sau về", () => {
+    const row = (every: string) =>
+      forecast(
+        low({ orders: [{ id: "o", group_id: "g", placed_at: every }] }),
+        NOW
+      );
+    const due = row("2026-12-29T21:30:00+07:00");
+    expect(due).toMatchObject({ ordering: true, nextOrder: "2026-12-31" });
+    expect(due.rows[0].qty).toBe(3 * 5 + 1 - 7);
+  });
+
+  it("hôm qua vừa đặt thì hôm nay không đề xuất, kỳ tới là mai", () => {
+    const result = forecast(
+      low({
+        orders: [
+          { id: "o", group_id: "g", placed_at: "2026-12-30T21:30:00+07:00" },
+        ],
+      }),
+      NOW
+    );
+    expect(result).toMatchObject({ ordering: false, nextOrder: "2027-01-01" });
+    expect(result.rows[0]).toMatchObject({ qty: 0, onHand: 7, rate: 3 });
+    expect(result.later.map((d) => d.ordering)).toEqual([true, false]);
+    expect(result.later[0].rows[0].qty).toBeGreaterThan(0);
+  });
+
+  it("trà không đường chừa dư nửa đơn vị thay vì ít nhất 1", () => {
+    const base = low();
+    const at = (name: string, left: number) =>
+      forecast(
+        {
+          ...base,
+          items: [{ ...item("a", "g"), name }],
+          movements: [
+            ...base.movements,
+            mv("a", "receive", left + 3 - 7, "2026-12-31T15:00"),
+            mv("a", "count", left, "2026-12-31T21:00"),
+          ],
+        },
+        "2026-12-31T21:05:00+07:00"
+      ).rows[0].qty;
+    expect(at("Trà mẫu", 12)).toBe(1);
+    expect(at("Trà mẫu (không đường)", 12)).toBe(1);
+    expect(at("Trà mẫu", 12.4)).toBe(1);
+    expect(at("Trà mẫu (không đường)", 12.4)).toBe(0);
   });
 
   it("Kiểm kho xong hôm nay thì mai chỉ trừ mức dùng của ngày mai", () => {
@@ -441,8 +520,8 @@ describe("forecast", () => {
       },
       "2026-12-31T21:05:00+07:00"
     );
-    expect(rows[0]).toMatchObject({ guessed: false, onHand: 4, qty: 6 });
-    expect(later[0].rows[0]).toMatchObject({ onHand: 1, incoming: 6, qty: 3 });
+    expect(rows[0]).toMatchObject({ guessed: false, onHand: 4, qty: 9 });
+    expect(later[0].rows[0]).toMatchObject({ onHand: 1, incoming: 9, qty: 0 });
   });
 
   it("Lô đã hết hạn không gánh thay mức dùng của ngày sau", () => {
@@ -504,7 +583,7 @@ describe("forecast", () => {
       rate: 3,
       learned: 0,
       countedOn: "2026-12-30",
-      qty: 6,
+      qty: 9,
     });
   });
 
@@ -519,7 +598,7 @@ describe("forecast", () => {
     ).rows;
     expect(row.countedOn).toBe("2026-12-31");
     expect(row.onHand).toBe(7);
-    expect(row.qty).toBeLessThan(6);
+    expect(row.qty).toBe(6);
   });
 
   it("đã đặt hôm nay rồi thì không đề xuất đặt thêm", () => {
@@ -527,10 +606,10 @@ describe("forecast", () => {
       orders: [
         { id: "o", group_id: "g", placed_at: "2026-12-31T09:00:00+07:00" },
       ],
-      lines: [{ id: "l", order_id: "o", item_id: "a", qty: 6 }],
+      lines: [{ id: "l", order_id: "o", item_id: "a", qty: 9 }],
     });
     const [row] = forecast(placed, NOW).rows;
-    expect(row.incoming).toBe(6);
+    expect(row.incoming).toBe(9);
     expect(row.qty).toBe(0);
   });
 
@@ -580,12 +659,13 @@ describe("forecast", () => {
 
   it("quán hay đặt nhiều hơn đề xuất thì lần sau tăng theo, còn dư thì vẫn thôi", () => {
     const base = low();
-    const days = DAYS.slice(-8);
+    const counted = periodDays("2027-01-14", 30);
+    const days = counted.slice(-16).filter((_, i) => i % 2 === 0);
     const generous: ReplayData = {
       ...base,
-      movements: DAYS.flatMap((day) => [
+      movements: counted.flatMap((day) => [
         mv("a", "receive", 3, `${day}T15:00`),
-        mv("a", "count", 12, `${day}T21:00`),
+        mv("a", "count", 20, `${day}T21:00`),
       ]),
       orders: days.map((day) => ({
         id: day,
@@ -596,14 +676,14 @@ describe("forecast", () => {
         id: `l${day}`,
         order_id: day,
         item_id: "a",
-        qty: 3,
+        qty: 6,
       })),
       receipts: days.slice(0, -1).map((day, i) => ({
         order_line_id: `l${day}`,
         created_at: `${days[i + 1]}T15:00:00+07:00`,
       })),
     };
-    const NIGHT = "2026-12-31T21:30:00+07:00";
+    const NIGHT = "2027-01-15T21:30:00+07:00";
     expect(forecast(generous, NIGHT).rows[0]).toMatchObject({
       qty: 0,
       learned: 0,
@@ -613,7 +693,7 @@ describe("forecast", () => {
         ...generous,
         movements: [
           ...generous.movements,
-          mv("a", "count", 1, "2026-12-31T21:00"),
+          mv("a", "count", 1, "2027-01-15T21:00"),
         ],
       },
       NIGHT
@@ -622,43 +702,45 @@ describe("forecast", () => {
     expect(row.qty).toBeGreaterThan(3);
   });
 
+  const OLD = periodDays("2026-12-28", 30);
+
   it("quán đặt sáng và tối đều đúng mức thì không bị coi là đặt dư", () => {
     const morning = (day: string) => `${day}T09:00:00+07:00`;
     const night = (day: string) => `${day}T21:30:00+07:00`;
     const twice: ReplayData = {
       ...low(),
-      movements: DAYS.flatMap((day) => [
+      movements: OLD.flatMap((day) => [
         mv("a", "receive", 3, `${day}T15:00`),
         mv("a", "count", 4, `${day}T21:00`),
       ]),
-      orders: DAYS.flatMap((day) => [
+      orders: OLD.flatMap((day) => [
         { id: `s${day}`, group_id: "g", placed_at: morning(day) },
         { id: `t${day}`, group_id: "g", placed_at: night(day) },
       ]),
-      lines: DAYS.flatMap((day) => [
+      lines: OLD.flatMap((day) => [
         { id: `ls${day}`, order_id: `s${day}`, item_id: "a", qty: 1 },
         { id: `lt${day}`, order_id: `t${day}`, item_id: "a", qty: 2 },
       ]),
-      receipts: DAYS.slice(1).flatMap((day, i) =>
+      receipts: OLD.slice(1).flatMap((day, i) =>
         ["ls", "lt"].map((id) => ({
-          order_line_id: `${id}${DAYS[i]}`,
+          order_line_id: `${id}${OLD[i]}`,
           created_at: `${day}T15:00:00+07:00`,
         }))
       ),
     };
-    expect(forecast(twice, "2026-12-31T08:00:00+07:00").rows[0].learned).toBe(
+    expect(forecast(twice, "2026-12-29T08:00:00+07:00").rows[0].learned).toBe(
       0
     );
   });
 
   it("lần đặt mà món đã lâu không đếm thì không dùng để học", () => {
     const base = low();
-    const days = DAYS.slice(-6);
+    const days = OLD.slice(-6);
     const stale: ReplayData = {
       ...base,
       movements: [
         mv("a", "receive", 75, "2026-11-30T15:00"),
-        ...DAYS.slice(0, -6).map((day, i) =>
+        ...OLD.slice(0, -6).map((day, i) =>
           mv("a", "count", 75 - 3 * (i + 1), `${day}T21:00`)
         ),
       ],
@@ -669,7 +751,7 @@ describe("forecast", () => {
       })),
       lines: [],
     };
-    const [row] = forecast(stale, NOW).rows;
+    const [row] = forecast(stale, "2026-12-29T10:00:00+07:00").rows;
     expect(row.qty).toBeGreaterThan(0);
     expect(row.learned).toBe(0);
   });

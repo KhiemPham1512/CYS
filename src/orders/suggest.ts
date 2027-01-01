@@ -30,6 +30,12 @@ const HABIT_MIN = 5;
 const DAY_MS = 86_400_000;
 // shortcut: loại Đóng gói theo tên Nhóm; đổi tên Nhóm này thì phải sửa ở đây.
 const EXCLUDED_GROUP = "dong goi";
+// shortcut: nhịp đặt hàng chung cho mọi quán; khi có quán đặt khác nhịp thì chuyển vào cài đặt quán.
+const ORDER_EVERY = 2;
+const ORDER_RHYTHM_SINCE = "2026-12-30";
+// shortcut: nhận ra trà không đường theo tên món; đổi cách đặt tên thì phải sửa ở đây.
+const UNSWEETENED = "khong duong";
+const UNSWEETENED_SPARE = 0.5;
 
 export type Batch = { qty: number; last: string | null };
 export type Arrival = Batch & { day: string };
@@ -139,6 +145,13 @@ export function planQty(plan: Plan): Suggestion {
 export const safetyStock = (rate: number, spread: number, days: number) =>
   rate > 0 ? Math.max(1, SAFETY_FACTOR * spread * Math.sqrt(days)) : 0;
 
+const spareFor = (item: { name: string }, model: Model, days: number) =>
+  normalizeVi(item.name).includes(UNSWEETENED)
+    ? model.rate > 0
+      ? UNSWEETENED_SPARE
+      : 0
+    : safetyStock(model.rate, model.spread, days);
+
 export function orderStep(past: number[], caseSize: number | null): number {
   if (!caseSize || past.length < 5) return 1;
   const whole = past.filter((q) => q % caseSize === 0).length;
@@ -174,6 +187,20 @@ export function reviewDays(orders: GroupOrder[], groupId: string): number {
   ].sort();
   const gaps = days.slice(1).map((day, i) => daysBetween(days[i], day));
   return gaps.length > 0 ? Math.min(7, median(gaps)) : 1;
+}
+
+export function nextOrderDay(orders: PlacedOrder[], today: string): string {
+  const placed = new Set(
+    orders.flatMap((o) => (o.placed_at ? [stockDay(o.placed_at)] : []))
+  );
+  let last: string | null = null;
+  for (const day of [...placed].sort()) {
+    if (day < ORDER_RHYTHM_SINCE || day > today) continue;
+    if (last === null || daysBetween(last, day) >= ORDER_EVERY) last = day;
+  }
+  if (last === null || last === today) return today;
+  const next = addDuration(last, ORDER_EVERY, "day");
+  return next > today ? next : today;
 }
 
 export function realDemand(usage: ItemUsage | undefined) {
@@ -470,17 +497,16 @@ function planFor(
   extra = 0
 ) {
   const arrival = addDuration(today, known.lead, "day");
-  const end = addDuration(arrival, known.reviewOf(item.group_id), "day");
+  const review =
+    today >= ORDER_RHYTHM_SINCE ? ORDER_EVERY : known.reviewOf(item.group_id);
+  const end = addDuration(arrival, review, "day");
   const days = periodDays(end, daysBetween(from, end) + 1);
   const age = ageOf(item, known);
   return planQty({
     ...state,
     days,
     demand: model.demand,
-    safety: Math.max(
-      0,
-      safetyStock(model.rate, model.spread, days.length) + extra
-    ),
+    safety: Math.max(0, spareFor(item, model, days.length) + extra),
     fresh: freshLast(item, arrival, age),
     arrival,
     cautious: model.rate,
@@ -507,7 +533,10 @@ function pastGaps(
   const lines = known.lines.filter((l) => l.item_id === item.id);
   return known
     .firstOrders(item.group_id)
-    .filter(([day]) => day < today)
+    .filter(
+      ([day]) =>
+        day < today && (today < ORDER_RHYTHM_SINCE || day >= ORDER_RHYTHM_SINCE)
+    )
     .slice(-HABIT_ORDERS)
     .flatMap(([day, at]) => {
       const past = before(at);
@@ -641,9 +670,14 @@ export type ForecastRow = Suggestion & {
   guessed: boolean;
 };
 
-export type ForecastDay = { day: string; rows: ForecastRow[] };
+export type ForecastDay = {
+  day: string;
+  ordering: boolean;
+  rows: ForecastRow[];
+};
 export type Forecast = ForecastDay & {
   countedOn: string | null;
+  nextOrder: string;
   later: ForecastDay[];
   unknown: number;
 };
@@ -655,6 +689,9 @@ export function forecast(data: ReplayData, now: string): Forecast {
   const days = Array.from({ length: LATER_DAYS + 1 }, (_, n) =>
     addDuration(day, n, "day")
   );
+  const nextOrder = nextOrderDay(known.orders, day);
+  const isOrderDay = (d: string) =>
+    d >= nextOrder && daysBetween(nextOrder, d) % ORDER_EVERY === 0;
   const perItem = items.flatMap((item): ForecastRow[][] => {
     const own = known.movements.get(item.id) ?? [];
     const countedOn = latestCount(own) ?? null;
@@ -682,7 +719,10 @@ export function forecast(data: ReplayData, now: string): Forecast {
           state = passDay(state, from, learned.model.demand);
           from = addDuration(from, 1, "day");
         }
-        const order = orderOn(item, known, learned, state, orderDay, from);
+        const planned = orderOn(item, known, learned, state, orderDay, from);
+        const order = isOrderDay(orderDay)
+          ? planned
+          : { ...planned, qty: 0, consider: false, capped: false, learned: 0 };
         const row = {
           ...fixed,
           ...order,
@@ -707,11 +747,13 @@ export function forecast(data: ReplayData, now: string): Forecast {
   });
   const [today, ...later] = days.map((orderDay, n) => ({
     day: orderDay,
+    ordering: isOrderDay(orderDay),
     rows: perItem.map((rows) => rows[n]),
   }));
   return {
     ...today,
     later,
+    nextOrder,
     countedOn: latestCount(data.movements) ?? null,
     unknown: items.length - perItem.length,
   };
