@@ -50,12 +50,14 @@ export type Plan = {
   arrival: string;
   cautious: number;
   step: number;
+  most?: number | null;
 };
 
 export type Suggestion = {
   qty: number;
   consider: boolean;
   capped: boolean;
+  limited: boolean;
   have: number;
   wasted: number;
 };
@@ -139,7 +141,15 @@ export function planQty(plan: Plan): Suggestion {
       qty = Math.min(qty, room);
     }
   }
-  return { qty, consider, capped, have, wasted };
+  const most = plan.most ?? Infinity;
+  const limited = qty > most;
+  if (limited) qty = Math.floor(most / plan.step) * plan.step;
+  return { qty, consider, capped, limited, have, wasted };
+}
+
+export function orderLimit(sheet: unknown): number | null {
+  const most = Number((sheet as { max_order?: unknown } | null)?.max_order);
+  return most > 0 ? most : null;
 }
 
 export const safetyStock = (rate: number, spread: number, days: number) =>
@@ -306,7 +316,7 @@ export type ReplayItem = Pick<
   Partial<
     Pick<
       Tables<"items">,
-      "shelf_life_after_open" | "shelf_life_after_open_unit"
+      "shelf_life_after_open" | "shelf_life_after_open_unit" | "sheet"
     >
   >;
 
@@ -491,8 +501,10 @@ function planFor(
   today: string,
   from: string,
   model: Model,
-  extra = 0
+  extra = 0,
+  placed = 0
 ) {
+  const limit = orderLimit(item.sheet);
   const arrival = addDuration(today, known.lead, "day");
   const review =
     today >= ORDER_RHYTHM_SINCE ? ORDER_EVERY : known.reviewOf(item.group_id);
@@ -511,8 +523,16 @@ function planFor(
       known.lines.filter((l) => l.item_id === item.id).map((l) => l.qty),
       item.case_size
     ),
+    most: limit && Math.max(0, limit - placed),
   });
 }
+
+const placedQty = (item: ReplayItem, known: Known, day: string) =>
+  known.lines
+    .filter(
+      (l) => l.item_id === item.id && known.placedDay.get(l.order_id) === day
+    )
+    .reduce((sum, l) => sum + l.qty, 0);
 
 function pastGaps(
   item: ReplayItem,
@@ -565,10 +585,7 @@ function pastGaps(
         from,
         model
       );
-      const ordered = lines
-        .filter((l) => known.placedDay.get(l.order_id) === day)
-        .reduce((sum, l) => sum + l.qty, 0);
-      return [round4(ordered - qty)];
+      return [round4(placedQty(item, known, day) - qty)];
     });
 }
 
@@ -599,8 +616,9 @@ function orderOn(
   day: string,
   from: string
 ) {
-  const plain = planFor(item, known, state, day, from, model);
-  const plan = planFor(item, known, state, day, from, model, extra);
+  const placed = placedQty(item, known, day);
+  const plain = planFor(item, known, state, day, from, model, 0, placed);
+  const plan = planFor(item, known, state, day, from, model, extra, placed);
   return {
     ...plan,
     rate: model.rate,
@@ -722,7 +740,14 @@ export function forecast(data: ReplayData, now: string): Forecast {
         const planned = orderOn(item, known, learned, state, orderDay, from);
         const order = isOrderDay(orderDay)
           ? planned
-          : { ...planned, qty: 0, consider: false, capped: false, learned: 0 };
+          : {
+              ...planned,
+              qty: 0,
+              consider: false,
+              capped: false,
+              limited: false,
+              learned: 0,
+            };
         const row = {
           ...fixed,
           ...order,
@@ -838,6 +863,7 @@ export function replay(data: ReplayData): Replay {
                   qty: result.qty,
                   consider: result.consider,
                   capped: result.capped,
+                  limited: result.limited,
                   shelfDays:
                     item.shelf_life_unit === "day" ? item.shelf_life : null,
                   estimated:
