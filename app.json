@@ -2,7 +2,7 @@
   "expo": {
     "name": "CYS",
     "slug": "cys",
-    "version": "1.0.30",
+    "version": "1.0.31",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,7 +10,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 31,
+      "versionCode": 32,
       "adaptiveIcon": {
         "backgroundColor": "#FFF5F8",
         "foregroundImage": "./assets/android-icon-foreground.png",
