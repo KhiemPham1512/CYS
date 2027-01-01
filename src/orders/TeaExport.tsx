@@ -247,7 +247,9 @@ export function TeaExport({ branchId, branchName }: Props) {
           ? "Chưa có số đã lưu để làm ảnh."
           : undated.length > 0
             ? "Chưa đủ Ngày sản xuất để làm ảnh."
-            : null;
+            : out.uncounted.length > 0
+              ? "Xem lại Ca 3 rồi bấm Lưu mới làm được ảnh."
+              : null;
   const status =
     undated.length > 0
       ? `Chưa có Ngày sản xuất: ${undated.join(", ")}. Nhập ngày rồi bấm Lưu.`

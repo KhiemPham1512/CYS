@@ -315,6 +315,27 @@ describe("teaDay", () => {
     ).toEqual(one);
   });
 
+  it("trả lại sau Kiểm kho rồi kiểm lại thì vẫn nhớ phần thiếu", () => {
+    const morning = mv("green", "use", 1, at("10:00"));
+    const list = [
+      ...stocked(),
+      mv("black", "use", 1, at("10:00")),
+      morning,
+      mv("green", "count", 17, at("21:00")),
+      mv("green", "void", 0, at("21:10"), { voids_id: morning.id }),
+      mv("green", "adjust", 18, at("21:10"), { expected_qty: 17 }),
+      mv("green", "assign_mfg", 1, at("21:10"), {
+        mfg_date: MFG,
+        entered_on: DAY,
+      }),
+    ];
+    const two = [{ item_id: "green", mfg_date: MFG, qty: 2 }];
+    expect(run(list).uncounted).toEqual(two);
+    expect(
+      run([...list, mv("green", "count", 18, at("21:20"))]).uncounted
+    ).toEqual(two);
+  });
+
   it("đã xem và lưu Ca 3 sau Kiểm kho thì không nhắc phần thiếu nữa", () => {
     const list = [
       ...stocked(),

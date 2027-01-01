@@ -10,7 +10,7 @@ import {
   type MovementCache,
 } from "./movementCache";
 import { clearLedgers, readLedgerText, writeLedgerText } from "./ledgerStore";
-import { returnUse, type Lot, type Movement } from "./ledger";
+import { returnUse, type Lot, type Movement, type UseChange } from "./ledger";
 
 const PAGE = 1000; // giới hạn dòng mỗi lần của PostgREST
 
@@ -219,22 +219,23 @@ export async function saveUses(
 export async function changeUse(
   branchId: string,
   use: { id: string; item_id: string },
-  qty: number,
-  known?: Movement[]
+  qty: number
 ): Promise<WriteResult> {
   const failed =
     qty > 0
       ? "Không sửa được (có thể đã hủy hoặc qua ngày)."
       : "Không hủy được (có thể đã hủy hoặc qua ngày).";
-  const plan = (movements: Movement[]) =>
-    returnUse(movements, use, qty, new Date().toISOString());
-  let changes = known && plan(known);
-  if (!changes || changes.some((c) => c.kind === "adjust")) {
-    try {
-      changes = plan(await loadMovements(branchId));
-    } catch {
-      return { error: "Không lưu được. Kiểm tra mạng.", rows: [] };
-    }
+  // shortcut: số cộng lại tính ở máy, hai máy trả lại cùng món cùng lúc thì mất một lần cộng; gặp thật thì chuyển thành RPC.
+  let changes: UseChange[];
+  try {
+    changes = returnUse(
+      await loadMovements(branchId),
+      use,
+      qty,
+      new Date().toISOString()
+    );
+  } catch {
+    return { error: "Không lưu được. Kiểm tra mạng.", rows: [] };
   }
   const { data, error } = await supabase
     .from("stock_movements")

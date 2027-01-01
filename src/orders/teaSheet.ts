@@ -213,6 +213,11 @@ export function teaUsedGuess(
     const all = ofItem(movements, item_id);
     const voided = voidedIds(all);
     const live = all.filter((m) => !voided.has(m.id));
+    const returnedAt = new Set(
+      all.filter((m) => m.kind === "void").map((m) => m.created_at)
+    );
+    const isReturn = (m: Movement) =>
+      ["adjust", "assign_mfg"].includes(m.kind) && returnedAt.has(m.created_at);
     const count = live
       .filter((m) => m.kind === "count" && localDate(m.created_at) === day)
       .sort((a, b) => b.seq - a.seq)[0];
@@ -222,7 +227,8 @@ export function teaUsedGuess(
       stockLots(
         upToCount.filter(
           (m) =>
-            localDate(m.created_at) < day || !["count", "use"].includes(m.kind)
+            localDate(m.created_at) < day ||
+            !(["count", "use"].includes(m.kind) || isReturn(m))
         )
       )
     );

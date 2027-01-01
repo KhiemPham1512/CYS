@@ -224,12 +224,7 @@ export function UseScreen({ branchId, userId, isAdmin }: Props) {
       ).get(item.id);
       if (!last) return null;
       setNotice(null); // báo ngày khui của lần vừa trừ không còn đúng
-      return changeUse(
-        branchId,
-        last,
-        Math.max(0, round4(last.qty - 1)),
-        latestMovements.current
-      );
+      return changeUse(branchId, last, Math.max(0, round4(last.qty - 1)));
     });
 
   async function handleSave() {

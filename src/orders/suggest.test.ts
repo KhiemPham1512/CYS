@@ -175,8 +175,8 @@ describe("nextOrderDay: 2 ngày đặt 1 lần", () => {
     expect(next("2027-01-05", "2027-01-01", "2027-01-04")).toBe("2027-01-06");
   });
 
-  it("đặt thêm vào ngày nghỉ thì lịch không dời", () => {
-    expect(next("2027-01-03", "2027-01-01", "2027-01-02")).toBe("2027-01-03");
+  it("đặt sớm thì cũng đếm lại từ lần đặt gần nhất", () => {
+    expect(next("2027-01-03", "2027-01-01", "2027-01-02")).toBe("2027-01-04");
   });
 
   it("chưa có đơn nào từ khi đổi nhịp thì hôm nay đặt được", () => {
@@ -490,6 +490,18 @@ describe("forecast", () => {
     expect(result.later[0].rows[0].qty).toBeGreaterThan(0);
   });
 
+  it("đơn nhóm Đóng gói không làm đổi ngày đặt của các nhóm khác", () => {
+    const placed = (group_id: string, day: string) => ({
+      id: `${group_id}${day}`,
+      group_id,
+      placed_at: `${day}T21:30:00+07:00`,
+    });
+    const orders = [placed("g", "2026-12-30"), placed("p", "2026-12-31")];
+    expect(
+      forecast(low({ orders }), "2027-01-01T10:00:00+07:00")
+    ).toMatchObject({ ordering: true, nextOrder: "2027-01-01" });
+  });
+
   it("trà không đường chừa dư nửa đơn vị thay vì ít nhất 1", () => {
     const base = low();
     const at = (name: string, left: number) =>
@@ -509,6 +521,7 @@ describe("forecast", () => {
     expect(at("Trà mẫu (không đường)", 12)).toBe(1);
     expect(at("Trà mẫu", 12.4)).toBe(1);
     expect(at("Trà mẫu (không đường)", 12.4)).toBe(0);
+    expect(at("Sữa mẫu (không đường)", 12.4)).toBe(at("Sữa mẫu", 12.4));
   });
 
   it("Kiểm kho xong hôm nay thì mai chỉ trừ mức dùng của ngày mai", () => {

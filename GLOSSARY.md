@@ -177,7 +177,7 @@ Danh sách Nguyên vật liệu và số lượng quản lý muốn đặt, lậ
 _Tránh_: phiếu đặt, order
 
 **AI đề xuất đặt hàng**:
-Số lượng tối thiểu nên đặt cho từng Nguyên vật liệu, đủ dùng tới hết ngày chuyến hàng sau về, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Mọi quán đặt 2 ngày 1 lần (từ 30/12/2026), đếm từ lần đặt gần nhất: ngày không đặt thì không đề xuất và báo kỳ tới, đặt trễ thì lịch dời theo, đặt thêm vào ngày nghỉ thì không dời. Trà không đường chỉ chừa dư nửa đơn vị. Có thêm số đoán cho mai và ngày kia, coi như các hôm trước đặt đúng đề xuất; chỉ để xem trước, không áp dụng được. Nhóm Đóng gói chưa tính.
+Số lượng tối thiểu nên đặt cho từng Nguyên vật liệu, đủ dùng tới hết ngày chuyến hàng sau về, app tự tính từ lần Kiểm kho gần nhất, mức dùng 14 ngày, Hàng đang về và hạn dùng. Tự học theo từng quán: khi quán đặt khác đề xuất theo cùng một hướng qua nhiều đơn thì số lần sau nghiêng theo, một hôm đông đột xuất thì không làm lệch. Áp dụng chỉ điền Đơn nháp, không bao giờ tự đặt. Mọi quán đặt 2 ngày 1 lần (từ 30/12/2026), đếm từ lần đặt gần nhất: ngày không đặt thì không đề xuất và báo kỳ tới, đặt trễ hay đặt sớm thì lịch dời theo (đơn nhóm Đóng gói không tính). Trà không đường chỉ chừa dư nửa đơn vị. Có thêm số đoán cho mai và ngày kia, coi như các hôm trước đặt đúng đề xuất; chỉ để xem trước, không áp dụng được. Nhóm Đóng gói chưa tính.
 _Tránh_: dự báo, gợi ý
 
 **Ngày của đơn**:

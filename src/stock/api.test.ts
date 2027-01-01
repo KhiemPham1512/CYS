@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Máy chủ giả: sổ là các seq trong `serverSeqs`; ghi lại các lần hỏi `seq > X`.
 let serverSeqs: number[] = [];
 const askedAfter: number[] = [];
+let serverFields: Record<number, object> = {};
+let inserted: { kind: string; qty: number }[] = [];
 vi.mock("../lib/supabase", () => ({
   supabase: {
     from: () => {
@@ -14,6 +16,10 @@ vi.mock("../lib/supabase", () => ({
         gt: (_c: string, v: number) => ((after = v), askedAfter.push(v), q),
         order: () => q,
         limit: () => q,
+        insert: (sent: typeof inserted) => (
+          (inserted = sent),
+          { select: async () => ({ data: [], error: null }) }
+        ),
         then: (ok: (r: unknown) => unknown) =>
           ok(
             head
@@ -21,7 +27,7 @@ vi.mock("../lib/supabase", () => ({
               : {
                   data: serverSeqs
                     .filter((s) => s > after)
-                    .map((seq) => ({ seq })),
+                    .map((seq) => ({ seq, ...serverFields[seq] })),
                   error: null,
                 }
           ),
@@ -37,7 +43,12 @@ vi.mock("./ledgerStore", () => ({
   clearLedgers: vi.fn(),
 }));
 
-import { clearMovementCaches, loadMovements, resetMovementCache } from "./api";
+import {
+  changeUse,
+  clearMovementCaches,
+  loadMovements,
+  resetMovementCache,
+} from "./api";
 import { clearLedgers, readLedgerText, writeLedgerText } from "./ledgerStore";
 import { encodeLedger } from "./movementCache";
 import type { Tables } from "../lib/database.types";
@@ -55,6 +66,7 @@ beforeEach(async () => {
   vi.mocked(readLedgerText).mockResolvedValue(null);
   vi.mocked(writeLedgerText).mockResolvedValue();
   askedAfter.length = 0;
+  serverFields = {};
   vi.useFakeTimers();
 });
 afterEach(() => vi.useRealTimers());
@@ -117,5 +129,30 @@ describe("loadMovements với bản lưu trên máy", () => {
     finishWrite();
     await clearing;
     expect(clearLedgers).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("changeUse", () => {
+  it("máy khác vừa Kiểm kho thì vẫn cộng lại vào tồn", async () => {
+    const row = (id: string, kind: string, qty: number, time: string) => ({
+      id,
+      item_id: "a",
+      kind,
+      qty,
+      created_at: `2027-01-01T${time}:00+07:00`,
+    });
+    serverFields = {
+      1: row("r", "receive", 10, "08:00"),
+      2: row("u", "use", 1, "10:00"),
+      3: row("c", "count", 7, "21:00"),
+    };
+    serverSeqs = [1, 2];
+    await loadMovements("b");
+    serverSeqs = [1, 2, 3];
+    await changeUse("b", { id: "u", item_id: "a" }, 0);
+    expect(inserted.map((r) => [r.kind, r.qty])).toEqual([
+      ["void", 0],
+      ["adjust", 8],
+    ]);
   });
 });

@@ -34,7 +34,7 @@ const EXCLUDED_GROUP = "dong goi";
 const ORDER_EVERY = 2;
 const ORDER_RHYTHM_SINCE = "2026-12-30";
 // shortcut: nhận ra trà không đường theo tên món; đổi cách đặt tên thì phải sửa ở đây.
-const UNSWEETENED = "khong duong";
+const UNSWEETENED_TEA = /^tra .*khong duong/;
 const UNSWEETENED_SPARE = 0.5;
 
 export type Batch = { qty: number; last: string | null };
@@ -146,7 +146,7 @@ export const safetyStock = (rate: number, spread: number, days: number) =>
   rate > 0 ? Math.max(1, SAFETY_FACTOR * spread * Math.sqrt(days)) : 0;
 
 const spareFor = (item: { name: string }, model: Model, days: number) =>
-  normalizeVi(item.name).includes(UNSWEETENED)
+  UNSWEETENED_TEA.test(normalizeVi(item.name))
     ? model.rate > 0
       ? UNSWEETENED_SPARE
       : 0
@@ -190,15 +190,12 @@ export function reviewDays(orders: GroupOrder[], groupId: string): number {
 }
 
 export function nextOrderDay(orders: PlacedOrder[], today: string): string {
-  const placed = new Set(
-    orders.flatMap((o) => (o.placed_at ? [stockDay(o.placed_at)] : []))
-  );
-  let last: string | null = null;
-  for (const day of [...placed].sort()) {
-    if (day < ORDER_RHYTHM_SINCE || day > today) continue;
-    if (last === null || daysBetween(last, day) >= ORDER_EVERY) last = day;
-  }
-  if (last === null || last === today) return today;
+  const last = orders
+    .flatMap((o) => (o.placed_at ? [stockDay(o.placed_at)] : []))
+    .filter((day) => day >= ORDER_RHYTHM_SINCE && day <= today)
+    .sort()
+    .at(-1);
+  if (!last || last === today) return today;
   const next = addDuration(last, ORDER_EVERY, "day");
   return next > today ? next : today;
 }
@@ -683,13 +680,16 @@ export type Forecast = ForecastDay & {
 };
 
 export function forecast(data: ReplayData, now: string): Forecast {
-  const { items, idsOf } = orderable(data);
+  const { groups, items, idsOf } = orderable(data);
   const known = knownAt(data, (iso) => iso !== null);
   const day = stockDay(now);
   const days = Array.from({ length: LATER_DAYS + 1 }, (_, n) =>
     addDuration(day, n, "day")
   );
-  const nextOrder = nextOrderDay(known.orders, day);
+  const nextOrder = nextOrderDay(
+    known.orders.filter((o) => groups.some((g) => g.id === o.group_id)),
+    day
+  );
   const isOrderDay = (d: string) =>
     d >= nextOrder && daysBetween(nextOrder, d) % ORDER_EVERY === 0;
   const perItem = items.flatMap((item): ForecastRow[][] => {
